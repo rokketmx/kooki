@@ -1,0 +1,141 @@
+# kooki — Flujos de usuario
+
+> Fuente de verdad del recorrido de cada tipo de usuario. Cada pantalla, ruta y prueba e2e sale de aquí.
+> **El flujo es idéntico para todas las personas.** Las dos personas de abajo difieren en contexto y uso, no en género: la app no cambia nada por el género ni lo pregunta.
+
+## 1. Personas
+
+| | **Lucía, 38** ⭐ prioritaria | **Mariana, 34** | **Diego, 41** |
+|---|---|---|---|
+| Vida | Mamá de Sofi (8) y Mateo (5). Lleva la casa y trabaja medio tiempo como contadora desde casa. Su pareja trabaja fuera todo el día. Puebla | Diseñadora freelance, vive sola, Guadalajara | Dueño de un taller mecánico, casado, 2 hijos, Querétaro |
+| TDAH | Diagnosticada de adulta | Diagnosticada; toma estimulantes | Sin diagnóstico; "siempre he sido así" |
+| Dolor principal | **Carga mental:** la ropa se acumula, olvida circulares y cuotas de la escuela, llega con el tiempo encima a la salida, y sus juntas de trabajo chocan con la escuela | Promete cotizaciones y se le olvida dar seguimiento. Con la medicina se le pasa la hora de comer | Él hace el súper y siempre se le olvida algo. Tiene ideas a media chamba que luego no recuerda |
+| Teléfono | iPhone SE (pantalla chica) | iPhone, iOS reciente | Android de gama media |
+| De dónde llega la información | **Grupo de WhatsApp de la escuela**, circulares en papel, la mochila | Correo y WhatsApp de clientes | En la cabeza, de camino |
+| Lo que la haría abandonar | Otra app que le pide organizar todo; sentir que "falla como mamá" | Ver una lista de 20 pendientes en rojo | Llenar formularios o tener que "organizar" |
+| Momento "aha" esperado | Toma foto de la circular y kooki le dice qué llevar, cuándo y cuánto pagar, y le avisa un día antes | *"¿Ya te respondió Carlos?"* sin que ella lo programara | *"Hace 16 días compraste café, ¿aún tienes?"* |
+
+Lucía representa a **cualquier persona que cuida de una familia** (mamá, papá, abuela, tutor): el flujo no cambia por el género ni lo pregunta. Los textos de la app usan "tú" y no dan por hecho el rol de nadie.
+
+Las pruebas e2e se escriben con las tres personas: `e2e/lucia.spec.ts` (viewport iPhone SE), `e2e/mariana.spec.ts` (iPhone) y `e2e/diego.spec.ts` (Android).
+
+## 2. Mapa de flujos
+
+```
+Landing ─┬─► Try the demo (sandbox, sin cuenta) ──► Now Card del demo
+         └─► Crear cuenta (Turnstile) ─► Onboarding (6 tarjetas, ≤ 60 s) ─► Primera captura ─► Now Card
+                                                                                  │
+          Día 1 tarde ◄── Día 2: pregunta proactiva ◄── Día 3–5: no entra ──► Reinicio sin culpa
+                                                                                  │
+          Semana 1: "Lo que aprendí de ti" ──► push opt-in (en un momento de valor) ──► uso diario
+```
+
+## 3. Flujo A · Primera visita
+
+| Paso | Pantalla | Qué ve | Qué hace el sistema | Aceptación |
+|---|---|---|---|---|
+| A1 | Landing | Pitch en 1 línea, 2 botones: **Try the demo** y **Crear cuenta**. Aviso "No es un dispositivo médico" | Nada se guarda. Sin cookies de rastreo | Carga en < 2 s en 4G. Sin captcha en esta pantalla |
+| A2a | Demo | Now Card del perfil ficticio "Alex" | Cookie firmada de sesión demo; seed en IndexedDB (ver skill `modo-demo`) | Funciona aunque el backend esté pausado |
+| A2b | Registro | Correo y contraseña. Turnstile casi siempre invisible | Turnstile + límite por IP. Sin verificación de correo si el backend no la soporta (ver ARCHITECTURE §11) | Un bot sin token Turnstile recibe 403 |
+
+## 4. Flujo B · Onboarding (6 tarjetas, ≤ 60 s, una pregunta por tarjeta)
+
+Reglas: barra de progreso, botón grande, **todas se pueden saltar excepto B2 y B6**, sin teclado salvo en B1. Lo que se responde se guarda en `profile_rules` y se puede cambiar después en ajustes.
+
+| # | Tarjeta | Opciones | Para qué la usa kooki |
+|---|---|---|---|
+| B1 | **¿Cómo te llamo?** | Texto libre (nombre o apodo, ≤ 30 caracteres) | Saludar y personalizar el tono. Nunca se manda a terceros fuera de Bedrock |
+| B2 | **Confirmo que tengo 18 años o más** | Casilla (obligatoria) | Requisito de uso. No se guarda la edad, solo `adult_confirmed_at` |
+| B3 | **¿En qué te ayudo primero?** (varias) | Trabajo y pendientes · Súper · Casa y quehaceres · Hijos y escuela · Comer a mis horas · Ideas que se me escapan | Ordena qué pistas se priorizan al inicio. "Comer a mis horas" activa F3; "Hijos y escuela" activa F5 |
+| B4 | **¿A qué hora arranca tu día?** | 6 · 7 · 8 · 9 · 10 · Varía | Hora tentativa de la tarjeta del día (luego la ajusta el aprendizaje) |
+| B5 | **¿Qué te agobia más?** | Listas largas · Empezar tareas · Olvidar cosas · Todo eso | Ajusta el tono y los defaults (p. ej. "Empezar tareas" → ofrece "Hazlo más pequeño" con más frecuencia) |
+| B6 | **Tu memoria, tus reglas** | Resumen de 4 líneas (qué guarda, qué no, fotos 30 días, puedes verlo y borrarlo) + link al aviso de privacidad + casilla **"Acepto que kooki guarde lo que capturo, incluidas comidas y fotos"** (sin marcar) | Consentimiento expreso para datos que pueden revelar salud. Se guarda `sensitive_consent_at` y la versión del aviso |
+
+Al terminar no hay tutorial: va directo a la primera captura con un placeholder de ejemplo según B3.
+**No se pregunta:** edad exacta, sexo o género, peso, diagnóstico ni medicamentos.
+
+## 5. Flujo C · Primera captura (el "aha" en menos de 2 min)
+
+| Paso | Mariana | Diego |
+|---|---|---|
+| C1 | Dicta: *"Tengo que mandar la cotización a Clínica Sol mañana y comí a las 4 una torta"* | Escribe: *"se acabó el café y la leche, y se me ocurrió vender kits de afinación"* |
+| C2 | Se actualizan `followups` y `nutrition_log` | Se actualizan `groceries` y `parking_lot` |
+| C3 | Now Card: *"Mañana 9:00 · 10 min: enviar cotización a Clínica Sol"* | Now Card: *"Súper: café y leche anotados"* + *"Idea guardada para el sábado"* |
+| C4 | Toca **"¿Por qué?"** en la tarjeta → ve el dato que la generó | Toca **"Mi memoria"** → ve sus documentos y el JSON |
+
+Aceptación: de la primera captura a la Now Card, < 8 s con Bedrock; si falla, respuesta segura y la captura queda guardada en `parking_lot`.
+
+## 6. Flujo D · Primeros días
+
+| Día | Situación | Qué hace kooki | Mecánica |
+|---|---|---|---|
+| 1, tarde | Mariana lleva 5 h sin comer y tiene una junta en 40 min | *"Llevas 5 h sin comer y en 40 min tienes junta. ¿Algo rápido ahora?"* | `meal_gap` (modo `meals`) |
+| 2 | Mariana envió la cotización ayer | *"Ayer le mandaste la cotización a Carlos. ¿Ya respondió o preparamos un seguimiento corto?"* | `followup_due` |
+| 2 | Diego dicta su lista del súper | *"Compraste café hace 16 días y te dura 14. ¿Lo agrego?"* | `restock` |
+| 3 | Diego tiene "arreglar la bodega" pendiente y 25 min libres | Botón **Hazlo más pequeño** → 3 pasos que caben en 25 min | Desglose con contexto |
+| 3–5 | Mariana no abre la app | Nada (sin push si no lo activó) | — |
+| 6 | Mariana vuelve | Nada en rojo. Lo viejo se archivó. *"¿Arrancamos hoy con una sola cosa?"* | Reinicio sin culpa |
+| Cualquiera | Día pesado | Interruptor **Modo niebla**: 1 tarea de mantenimiento | Modo niebla |
+
+## 7. Flujo E · Aprendizaje y push (semana 1 en adelante)
+
+| Paso | Qué pasa | Regla |
+|---|---|---|
+| E1 | Tras 7 días y 5 o más eventos, aparece en la Now Card: *"Noté que casi siempre abres kooki a las 21:00. ¿Muevo tu tarjeta del día a esa hora?"* | Nada cambia sin "Sí" |
+| E2 | En **Mi memoria → Lo que aprendí de ti**: cada aprendizaje con su evidencia y los botones **Olvidar** y **Reiniciar** | Solo metadatos (tipo de evento y hora), nunca contenido |
+| E3 | El push se ofrece **después** de un momento de valor (p. ej. justo tras aceptar una pregunta proactiva): *"¿Quieres que te mande esta tarjeta cada mañana?"* | En iPhone, solo si la PWA está instalada; si no, primero se muestra cómo instalarla |
+| E4 | 1 push al día con la Now Card | Sin push de culpa ("no has entrado en 3 días" está prohibido) |
+
+## 8. Flujo F · Control y salida
+
+| Acción | Dónde | Resultado |
+|---|---|---|
+| Corregir un dato | Mi memoria → tarjeta → Editar | Se valida con el esquema; sube `version` |
+| Borrar un dato o un aprendizaje | Mi memoria | Se borra; si era evidencia de una pista, la pista desaparece |
+| Exportar | Mi memoria → Exportar | JSON con todos sus docs |
+| Cambiar tono, hora, nutrición (`meals`/`calories`) o push | Ajustes | Efecto inmediato |
+| Borrar cuenta | Ajustes → Borrar cuenta → reconfirmación escrita | Filas, eventos, fotos y suscripción de push eliminadas; sesión cerrada |
+
+## 9. Flujo G · Juez del hackathon (y el sistema de evaluación por IA)
+
+1. Llega a la landing desde el envío → **Try the demo** (sin captcha, sin cuenta).
+2. Ve la Now Card de Alex con una pregunta proactiva → toca **¿Por qué?**
+3. Captura algo desordenado (texto, la foto de comida o **la circular escolar de ejemplo**) → ve cómo cambian 2 o 3 docs.
+4. **Hazlo más pequeño** → **Mi memoria** (JSON) → **Lo que aprendí de ti**.
+5. Si quiere, crea una cuenta real y pasa por el onboarding.
+
+Aceptación: el recorrido completo funciona con el backend pausado y con Bedrock agotado (respuestas guionizadas). **No se publican credenciales compartidas.**
+
+## 10. Flujo H · Admin (Jaime)
+
+| Ve | No ve |
+|---|---|
+| Usuarios totales, altas por día, activos 7 días, turnos de IA hoy, turnos de demo hoy contra el tope, fotos guardadas, uso del plan (link) | Contenido de `memory_docs`, `nutrition_log`, fotos, eventos individuales ni nombres de ítems |
+
+| Puede | Cómo |
+|---|---|
+| Bloquear o desbloquear una cuenta (abuso) | `/admin/users` por correo |
+| Borrar una cuenta a petición del titular (derechos ARCO) | Misma pantalla, con reconfirmación |
+| Cambiar topes de demo y por usuario, y la retención de fotos | `/admin/settings` (la retención también se aplica con `scripts/set-photo-retention.sh`) |
+
+## 11. Flujo I · Casa, hijos y escuela (Lucía) ⭐
+
+| Paso | Qué hace Lucía | Qué hace kooki | Mecánica |
+|---|---|---|---|
+| I1 | En el onboarding marca "Hijos y escuela" y "Casa y quehaceres" | Tras la primera captura: *"¿Me cuentas los horarios de la escuela? Dímelo como te salga."* | — |
+| I2 | Dicta: *"Los dos entran a las 8 y salen a las 2, Sofi tiene natación martes y jueves a las 5 y Mateo sale a la 1 los viernes"* | Crea los apodos (Sofi, Mateo) y los eventos **recurrentes**, y los muestra para confirmar con un toque | `family` + `calendar_context.recurring` |
+| I3 | Lunes 7:30: abre kooki (o le llega la tarjeta del día) | *"Hoy: salida a las 2:00 (sal 1:40) · natación de Sofi a las 5:00 (goggles y toalla) · lavadora: toca ropa de color"* | Tarjeta del día |
+| I4 | Toma foto de la circular: *"Festival el viernes 13, disfraz de animal, cuota $150 antes del miércoles"* | Crea el evento con checklist (disfraz) y pago (fecha límite). *"El martes te recuerdo la cuota; el jueves, el disfraz."* | Lectura de circular por foto |
+| I5 | Comparte a kooki un mensaje del grupo de WhatsApp de la escuela | Igual que I4, desde el texto compartido (Web Share Target) | Share target |
+| I6 | Agenda una junta de trabajo a la 1:30 el viernes | *"Tu junta de la 1:30 choca con la salida de Mateo a la 1:00. ¿La movemos o pides apoyo?"* | Detección de choques |
+| I7 | Mete la ropa a lavar y lo dice | Registra el lavado; con el tiempo aprende el ciclo: *"Van 3 días desde la última ropa blanca."* | `household` (ciclos, como el súper) |
+| I8 | Día pesado: los niños enfermos | Modo niebla: solo *"Hoy, lo mínimo: comida y la toma de temperatura a las 6"* | Modo niebla |
+| I9 | A las 2 semanas | *"Noté que casi siempre lavas lunes y jueves. ¿Te recuerdo esos días?"* | Lo que aprendí de ti |
+
+**Límite honesto del MVP:** el aviso "sal en 20 min" aparece **dentro de la app** (Now Card) y en la tarjeta del día; un push exacto a la hora de salir requiere un programador por evento y queda para después del MVP. Compartir la cuenta con la pareja también queda fuera del MVP.
+
+**Datos de menores:** solo el apodo y sus actividades. Nada de fecha de nacimiento, apellidos, fotos de los niños ni diagnósticos. Si la foto de una circular trae nombres, se extrae solo el evento, y la foto se borra con la retención normal (30 días).
+
+## 12. Casos borde (con prueba)
+
+Sin micrófono o sin permiso → teclado · cámara negada → galería · sin conexión → la captura se guarda localmente y se envía al volver · Bedrock tarda más de 8 s → respuesta segura · captura vacía o solo emojis → *"No te entendí, ¿me lo dices de otra forma?"* · idioma mezclado → responde en el idioma del perfil · se rechaza el push → no se vuelve a pedir en 14 días · cuenta bloqueada → mensaje neutro, sin detalles.

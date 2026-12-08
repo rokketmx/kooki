@@ -1,0 +1,180 @@
+# kooki — Arquitectura
+
+> Plataforma: AWS Amplify Gen 3, plan Basic, región `us-east-1`.
+> Los comandos `aws amplifygen3 …` de aquí salen de la documentación de AWS (dic 2026). Antes de usarlos, confírmalos con el skill `aws-amplify`.
+
+## 1. Vista general
+
+```
+Navegador (PWA, Next.js)
+  ├─ Captura: texto · voz (Web Speech API, en el dispositivo) · foto (canvas → JPEG 800 px, q 0.75, sin EXIF)
+  ├─ Modo demo: seed + estado en IndexedDB (no toca la base de datos)
+  └─ /api/* (Route Handlers, único código de servidor)
+        ├─ Better Auth (sesión) ──► Data API / Postgres con RLS (memory_docs, archive_docs, …)
+        ├─ Integración Bedrock ──► Amazon Nova 2 Lite (Converse, herramienta forzada)
+        └─ Integración S3 ──► bucket privado kooki-photos (lifecycle 30 días)
+GitHub Actions: ci.yml (verificación + gitleaks) · keepalive.yml (diario → /api/health y, si está activo, /api/push/daily)
+Service Worker: caché de la última vista, share target y recepción de Web Push
+```
+
+## 2. Configuración de Amplify (`amplify.jsonc`)
+
+- Un solo archivo por app: `name`, `env` (`production` y `preview`; Basic permite solo 2), `deploy` (`install`, `build`, `output_directory`) y `backend` (`auth`, `database`).
+- `backend.database.maxBackendCapacityUnits: 1` (máximo en Basic).
+- Auth: email y contraseña. Social solo si sobra tiempo.
+- Integraciones (las crea Jaime una vez; se aplican en el siguiente deploy):
+  ```bash
+  aws amplifygen3 integration connect bedrock --name kooki-ai --env preview --env production
+  aws amplifygen3 integration connect s3 --name kooki-photos --env preview --env production
+  aws amplifygen3 var download .env.local --env preview   # Jaime lo corre; Claude no lo lee
+  ```
+  Bedrock inyecta `BEDROCK_MODEL_ID` y `BEDROCK_REGION`. Los nombres de las variables de S3 se ven con `aws amplifygen3 integration get --name kooki-photos`: anótalos en `.env.example` (solo nombres).
+
+## 3. Base de datos (migraciones en `migrations/`, SQL plano, solo hacia adelante)
+
+```sql
+-- memory_docs: un documento JSON por usuario y tipo
+create table memory_docs (
+  user_id    uuid not null default auth.uid(),
+  doc        text not null check (doc in ('profile_rules','groceries','household','family','followups','nutrition_log','calendar_context','parking_lot','learned')),
+  content    jsonb not null default '{}'::jsonb,
+  version    integer not null default 1,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, doc)
+);
+alter table memory_docs enable row level security;
+create policy "own docs" on memory_docs for all
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+grant select, insert, update, delete on memory_docs to authenticated;
+
+-- archive_docs: registros de más de 30 días, fuera del prompt
+-- meal_photos: user_id, s3_key (uuid), created_at; misma política "own rows"
+-- app_settings: llave/valor solo para admin (p. ej. photo_retention_days, mostrado en la UI)
+-- demo_usage: fecha + contador global de turnos de demo (tope diario)
+-- interaction_events: user_id, type, hint_type?, at (timestamptz). SOLO metadatos, nunca contenido.
+--   type ∈ app_open | capture | hint_shown | hint_accepted | hint_dismissed | breakdown_requested |
+--          breakdown_first_step_only | meal_logged | followup_replied | push_opened | learned_accepted | learned_rejected
+--   Retención 30 días (borrado al calcular aprendizajes). Política "own rows".
+-- app_admins: user_id. La da de alta Jaime con SQL desde su terminal (nunca en una migración: no hay correos ni ids en el repo).
+-- user_quota: user_id, fecha, turnos, fotos. Tope diario por cuenta (USER_DAILY_TURN_CAP, USER_DAILY_PHOTO_CAP).
+-- account_flags: user_id, blocked_at, reason (solo admin).
+-- push_subscriptions: user_id, endpoint, keys (p256dh, auth), created_at; política "own rows".
+--   El envío diario lo hace el servidor con su propio rol, nunca el cliente.
+-- heartbeat: función `ping()` con execute para anon, la usa /api/health
+```
+
+**Escritura atómica:** `update … set content = $1, version = version + 1 where user_id = auth.uid() and doc = $2 and version = $3`. Si afecta 0 filas: releer, volver a aplicar las operaciones y reintentar 1 vez; si vuelve a fallar, regresar 409.
+
+## 4. Rutas de servidor (`app/api/*`)
+
+| Ruta | Auth | Qué hace |
+|---|---|---|
+| `POST /api/turn` | Sesión | Pipeline de 1 llamada: lee docs, llama a Bedrock, valida y escribe |
+| `POST /api/demo/turn` | Token de sesión demo (cookie firmada) | Recibe los docs del cliente y devuelve `state_updates` sin escribir en la base. Topes en §6 |
+| `POST /api/photo/upload-url` | Sesión | URL firmada PUT (≤ 1 MB, `image/jpeg`, 5 min) |
+| `POST /api/breakdown` | Sesión o demo | "Hazlo más pequeño": 3 micro-pasos |
+| `GET /api/export` | Sesión | Todos los docs del usuario como JSON |
+| `GET /api/memory` · `PATCH /api/memory/:doc/:id` · `DELETE /api/memory/:doc/:id` | Sesión | Pantalla "Mi memoria": ver, corregir o borrar un dato. Valida con el mismo esquema de `kooki-memoria` y sube `version` |
+| `POST /api/push/subscribe` · `DELETE /api/push/subscribe` | Sesión | Guarda o borra la suscripción Web Push (opt-in con un toque) |
+| `POST /api/push/daily` | Header `Authorization: Bearer $CRON_TOKEN` | Calcula la Now Card de cada usuario suscrito y manda 1 push. Lo llama solo el workflow diario |
+| `DELETE /api/account` | Sesión | Borra filas, fotos y la cuenta (pide reconfirmación en la UI) |
+| `POST /api/onboarding` | Sesión | Guarda las tarjetas B1–B6 en `profile_rules` (`adult_confirmed_at`, `sensitive_consent_at`, versión del aviso). Sin B2 y B6 no se puede capturar |
+| `POST /api/events` | Sesión | Registra eventos de interacción (lote, máx. 20; solo tipos de la lista blanca) |
+| `GET /api/learned` · `POST /api/learned/:id/accept` · `DELETE /api/learned/:id` | Sesión | "Lo que aprendí de ti": ver, aceptar u olvidar |
+| `GET /api/admin/metrics` · `POST /api/admin/users/:id/block` · `DELETE /api/admin/users/:id` · `PATCH /api/admin/settings` | Sesión + fila en `app_admins` | Panel admin: solo agregados y gestión de cuentas (§11) |
+| `GET /api/health` | Público | `ping()` a Postgres → 200 / 503. Sin datos de usuario |
+
+Todas validan con zod, responden sin trazas internas y registran con `lib/log.ts` sin contenido del usuario.
+
+## 5. Llamada al modelo
+
+- `@aws-sdk/client-bedrock-runtime`, `ConverseCommand`, `modelId = process.env.BEDROCK_MODEL_ID`.
+- `toolConfig` con una sola herramienta `apply_turn` y `toolChoice` forzado → JSON estricto. Esquema: skill `kooki-memoria`.
+- `inferenceConfig`: `maxTokens` 600, temperatura baja.
+- Prompt de sistema en `lib/ai/system-prompt.ts`, versionado. Los docs del usuario van como datos delimitados, nunca como instrucciones.
+- **Pistas con evidencia:** `lib/proactive.ts` calcula las pistas en código y cada una trae `evidence` (doc, id, campos y valores). El modelo solo elige cuál usar (`hint_id`); la UI arma "¿Por qué me preguntas esto?" con la evidencia, no con texto del modelo.
+- **Hazlo más pequeño:** el código calcula los minutos libres antes del siguiente evento y se los pasa al modelo como límite para los 3 pasos.
+- Imagen: bytes JPEG en el bloque `image` de Converse. La URL de S3 no se le pasa al modelo.
+
+## 6. Modo demo (tiene que sobrevivir a todo)
+
+1. "Try the demo" → `POST /api/demo/session` emite una cookie firmada (HMAC con `DEMO_SESSION_SECRET`) con id de sesión y cupo.
+2. El cliente carga `public/demo/seed.json` en IndexedDB. Las fechas del seed son **relativas a hoy** y se calculan al cargar.
+3. Cada turno manda los docs del cliente a `/api/demo/turn`. Topes: `DEMO_SESSION_TURN_CAP` por sesión y `DEMO_DAILY_TURN_CAP` global (`demo_usage`).
+4. **Respaldo:** si se llega al tope, falla Bedrock o el backend está pausado, se usan las respuestas guionizadas de `public/demo/scripted.json` para los 4 flujos. La demo nunca muestra un error.
+
+## 7. Fotos
+
+Cliente: canvas → JPEG 800 px, calidad 0.75 (quita metadatos) → URL firmada → S3 `meal-photos/{uuid}.jpg`. Servidor: lee los bytes para Bedrock y guarda solo la llave en `meal_photos`. Retención: lifecycle del bucket (`scripts/set-photo-retention.sh`, por defecto 30 días). Bucket privado, con bloqueo de acceso público y cifrado SSE-S3.
+
+## 8. Mantener la app viva durante la evaluación
+
+| Riesgo | Mitigación |
+|---|---|
+| Backend sin uso 7 días → pausa | `keepalive.yml` diario llama `/api/health` (consulta real a Postgres). Si responde 503, el job falla y GitHub manda correo → Jaime corre `aws amplifygen3 backend resume --app kooki` |
+| GitHub apaga los cron tras 60 días sin actividad en repos públicos | Un commit de mantenimiento al mes hasta que se anuncien ganadores, o reactivar el workflow |
+| Cómputo agotado (builds incluidos) | Static-first, deploys agrupados, cero deploys durante la evaluación salvo correcciones |
+| Gasto de Bedrock por abuso del demo | Topes del §6 + alerta de AWS Budgets en 5 USD |
+
+**Push diario (extra de H3):** el mismo workflow, después del health check, llama `POST /api/push/daily` con `CRON_TOKEN` (secreto de GitHub y variable de Amplify). Corre una vez al día a las 8:00 de Ciudad de México: una sola hora para todos en el MVP. Así se despierta el backend una sola vez al día. GitHub puede retrasar los cron cuando hay carga, y para un resumen diario eso es aceptable. La tarjeta del push se arma en código (sin Bedrock), así que no cuesta tokens.
+
+**Por verificar en H0–H1** (registrar el resultado en `DECISIONS.md`): que el ping por la Data API cuente como "uso" para la pausa por inactividad; el SDK y adaptador recomendados por el skill para Next.js en Gen 3; el ID exacto del modelo que acepta la integración; que el Web Share Target funcione en el hosting de Gen 3; si el Better Auth administrado permite el plugin de captcha y el envío de correos.
+
+## 9. Variables de entorno (solo nombres; los valores nunca van al repo)
+
+| Variable | Origen | Pública |
+|---|---|---|
+| `BEDROCK_MODEL_ID`, `BEDROCK_REGION` | Integración Bedrock | No |
+| Variables de S3 (ver §2) | Integración S3 | No |
+| `DEMO_SESSION_SECRET` | Jaime la define en Amplify (32+ bytes aleatorios) | No |
+| `DEMO_SESSION_TURN_CAP`, `DEMO_DAILY_TURN_CAP` | Configuración (20 y 500 al inicio) | No |
+| `NEXT_PUBLIC_APP_URL` | Configuración | Sí |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Jaime la genera junto con la privada | Sí |
+| `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Jaime (Amplify) | No |
+| `CRON_TOKEN` | Jaime (Amplify y GitHub Secrets) | No |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Cloudflare | Sí |
+| `TURNSTILE_SECRET_KEY` | Cloudflare → Amplify | No |
+| `USER_DAILY_TURN_CAP`, `USER_DAILY_PHOTO_CAP` | Configuración (60 y 20) | No |
+| URL y publishable key del backend | Las da Amplify | Sí (solo rol `anon`) |
+
+## 10. Costos para el artículo (medir los reales, no copiar esto)
+
+- Amplify Basic: USD 0.
+- Bedrock Nova 2 Lite: referencia de terceros ≈ USD 0.30–0.33 por millón de tokens de entrada y 2.50–2.75 de salida. Un turno de unos 5k de entrada y 400 de salida cuesta cerca de USD 0.0025. **Confirmar en la página de precios de Bedrock** y medir con Cost Explorer.
+- S3: centavos (fotos de unos 80 KB que viven 30 días).
+- Reportar en el artículo el costo real del periodo, sacado de Cost Explorer.
+
+## 11. Cuentas, acceso y admin
+
+- **Multiusuario:** cuenta por persona (Better Auth administrado por Amplify) y aislamiento por RLS en cada tabla.
+- **Registro protegido:** Cloudflare Turnstile en registro, inicio de sesión y recuperación de contraseña, más los límites por IP de Better Auth. Better Auth tiene un plugin de captcha compatible con Turnstile; **verificar en H1** si el Better Auth administrado de Amplify lo deja configurar. Si no, `/api/auth/guard` valida el token de Turnstile (siteverify) antes de llamar al registro.
+- **Verificación de correo:** solo si el backend administrado puede enviar correos (verificar en H1). Si no, para el MVP basta con Turnstile y los topes por cuenta.
+- **Topes por cuenta** (`user_quota`): `USER_DAILY_TURN_CAP` (60) y `USER_DAILY_PHOTO_CAP` (20). Al llegar al tope: *"Por hoy llegamos al límite de kooki. Mañana seguimos."* (sin culpa).
+- **Jueces:** demo sandbox sin cuenta (§6). **No hay cuentas demo compartidas ni credenciales en el envío.**
+- **Admin:** `app_admins` + funciones `security definer` que devuelven solo conteos. El admin no tiene `select` sobre `memory_docs`, `nutrition_log`, `interaction_events` individuales ni fotos. Las acciones de admin quedan en `admin_audit` (quién, qué, cuándo).
+- **Aviso de privacidad** en `/privacy` (ES/EN), versionado. Datos que pueden revelar salud (comidas, fotos) → consentimiento expreso en la tarjeta B6, según la LFPDPPP. Que lo revise un especialista antes de abrir el registro.
+
+## 12. Aprendizaje adaptativo ("Lo que aprendí de ti")
+
+**Principio:** el código aprende (contadores y medianas con pruebas), el modelo solo redacta la frase. No se entrena ningún modelo ni cuesta tokens extra.
+
+| Aprendizaje | Señal (`interaction_events`) | Cálculo | Efecto (solo si el usuario acepta) |
+|---|---|---|---|
+| `push_hour` | `app_open`, `capture` | Hora mediana de los últimos 14 días | Mueve la tarjeta del día |
+| `hint_weights` | `hint_accepted` / `hint_dismissed` por tipo | (aceptadas + 1) / (mostradas + 2) | Ordena qué pregunta proactiva se elige. 3 rechazos seguidos de un tipo → baja prioridad |
+| `step_minutes` | `breakdown_requested` repetido, `breakdown_first_step_only` | Si ≥ 50 % de los desgloses se quedan en el primer paso → 5 → 3 min | Pasos por defecto más cortos |
+| `meal_times` | `meal_logged` | Horas medianas por franja | `meal_gap` a su hora y no a las 5 h fijas |
+| `followup_hours` por contacto | `followup_replied` | Mediana de horas hasta la respuesta | Umbral de seguimiento por contacto |
+
+- **Mínimo de evidencia:** 5 eventos en al menos 7 días. Antes de eso no se propone nada.
+- **Se calcula** al abrir la app (como mucho una vez al día por usuario) y en el job diario para quien tenga push.
+- **Se guarda** en el doc `learned` (lo escribe solo el servidor; el modelo no puede tocarlo).
+- **No se aprende:** ánimo, salud, patrones de uso del modo niebla, contenido de capturas ni nada que permita inferir una condición.
+
+## 13. Casa, hijos y escuela (F5)
+
+- `lib/cycles.ts`: un solo motor de ciclos para `groceries` y `household`.
+- `lib/schedule.ts`: expande `recurring` al día en la zona del usuario, calcula `leave_at = start − leave_minutes`, detecta choques (solapes y tiempos de traslado) y genera `school_prep` y `payment_due` con un día de anticipación. Todo determinista y con pruebas.
+- **Circulares:** misma ruta `/api/turn` con `intent: school`. Foto → Bedrock (imagen) → evento con `bring`, `payment` y `source: flyer`. Texto compartido desde WhatsApp → `source: shared`.
+- **Avisos a una hora exacta** ("sal en 20 min" como push): fuera del MVP, porque requieren un programador por evento. En el MVP se muestran en la Now Card y en la tarjeta del día.
+- **Menores:** `family` solo guarda el apodo (lo valida el esquema). No se guardan fotos de niños: la foto de la circular sigue la retención normal y lo extraído no incluye nombres completos.

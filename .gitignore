@@ -1,0 +1,55 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+.npmrc
+credentials*.json
+service-account*.json
+
+# Amplify local/generated
+.amplify*/
+amplify_outputs*
+*.local.jsonc
+
+# Dependencies & builds
+node_modules/
+.next/
+out/
+dist/
+build/
+coverage/
+.turbo/
+*.tsbuildinfo
+next-env.d.ts
+
+# Tests
+playwright-report/
+test-results/
+
+# Local-only working docs (live on Jaime's server, never pushed)
+docs/SETUP.md
+docs/HACKATHON.md
+docs/devlog/STATUS.md
+docs/devlog/BLOCKED.md
+
+# Third-party skills installed by the Agent Toolkit (install them, don't vendor them)
+.claude/skills/aws-amplify/
+
+# Claude Code local-only
+.claude/settings.local.json
+CLAUDE.local.md
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.bak
+*.orig
+*.log

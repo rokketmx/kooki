@@ -1,0 +1,51 @@
+# DECISIONS — kooki
+> Una entrada por decisión. Formato: fecha · decisión · motivo · alternativas descartadas.
+
+## 2026-12-08 · Amplify Gen 3 completo (no Gen 2, no S3-JSON puro)
+- **Motivo:** las reglas piden el front en el free tier de Amplify; Gen 3 (lanzado el 30 nov 2026) trae hosting, Postgres, auth y Data API en el plan Basic de $0. Es lo que AWS promueve con el concurso.
+- **Riesgo aceptado:** en Basic el backend se pausa tras 7 días sin uso y una visita no lo despierta → keep-alive diario + modo demo que no depende del backend.
+- **Descartado:** Gen 2 (Cognito + S3 + Lambda): más piezas y se cobra contra créditos, no contra el plan. JSON en S3 sin Postgres: no trae auth gestionada.
+
+## 2026-12-08 · Memoria como JSONB en Postgres
+- **Motivo:** conserva la idea de "archivos JSON transparentes" (exportables) y suma RLS y escritura atómica por versión.
+
+## 2026-12-08 · Bedrock con Amazon Nova 2 Lite
+- **Motivo:** multimodal (texto + imagen), barato, y la integración de Amplify da permisos acotados sin llaves. Los modelos de Anthropic necesitan una suscripción de Marketplace que el rol acotado no tiene.
+
+## 2026-12-08 · Fotos en S3 privado, 30 días
+- **Motivo:** Jaime lo pidió; las reglas no lo prohíben. Costo de centavos, fuera del plan. El admin ajusta el plazo con `scripts/set-photo-retention.sh`.
+
+## 2026-12-08 · Memoria del proyecto = devlog + skill `/cierre` (no un subagente)
+- **Motivo:** el contexto principal ya sabe qué pasó; un subagente tendría que reconstruirlo y gastaría más tokens.
+
+## 2026-12-08 · Revisión del producto (6 ajustes aprobados por Jaime)
+1. **"Mi memoria" + "¿Por qué me preguntas esto?"** reemplazan el argumento de "JSON en S3". **Motivo:** la memoria vive en Postgres, y el jurado solo puede valorar lo que ve en la UI.
+2. **Nutrición = "¿Ya comiste?"**, con calorías apagadas por defecto (opt-in). **Motivo:** el TDAH se asocia con más riesgo de trastornos alimentarios y las apps de conteo se han relacionado con conductas de riesgo; además, olvidar comer es común con estimulantes. **Descartado:** conteo de calorías como flujo principal.
+3. **"Hazlo más pequeño" con el tiempo libre real.** **Motivo:** el desglose de tareas por sí solo ya existe (Goblin Tools Magic ToDo).
+4. **Recorte de alcance:** el horizonte de tiempo se fusiona con la Now Card; login social y varias notificaciones al día quedan fuera.
+5. **Push diario como extra de H3**, disparado por el workflow diario de GitHub con `CRON_TOKEN`. **Motivo:** sin push, la proactividad solo existe si el usuario abre la app. **Descartado:** cron cada hora (gastaría BCU-h).
+6. **Pitch sin "nadie más"** y **validación = uso real de Jaime desde el 23 dic**; los testers con TDAH son opcionales. **Motivo:** existen competidores (Saner.AI, Todoist Ramble); una afirmación no es validación.
+
+## 2026-12-08 · Cuentas, onboarding, admin y aprendizaje adaptativo
+- **Sin cuentas demo compartidas:** los jueces usan el sandbox sin cuenta. **Motivo:** las credenciales publicadas se filtran, los jueces se pisarían los datos y el sistema de evaluación por IA quizá no pueda iniciar sesión.
+- **Registro abierto con Turnstile, límites por IP y tope diario por cuenta.** **Motivo:** el plan Basic no incluye reglas de WAF propias (el rate limiting es de Pro).
+- **Onboarding mínimo:** sin edad exacta ni sexo. **Motivo:** no se usan (las calorías vienen apagadas) y la LFPDPPP exige consentimiento expreso para datos que revelen salud.
+- **Admin solo con agregados.** **Motivo:** son datos de salud; el admin no los necesita para operar.
+- **Aprendizaje adaptativo determinista y con confirmación** (concepto JITAI). **Descartado:** fine-tuning o perfiles inferidos por el LLM (caros, opacos y con riesgo de inferencias sensibles).
+
+## 2026-12-08 · Perfil prioritario: quien cuida una familia y trabaja (Lucía) → flujo F5
+- **Qué entra:** horarios escolares recurrentes, circulares por foto o WhatsApp compartido, detección de choques, quehaceres con ciclo y tarjeta del día familiar.
+- **Motivo:** Jaime lo marcó como uno de los perfiles más importantes; además es el que muestra mejor el "un solo cerebro" (casa + hijos + trabajo).
+- **Límites:** sin push a hora exacta (solo en la app y en la tarjeta del día) y sin cuenta compartida con la pareja en el MVP. De los menores, solo el apodo.
+- **Demo:** Alex (persona neutral en género) ahora cuida de 2 hijos, para que el jurado vea F5. **Si H3 se atrasa, el primer recorte es el push.**
+
+## 2026-12-08 · Qué docs suben a GitHub
+- **Las reglas solo exigen** código, README y licencia OSI en un repo público; ningún .md más es obligatorio, y tampoco el formato de la evidencia del toolkit.
+- **Suben:** CLAUDE.md, `.claude/`, SPEC, ARCHITECTURE, USER-FLOWS, evidence, DECISIONS, CHANGELOG y REMOVED. **Motivo:** muestran el proceso con agentes (innovación técnica y ejecución) y no contienen secretos.
+- **Solo locales:** SETUP, HACKATHON, STATUS, BLOCKED y el skill de AWS instalado. **Motivo:** son notas de trabajo o material de terceros.
+
+## 2026-12-08 · Licencia AGPL-3.0-only (en lugar de MIT)
+- **Motivo:** cumple la regla de licencia aprobada por OSI y evita que alguien tome kooki, lo modifique y lo ofrezca como SaaS cerrado (la sección 13 obliga a publicar el código de versiones modificadas que se ofrecen por red). Con MIT eso sí se puede.
+- **Lo que no cambia:** Jaime conserva la propiedad (las reglas lo dicen) y, como único titular, puede vender versiones futuras con licencia comercial desde un repo privado. Lo ya publicado queda bajo AGPL para siempre.
+- **Medidas:** sin contribuciones externas (o con CLA) · link "Source code" en la app · marca "kooki" fuera de la licencia, registrarla en el IMPI · revisar licencias de dependencias.
+- **Descartado:** MIT (permite copias cerradas); Business Source License (no está aprobada por OSI, no cumple las reglas).

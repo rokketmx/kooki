@@ -1,0 +1,116 @@
+# Esquemas de memoria (fuente de verdad: `lib/memory/schema.ts`)
+
+Fechas: ISO 8601 con zona del usuario (`profile_rules.tz`). Los ids son UUID.
+
+## profile_rules
+```json
+{ "display_name": "Mariana", "focus": ["work", "meals"], "day_start_hour": 8, "overwhelm": "starting",
+  "nutrition_mode": "meals", "kcal_goal": null, "meal_gap_hours": 5, "followup_hours": 36,
+  "locale": "es", "tz": "America/Mexico_City", "push_enabled": false, "push_hour": 8,
+  "low_energy": false, "last_seen_at": "2026-12-08T09:10:00-06:00",
+  "adult_confirmed_at": "…", "sensitive_consent_at": "…", "privacy_version": "2026-12-v1" }
+```
+Lo llena el onboarding (ver `docs/USER-FLOWS.md` §4). `focus` ⊂ `work | home | meals | ideas`; `overwhelm` ∈ `long_lists | starting | forgetting | all`. El modelo **no** puede escribir `display_name`, los consentimientos, `push_*` ni `kcal_goal`.
+`nutrition_mode`: `meals` (por defecto: regularidad, sin calorías) o `calories` (opt-in). `kcal_goal` solo existe en modo `calories`, y solo lo cambia el usuario desde ajustes, nunca el modelo.
+
+## groceries
+```json
+{ "items": [ { "id": "…", "name": "Café en grano", "purchases": ["2026-11-08","2026-11-22"],
+  "avg_cycle_days": 14, "status": "due_soon" } ] }
+```
+`avg_cycle_days` y `status` (`ok | due_soon | on_list`) los calcula el código a partir de `purchases`.
+
+## followups
+```json
+{ "items": [ { "id": "…", "topic": "Cotización de redes", "contact": "Clínica Norte",
+  "status": "waiting_reply", "created_at": "…", "next_check_at": "…" } ] }
+```
+`status`: `pending_send | waiting_reply | done`. `next_check_at` = `created_at` + `followup_hours` (código).
+
+## nutrition_log
+```json
+{ "days": { "2026-12-08": { "meals": [ { "id": "…", "time": "14:10", "label": "Chilaquiles con pollo",
+  "source": "photo", "photo_key": "meal-photos/…jpg" } ] } } }
+```
+Solo hoy y los 6 días anteriores; lo demás se archiva. En modo `calories` cada comida agrega `kcal_est` (estimación del modelo, redondeada a decenas por el código). En modo `meals` el servidor descarta `kcal_est` aunque el modelo lo mande.
+
+## calendar_context
+```json
+{ "events": [
+    { "id": "…", "date": "2026-12-13", "start": "09:00", "title": "Festival escolar", "kind": "school",
+      "member_id": "…", "bring": ["Disfraz de animal"], "payment": { "amount": 150, "due": "2026-12-10", "paid": false },
+      "source": "flyer" } ],
+  "recurring": [
+    { "id": "…", "title": "Salida escuela", "days": [1,2,3,4], "start": "14:00", "kind": "school",
+      "member_id": "…", "leave_minutes": 20, "bring": [] },
+    { "id": "…", "title": "Natación", "days": [2,4], "start": "17:00", "kind": "activity",
+      "member_id": "…", "leave_minutes": 15, "bring": ["Goggles", "Toalla"] } ] }
+```
+`kind`: `meal | meeting | social | school | activity | other`. `days`: 1 = lunes … 7 = domingo. `source`: `text | voice | flyer | shared`. Los recurrentes nuevos llegan con `status: "proposed"` y el usuario los confirma con un toque. El código expande los recurrentes del día (`lib/schedule.ts`), calcula "sal a las…" y detecta choques.
+
+## household
+```json
+{ "chores": [ { "id": "…", "name": "Ropa de color", "history": ["2026-12-01","2026-12-04"],
+  "avg_cycle_days": 3, "status": "due_soon" } ] }
+```
+Mismo motor que `groceries` (`lib/cycles.ts`).
+
+## family
+```json
+{ "members": [ { "id": "…", "nickname": "Sofi" }, { "id": "…", "nickname": "Mateo" } ] }
+```
+**Solo apodo.** El servidor rechaza campos de edad, fecha de nacimiento, apellidos, escuela con nombre propio, salud o fotos.
+
+## parking_lot
+```json
+{ "ideas": [ { "id": "…", "text": "App para …", "created_at": "…", "review_on": "2026-12-13" } ] }
+```
+`review_on` = siguiente sábado (código).
+
+## learned (solo lo escribe el servidor; fuera de la lista blanca de `apply_turn`)
+```json
+{ "items": [
+  { "id": "…", "key": "push_hour", "value": 21, "status": "proposed",
+    "evidence": { "events": 11, "days": 9, "median_hour": 21 }, "updated_at": "…" },
+  { "id": "…", "key": "hint_weights", "value": { "restock": 0.8, "followup_due": 0.6, "meal_gap": 0.3 },
+    "status": "active", "evidence": { "shown": 23, "accepted": 14 } }
+] }
+```
+`key` ∈ `push_hour | hint_weights | step_minutes | meal_times | followup_hours`. `status`: `proposed | active | forgotten`. Los aprendizajes que cambian algo visible (`push_hour`, `step_minutes`, `meal_times`) nacen como `proposed` y solo pasan a `active` con el "Sí" del usuario. `hint_weights` y `followup_hours` se aplican directo, pero se ven y se pueden olvidar. Reglas de cálculo: `docs/ARCHITECTURE.md` §12.
+
+## Pistas proactivas (las calcula `lib/proactive.ts`, no el modelo)
+```json
+{ "hints": [
+  { "id": "h1", "type": "restock", "text": "Café: ¿queda o se agrega?",
+    "evidence": [ { "doc": "groceries", "id": "…", "fields": { "last_purchase_days_ago": 16, "avg_cycle_days": 14 } } ] },
+  { "id": "h2", "type": "meal_gap",
+    "evidence": [ { "doc": "nutrition_log", "fields": { "hours_since_last_meal": 5 } },
+                  { "doc": "calendar_context", "id": "…", "fields": { "title": "Cena del partido", "start": "20:00" } } ] }
+], "free_minutes_until_next_event": 25 }
+```
+Tipos: `restock | followup_due | meal_gap | idea_review | chore_due | school_prep | payment_due | schedule_conflict | leave_by | learned_proposal | kcal_budget`. `leave_by` solo se muestra en la app y en la tarjeta del día (este último solo en modo `calories`). La UI arma "¿Por qué me preguntas esto?" con `evidence`, no con texto del modelo.
+
+## Herramienta `apply_turn` (entrada que devuelve el modelo)
+```json
+{
+  "intent": "groceries | household | school | followup | nutrition | idea | calendar | breakdown | chat",
+  "state_updates": [
+    { "doc": "groceries", "op": "update", "id": "…", "data": { "status": "on_list" } },
+    { "doc": "nutrition_log", "op": "add", "data": { "label": "Chilaquiles con pollo", "source": "photo" } }
+  ],
+  "assistant_reply": {
+    "text": "Anotado: chilaquiles a las 2:10. Hoy a las 8 tienes cena.",
+    "hint_id": "h1",
+    "question": "¿Aún te queda café o lo agregamos?",
+    "next_action": { "title": "Enviar cotización a Carlos", "minutes": 2 }
+  }
+}
+```
+`hint_id` debe existir en las pistas del turno; si no existe, el servidor quita `question` y `hint_id`.
+
+**"Hazlo más pequeño":** `intent: breakdown`, y en `next_action` van 3 pasos (`steps: [{ title, minutes }]`). La suma de minutos debe ser ≤ `free_minutes_until_next_event`; si no cabe, el servidor recorta y la UI ofrece "hacer solo el primero".
+
+## Pruebas obligatorias
+Familia y escuela: expansión de recurrentes por día de la semana · choque junta vs salida · `school_prep` y `payment_due` un día antes · circular con fecha relativa ("el viernes") resuelta en la zona del usuario · `family` con campo de edad → rechazado ·
+Aprendizaje: sin evidencia mínima no se propone nada · `hint_weights` con 0 y con 20 eventos · `forgotten` no se recalcula en 14 días · el modelo intenta escribir `learned` o `display_name` → rechazado ·
+Ciclo de compra (1, 2 y 5 compras) · seguimiento vencido vs no vencido · `meal_gap` con y sin evento próximo · `kcal_est` descartado en modo `meals` · `hint_id` inexistente → sin pregunta · desglose que no cabe en el tiempo libre → recortado · `id` inventado → descartado · doc fuera de la lista blanca → rechazado · más de 8 operaciones → recortado · conflicto de versión → reintento.

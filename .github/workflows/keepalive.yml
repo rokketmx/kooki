@@ -1,0 +1,49 @@
+# Daily job for kooki:
+# 1) Keeps the Amplify Basic backend from pausing (7 days without use). /api/health runs a real
+#    Postgres query. A paused backend returns 503: the job fails and GitHub emails the repo owner,
+#    who runs: aws amplifygen3 backend resume --app kooki
+# 2) Sends the daily "card of the day" Web Push (optional, H3), only if CRON_TOKEN is set.
+# Setup: repository variable KOOKI_APP_URL (e.g. https://<your-app>) and secret CRON_TOKEN.
+name: keepalive
+
+on:
+  schedule:
+    - cron: "17 14 * * *" # daily, 08:17 in Mexico City
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      APP_URL: ${{ vars.KOOKI_APP_URL }}
+      CRON_TOKEN: ${{ secrets.CRON_TOKEN }}
+    steps:
+      - name: Ping /api/health
+        run: |
+          if [ -z "$APP_URL" ]; then
+            echo "::warning::KOOKI_APP_URL is not set yet; skipping."
+            exit 0
+          fi
+          code=$(curl -s -o /dev/null -w "%{http_code}" --retry 3 --retry-delay 20 --max-time 30 "$APP_URL/api/health")
+          echo "health: HTTP $code"
+          if [ "$code" != "200" ]; then
+            echo "::error::Health check failed (HTTP $code). If the backend is paused: aws amplifygen3 backend resume --app kooki"
+            exit 1
+          fi
+      - name: Send daily push
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_TOKEN" ]; then
+            echo "Daily push not configured; skipping."
+            exit 0
+          fi
+          code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 60 -X POST \
+            -H "Authorization: Bearer $CRON_TOKEN" "$APP_URL/api/push/daily")
+          echo "push: HTTP $code"
+          if [ "$code" != "200" ]; then
+            echo "::error::Daily push failed (HTTP $code)."
+            exit 1
+          fi
