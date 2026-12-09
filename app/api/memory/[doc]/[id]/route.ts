@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { answer, crossSite, foreignSite, readJson, requireUser, writeAnswer } from "@/lib/http/json-request";
 import { log } from "@/lib/log";
-import { changeItem, MEMORY_DOCS, type Item, type ItemDoc } from "@/lib/memory/docs";
+import { applyChanges, changeItem, MEMORY_DOCS, type Item, type ItemDoc } from "@/lib/memory/docs";
 import { DOC_SCHEMAS, itemPatch } from "@/lib/memory/schema";
 import { writeDoc, type WriteResult } from "@/lib/memory/write";
 
@@ -50,14 +50,8 @@ export async function PATCH(request: Request, context: Params): Promise<Response
 
   const parsed = schema.safeParse(await readJson(request, MAX_BODY_BYTES));
   if (!parsed.success) return answer(400, { error: "invalid_input" });
-  const changes = Object.fromEntries(Object.entries(parsed.data.changes).filter(([, value]) => value !== undefined));
-
-  // A field the item doesn't have stays absent (a recurring event has no date).
-  const apply = (item: Item): Item => {
-    const next = { ...item };
-    for (const [field, value] of Object.entries(changes)) if (field in item) next[field] = value;
-    return next;
-  };
+  const { changes } = parsed.data;
+  const apply = (item: Item) => applyChanges(where.doc, item, changes);
   const result = await writeDoc(user.db, user.userId, where.doc, save(where.doc, where.id, apply)).catch(
     failed("memory.patch"),
   );

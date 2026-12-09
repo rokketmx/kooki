@@ -75,7 +75,7 @@ export function MemoryView({ source }: { source: MemorySource }) {
     <div className="flex flex-col gap-6">
       <p className="text-lg">{t("intro")}</p>
       <ExportButton source={source} />
-      {profile && <ProfileCard row={profile} />}
+      {profile && <ProfileCard row={profile} settingsHref={source.settingsHref} />}
       {others.length === 0 && <p className="text-lg">{t("empty")}</p>}
       {others.map((row) => (
         <section key={row.doc} aria-labelledby={`doc-${row.doc}`} className="flex flex-col gap-3 rounded-xl border p-4">
@@ -100,8 +100,6 @@ export function MemoryView({ source }: { source: MemorySource }) {
   );
 }
 
-// A fetch rather than a plain link, so an ended session or a backend that doesn't answer shows a
-// notice instead of saving an error as the file.
 function ExportButton({ source }: { source: MemorySource }) {
   const t = useTranslations("Memory");
   const router = useRouter();
@@ -113,19 +111,16 @@ function ExportButton({ source }: { source: MemorySource }) {
     setBusy(true);
     setNotice(null);
     try {
-      const response = await fetch(source.exportHref);
-      if (response.status === 401) return router.replace("/login");
-      if (!response.ok) return setNotice(t("errors.unavailable"));
-      const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "kooki-memory.json";
-      const url = URL.createObjectURL(await response.blob());
+      const file = await source.exportFile();
+      if (file === "signed_out") return router.replace("/login");
+      if (typeof file === "string") return setNotice(t("errors.unavailable"));
+      const url = URL.createObjectURL(file.blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = name;
+      link.download = file.name;
       link.click();
       URL.revokeObjectURL(url);
       setNotice(t("exported"));
-    } catch {
-      setNotice(t("errors.unavailable"));
     } finally {
       setBusy(false);
     }
@@ -143,7 +138,7 @@ function ExportButton({ source }: { source: MemorySource }) {
   );
 }
 
-function ProfileCard({ row }: { row: DocRow }) {
+function ProfileCard({ row, settingsHref }: { row: DocRow; settingsHref?: MemorySource["settingsHref"] }) {
   const t = useTranslations("Memory");
   const tOnboarding = useTranslations("Onboarding");
   const name = displayName(row.content);
@@ -161,9 +156,11 @@ function ProfileCard({ row }: { row: DocRow }) {
           })}
         </p>
       )}
-      <Link href="/app/settings" className={`${QUIET} self-start`}>
-        {t("profile.change")}
-      </Link>
+      {settingsHref && (
+        <Link href={settingsHref} className={`${QUIET} self-start`}>
+          {t("profile.change")}
+        </Link>
+      )}
       <RawJson row={row} />
     </section>
   );

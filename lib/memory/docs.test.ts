@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changeItem, listItems } from "./docs";
+import { applyChanges, changeItem, listItems } from "./docs";
 
 const A = "6f1c1b7e-0000-4000-8000-000000000001";
 const B = "6f1c1b7e-0000-4000-8000-000000000002";
@@ -41,5 +41,16 @@ describe("changeItem", () => {
 
   it("is null when no item has that id", () => {
     expect(changeItem("parking_lot", ideas, "nope", () => null)).toBeNull();
+  });
+});
+
+describe("applyChanges", () => {
+  const event = { id: A, title: "Natación", start: "17:00", kind: "activity" };
+
+  it("changes only editable fields the item already has", () => {
+    expect(applyChanges("calendar_context", event, { title: "Nado", date: "2026-12-12", kind: "school" })).toEqual({
+      ...event,
+      title: "Nado",
+    });
   });
 });

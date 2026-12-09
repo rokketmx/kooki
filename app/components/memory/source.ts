@@ -5,14 +5,17 @@ import type { MemoryDoc } from "@/lib/memory/docs";
 
 export type DocRow = { doc: MemoryDoc; content: Record<string, unknown>; version: number; updated_at: string };
 export type Outcome = "ok" | "conflict" | "gone" | "invalid" | "signed_out" | "unavailable";
+type ExportFile = { blob: Blob; name: string };
 
-// Where "Mi memoria" reads and writes. The account keeps it in the backend; the demo (H1d) will keep
-// it in IndexedDB behind the same shape.
+// Where "Mi memoria" reads and writes. The account keeps it in the backend; the demo keeps it in
+// the browser (lib/demo/store.ts) behind the same shape.
 export type MemorySource = {
   load(): Promise<DocRow[]>;
   editItem(doc: MemoryDoc, id: string, changes: Record<string, string>): Promise<Outcome>;
   deleteItem(doc: MemoryDoc, id: string): Promise<Outcome>;
-  exportHref: string;
+  exportFile(): Promise<ExportFile | Outcome>;
+  // Where the profile is changed; the demo has no settings.
+  settingsHref?: "/app/settings";
 };
 
 function outcome(status: number): Outcome {
@@ -49,5 +52,17 @@ export const accountSource: MemorySource = {
       body: JSON.stringify({ changes }),
     }),
   deleteItem: (doc, id) => send(`/api/memory/${doc}/${id}`, { method: "DELETE" }),
-  exportHref: "/api/export",
+  // A fetch rather than a plain link, so an ended session or a backend that doesn't answer shows a
+  // notice instead of saving an error as the file.
+  async exportFile() {
+    try {
+      const response = await fetch("/api/export");
+      if (!response.ok) return outcome(response.status);
+      const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "kooki-memory.json";
+      return { blob: await response.blob(), name };
+    } catch {
+      return "unavailable";
+    }
+  },
+  settingsHref: "/app/settings",
 };

@@ -10,7 +10,8 @@
     "pitch": "Suelta un pensamiento desordenado. Recibe una sola acción siguiente.",
     "notMedical": "kooki no es un dispositivo médico.",
     "createAccount": "Crear cuenta",
-    "logIn": "Iniciar sesión"
+    "logIn": "Iniciar sesión",
+    "tryDemo": "Probar la demo"
   },
   "Auth": {
     "email": "Correo",
@@ -245,5 +246,14 @@
       "confirm": "Borrar mi cuenta y todo",
       "cancel": "Mejor no"
     }
+  },
+  "Demo": {
+    "title": "La memoria de Alex",
+    "back": "Volver a inicio",
+    "notice": "Demo con datos ficticios de Alex, que cuida a Sofi y a Mateo y trabaja. Lo que cambies se queda solo en este navegador.",
+    "reset": "Empezar de nuevo",
+    "resetDone": "Listo: la demo volvió al inicio.",
+    "resetFailed": "No pude reiniciar la demo. Intenta en un momento.",
+    "createAccount": "Crear mi propia cuenta"
   }
 }

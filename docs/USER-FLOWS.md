@@ -34,8 +34,8 @@ Landing ─┬─► Try the demo (sandbox, sin cuenta) ──► Now Card del d
 
 | Paso | Pantalla | Qué ve | Qué hace el sistema | Aceptación |
 |---|---|---|---|---|
-| A1 | Landing | Pitch en 1 línea, 2 botones: **Try the demo** y **Crear cuenta**. Aviso "No es un dispositivo médico" | Nada se guarda. Sin cookies de rastreo | Carga en < 2 s en 4G. Sin captcha en esta pantalla |
-| A2a | Demo | Now Card del perfil ficticio "Alex" | Cookie firmada de sesión demo; seed en IndexedDB (ver skill `modo-demo`) | Funciona aunque el backend esté pausado |
+| A1 | Landing | Pitch en 1 línea, 2 botones: **Try the demo** (principal) y **Crear cuenta**, más el enlace "Iniciar sesión". Aviso "No es un dispositivo médico" | Nada se guarda. Sin cookies de rastreo | Carga en < 2 s en 4G. Sin captcha en esta pantalla |
+| A2a | Demo (`/demo`) | Now Card del perfil ficticio "Alex" (H2); desde H1d, "Mi memoria" de Alex con editar, borrar, exportar y "Empezar de nuevo" | Cookie firmada de sesión demo; seed en IndexedDB (ver skill `modo-demo`) | Funciona aunque el backend esté pausado |
 | A2b | Registro | Correo y contraseña. Turnstile casi siempre invisible | Turnstile + límite por IP. Sin verificación de correo si el backend no la soporta (ver ARCHITECTURE §11) | Un bot sin token Turnstile recibe 403 |
 
 ## 4. Flujo B · Onboarding (6 tarjetas, ≤ 60 s, una pregunta por tarjeta)
