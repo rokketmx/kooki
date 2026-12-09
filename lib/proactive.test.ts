@@ -1,0 +1,143 @@
+import { describe, expect, it } from "vitest";
+import type { DocData, LoadedDocs } from "./memory/schema";
+import { turnContext } from "./proactive";
+
+const ID = (n: number) => `00000000-0000-4000-8000-0000000000${String(n).padStart(2, "0")}`;
+// Wednesday 9 Dec 2026 in Mexico City (UTC−6).
+const at = (clock: string) => new Date(`2026-12-09T${clock}:00-06:00`);
+
+const profile: DocData["profile_rules"] = {
+  display_name: null,
+  focus: [],
+  day_start_hour: 8,
+  overwhelm: null,
+  nutrition_mode: "meals",
+  kcal_goal: null,
+  meal_gap_hours: 5,
+  followup_hours: 36,
+  locale: "es",
+  tz: "America/Mexico_City",
+  push_enabled: false,
+  push_hour: 8,
+  low_energy: false,
+};
+
+const meals = (clocks: string[], date = "2026-12-09"): DocData["nutrition_log"] => ({
+  days: { [date]: { meals: clocks.map((time, i) => ({ id: ID(50 + i), time, label: "Comida", source: "text" as const })) } },
+});
+
+const dinner: DocData["calendar_context"] = {
+  events: [{ id: ID(40), date: "2026-12-09", start: "19:00", title: "Cena del partido", kind: "social", source: "text" }],
+  recurring: [],
+};
+
+const types = (docs: LoadedDocs, clock: string) => turnContext(docs, at(clock)).hints.map((hint) => hint.type);
+
+describe("restock and chores", () => {
+  const groceries: DocData["groceries"] = {
+    items: [
+      { id: ID(1), name: "Café", purchases: ["2026-11-08", "2026-11-22"], avg_cycle_days: 14, status: "ok" },
+      { id: ID(2), name: "Leche", purchases: ["2026-12-01", "2026-12-06"], avg_cycle_days: 5, status: "ok" },
+      { id: ID(3), name: "Pan", purchases: ["2026-11-01", "2026-11-03"], avg_cycle_days: 2, status: "on_list" },
+      { id: ID(4), name: "Arroz", purchases: ["2026-11-01"], avg_cycle_days: null, status: "ok" },
+    ],
+  };
+
+  it("suggests items whose usual cycle has passed, with the numbers behind it", () => {
+    const { hints } = turnContext({ profile_rules: profile, groceries }, at("10:00"));
+    expect(hints).toEqual([
+      {
+        id: "h1",
+        type: "restock",
+        evidence: [{ doc: "groceries", id: ID(1), fields: { name: "Café", last_purchase_days_ago: 17, avg_cycle_days: 14 } }],
+      },
+    ]);
+  });
+
+  it("flags a chore that's due by its own history", () => {
+    const household: DocData["household"] = {
+      chores: [{ id: ID(5), name: "Ropa de color", history: ["2026-12-01", "2026-12-04"], avg_cycle_days: 3, status: "ok" }],
+    };
+    expect(turnContext({ profile_rules: profile, household }, at("10:00")).hints[0].evidence[0].fields).toEqual({
+      name: "Ropa de color",
+      days_since_last: 5,
+      avg_cycle_days: 3,
+    });
+  });
+});
+
+describe("followup_due", () => {
+  const followups = (next: string): DocData["followups"] => ({
+    items: [
+      {
+        id: ID(6),
+        topic: "Cotización",
+        contact: null,
+        status: "waiting_reply",
+        created_at: "2026-12-07T10:00:00-06:00",
+        next_check_at: next,
+      },
+    ],
+  });
+
+  it("brings up a follow-up only once its check time has passed", () => {
+    expect(types({ profile_rules: profile, followups: followups("2026-12-09T09:00:00-06:00") }, "10:00")).toEqual(["followup_due"]);
+    expect(types({ profile_rules: profile, followups: followups("2026-12-09T12:00:00-06:00") }, "10:00")).toEqual([]);
+  });
+
+  it("ignores finished ones", () => {
+    const done = followups("2026-12-08T09:00:00-06:00");
+    done.items[0].status = "done";
+    expect(types({ profile_rules: profile, followups: done }, "10:00")).toEqual([]);
+  });
+});
+
+describe("meal_gap", () => {
+  it("asks once the usual gap has passed", () => {
+    const { hints } = turnContext({ profile_rules: profile, nutrition_log: meals(["08:30"]) }, at("14:00"));
+    expect(hints[0]).toEqual({
+      id: "h1",
+      type: "meal_gap",
+      evidence: [{ doc: "nutrition_log", fields: { hours_since_last_meal: 5, meal_gap_hours: 5 } }],
+    });
+  });
+
+  it("stays quiet before the gap when nothing is coming up", () => {
+    expect(types({ profile_rules: profile, nutrition_log: meals(["11:00"]) }, "14:00")).toEqual([]);
+  });
+
+  it("suggests eating before an event that would stretch the gap, and cites it", () => {
+    const { hints } = turnContext({ profile_rules: profile, nutrition_log: meals(["14:00"]), calendar_context: dinner }, at("17:30"));
+    expect(hints[0].evidence).toEqual([
+      { doc: "nutrition_log", fields: { hours_since_last_meal: 3, meal_gap_hours: 5 } },
+      { doc: "calendar_context", id: ID(40), fields: { title: "Cena del partido", start: "19:00" } },
+    ]);
+  });
+
+  it("counts from yesterday's last meal, but not with nothing logged or outside waking hours", () => {
+    expect(types({ profile_rules: profile, nutrition_log: meals(["21:00"], "2026-12-08") }, "09:00")).toEqual(["meal_gap"]);
+    expect(types({ profile_rules: profile, nutrition_log: { days: {} } }, "15:00")).toEqual([]);
+    expect(types({ profile_rules: profile, nutrition_log: meals(["08:00"]) }, "22:30")).toEqual([]);
+    expect(types({ profile_rules: profile, nutrition_log: meals(["21:00"], "2026-12-08") }, "07:00")).toEqual([]);
+  });
+});
+
+describe("idea_review and limits", () => {
+  it("reviews parked ideas on their day, most urgent types first and at most 2 per type", () => {
+    const parking_lot: DocData["parking_lot"] = {
+      ideas: [1, 2, 3].map((n) => ({ id: ID(10 + n), text: `Idea ${n}`, created_at: `2026-12-0${n}T10:00:00-06:00`, review_on: "2026-12-09" })),
+    };
+    parking_lot.ideas.push({ id: ID(20), text: "Luego", created_at: "2026-12-08T10:00:00-06:00", review_on: "2026-12-12" });
+    const context = turnContext({ profile_rules: profile, parking_lot, nutrition_log: meals(["08:30"]) }, at("14:00"));
+    expect(context.hints.map((hint) => [hint.id, hint.type, hint.evidence[0].id])).toEqual([
+      ["h1", "meal_gap", undefined],
+      ["h2", "idea_review", ID(11)],
+      ["h3", "idea_review", ID(12)],
+    ]);
+    expect(context.hints[1].evidence[0].fields).toEqual({ days_parked: 8 });
+  });
+
+  it("reports free minutes until the next event", () => {
+    expect(turnContext({ profile_rules: profile, calendar_context: dinner }, at("18:35")).free_minutes_until_next_event).toBe(25);
+  });
+});

@@ -26,3 +26,7 @@ export function seedConsent(userId: string): void {
 export function seedAudit(adminId: string): void {
   localSql(`insert into public.admin_audit (admin_id, action, target_id) values ('${safeId(adminId)}', 'block', 'x')`);
 }
+
+export function seedQuota(userId: string): void {
+  localSql(`insert into public.user_quota (user_id, day, turns) values ('${safeId(userId)}', current_date, 3)`);
+}

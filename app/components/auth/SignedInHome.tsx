@@ -4,14 +4,17 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { backend } from "@/lib/backend/browser";
-import { displayName, hasConsented } from "@/lib/memory/profile";
+import { displayName, focusOf, hasConsented, type Focus } from "@/lib/memory/profile";
+import { Capture } from "../capture/Capture";
 import { useSignedIn } from "./useSignedIn";
 
-type Profile = { status: "loading" } | { status: "unavailable" } | { status: "ready"; name: string | null };
+type Profile =
+  | { status: "loading" }
+  | { status: "unavailable" }
+  | { status: "ready"; name: string | null; focus: Focus[] };
 
-// The signed-in shell. Without both onboarding consents (B2, B6) for the current notice it sends the
-// person to onboarding.
-// The Now Card (H2) grows from here.
+// The signed-in shell: capture and the Now Card. Without both onboarding consents (B2, B6) for the
+// current notice it sends the person to onboarding.
 export function SignedInHome() {
   const t = useTranslations("AppHome");
   const tAuth = useTranslations("Auth");
@@ -30,7 +33,10 @@ export function SignedInHome() {
         .then(([consent, profile]) => {
           if (consent.error || profile.error) setProfile({ status: "unavailable" });
           else if (!hasConsented(consent.data)) router.replace("/app/onboarding");
-          else setProfile({ status: "ready", name: displayName(profile.data?.content) });
+          else {
+            const content = profile.data?.content;
+            setProfile({ status: "ready", name: displayName(content), focus: focusOf(content) });
+          }
         })
         .catch(() => setProfile({ status: "unavailable" })),
     [router],
@@ -70,6 +76,7 @@ export function SignedInHome() {
   return (
     <div className="flex flex-col gap-6">
       <p className="text-lg">{profile.name ? t("greeting", { name: profile.name }) : t("signedIn")}</p>
+      <Capture focus={profile.focus} />
       <nav aria-label={t("navLabel")} className="flex flex-col gap-3">
         <Link href="/app/memory" className="self-start rounded-xl border px-6 py-3 text-lg">
           {t("memory")}

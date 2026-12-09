@@ -298,5 +298,49 @@
       },
       "deleteWarning": "Esto no se puede deshacer: se borra la cuenta con todo lo que kooki recuerda."
     }
+  },
+  "Capture": {
+    "label": "¿Qué traes en la cabeza?",
+    "placeholder": {
+      "default": "Escríbelo como te salga. Yo lo ordeno.",
+      "work": "Ej.: mandar la cotización a Clínica Sol mañana",
+      "groceries": "Ej.: se acabó el café y la leche",
+      "home": "Ej.: hoy lavé la ropa de color",
+      "kids_school": "Ej.: el viernes hay festival, llevar disfraz",
+      "meals": "Ej.: comí una torta a las 4",
+      "ideas": "Ej.: se me ocurrió vender kits de afinación"
+    },
+    "remaining": "{count, plural, one {Queda # carácter} other {Quedan # caracteres}}",
+    "send": "Guardar",
+    "sending": "Guardando…",
+    "thinking": "Ordenando lo que escribiste…",
+    "nextAction": "Siguiente: {title} · {minutes} min",
+    "why": "¿Por qué me preguntas esto?",
+    "parked": "Lo guardé en tus ideas estacionadas. Lo ordenamos después, sin prisa.",
+    "partlySaved": "Una parte no se guardó. Puedes revisarlo en Mi memoria.",
+    "evidence": {
+      "restock": {
+        "groceries": "{name}: lo compraste hace {last_purchase_days_ago, plural, one {# día} other {# días}} y sueles comprarlo cada {avg_cycle_days, plural, one {# día} other {# días}}."
+      },
+      "chore_due": {
+        "household": "{name}: lo hiciste hace {days_since_last, plural, one {# día} other {# días}} y sueles hacerlo cada {avg_cycle_days, plural, one {# día} other {# días}}."
+      },
+      "followup_due": {
+        "followups": "{topic}: lo anotaste hace {hours_since_created, plural, =0 {menos de 1 hora} one {# hora} other {# horas}} y ya toca revisarlo."
+      },
+      "meal_gap": {
+        "nutrition_log": "Tu última comida anotada fue hace {hours_since_last_meal, plural, one {# hora} other {# horas}}; tu ritmo es cada {meal_gap_hours, plural, one {# hora} other {# horas}}.",
+        "calendar_context": "Más tarde tienes {title} a las {start}."
+      },
+      "idea_review": {
+        "parking_lot": "Estacionaste esta idea hace {days_parked, plural, one {# día} other {# días}} y hoy toca darle una vuelta."
+      }
+    },
+    "errors": {
+      "dailyCap": "Por hoy ya no caben más capturas. Tu texto sigue aquí; mañana seguimos.",
+      "unavailable": "No pude conectar ahora. Tu texto sigue aquí para intentarlo otra vez.",
+      "invalid": "Eso no me quedó claro. Puedes escribirlo de otra forma."
+    },
+    "freeTime": "Tienes {minutes} min libres antes de lo siguiente."
   }
 }

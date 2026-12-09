@@ -298,5 +298,49 @@
       },
       "deleteWarning": "This can't be undone: the account goes with everything kooki remembers."
     }
+  },
+  "Capture": {
+    "label": "What's on your mind?",
+    "placeholder": {
+      "default": "Write it however it comes out. I'll sort it.",
+      "work": "E.g.: send the quote to Sol Clinic tomorrow",
+      "groceries": "E.g.: we're out of coffee and milk",
+      "home": "E.g.: did the colored laundry today",
+      "kids_school": "E.g.: school festival on Friday, bring a costume",
+      "meals": "E.g.: had a sandwich at 4",
+      "ideas": "E.g.: idea: sell guitar tuning kits"
+    },
+    "remaining": "{count, plural, one {# character left} other {# characters left}}",
+    "send": "Save",
+    "sending": "Saving…",
+    "thinking": "Sorting what you wrote…",
+    "nextAction": "Next: {title} · {minutes} min",
+    "why": "Why are you asking me this?",
+    "parked": "I saved it in your parked ideas. We'll sort it later, no rush.",
+    "partlySaved": "Part of it wasn't saved. You can check in My memory.",
+    "evidence": {
+      "restock": {
+        "groceries": "{name}: you bought it {last_purchase_days_ago, plural, one {# day} other {# days}} ago and usually buy it every {avg_cycle_days, plural, one {# day} other {# days}}."
+      },
+      "chore_due": {
+        "household": "{name}: you did it {days_since_last, plural, one {# day} other {# days}} ago and usually do it every {avg_cycle_days, plural, one {# day} other {# days}}."
+      },
+      "followup_due": {
+        "followups": "{topic}: you noted it {hours_since_created, plural, =0 {less than an hour} one {# hour} other {# hours}} ago and it's time to check on it."
+      },
+      "meal_gap": {
+        "nutrition_log": "Your last logged meal was {hours_since_last_meal, plural, one {# hour} other {# hours}} ago; your rhythm is every {meal_gap_hours, plural, one {# hour} other {# hours}}.",
+        "calendar_context": "Later you have {title} at {start}."
+      },
+      "idea_review": {
+        "parking_lot": "You parked this idea {days_parked, plural, one {# day} other {# days}} ago and today is its review day."
+      }
+    },
+    "errors": {
+      "dailyCap": "No more captures fit today. Your text is still here; we'll pick up tomorrow.",
+      "unavailable": "I couldn't connect just now. Your text is still here to try again.",
+      "invalid": "That wasn't clear to me. You can write it another way."
+    },
+    "freeTime": "You have {minutes} min free before what's next."
   }
 }

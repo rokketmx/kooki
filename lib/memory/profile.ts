@@ -28,3 +28,9 @@ export function displayName(profile: unknown): string | null {
   const name = (profile as Json).display_name;
   return typeof name === "string" && name.length > 0 ? name : null;
 }
+
+export function focusOf(profile: unknown): Focus[] {
+  if (typeof profile !== "object" || profile === null) return [];
+  const focus = (profile as Json).focus;
+  return Array.isArray(focus) ? focus.filter((f): f is Focus => (FOCUS as readonly unknown[]).includes(f)) : [];
+}

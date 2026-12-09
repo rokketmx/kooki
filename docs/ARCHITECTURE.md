@@ -65,7 +65,9 @@ create table public.memory_docs (
 --   RLS sin grants ni políticas: la escribe el servidor (db-js) tras cada acción.
 -- admin_metrics(): security definer, search_path vacío; exige fila en app_admins y devuelve solo conteos (cuentas, altas
 --   por día en 14 d, con onboarding, con memoria tocada en 7 d). Turnos, demo y fotos se agregan en H2.
--- user_quota (H2, con /api/turn): user_id, fecha, turnos, fotos. Tope diario por cuenta (USER_DAILY_TURN_CAP, USER_DAILY_PHOTO_CAP).
+-- user_quota (20261209185206): user_id (cascade), day (fecha UTC: cambiar de zona en ajustes no abre otro día), turns, photos; pk (user_id, day).
+--   RLS sin grants ni políticas: solo el servidor (db-js, `lib/quota.ts`) toma un turno con un único
+--   `insert … on conflict … where turns < tope returning`, así dos turnos simultáneos no pasan el tope.
 -- Bloqueo de cuentas: `banUser` / `unbanUser` del admin del backend (sin tabla propia).
 -- push_subscriptions: user_id, endpoint, keys (p256dh, auth), created_at; política "own rows".
 --   El envío diario lo hace el servidor con su propio rol, nunca el cliente.
@@ -80,7 +82,7 @@ La columna **Hito** dice cuándo existe cada ruta: las marcadas H2 o H3 son dise
 
 | Ruta | Auth | Qué hace | Hito |
 |---|---|---|---|
-| `POST /api/turn` | Sesión | Pipeline de 1 llamada: lee docs, llama a Bedrock, valida y escribe | H2 |
+| `POST /api/turn` | Sesión + consentimiento vigente + JSON same-origin (`{text}` ≤ 2,000) | Pipeline de 1 llamada: tope diario → docs revalidados con `DOC_SCHEMAS` → pistas → Bedrock → `lib/memory/apply.ts` → `writeDoc` por doc. Responde `mode: "ai"` (texto, `next_action`, pregunta, pista con `evidence`, docs guardados) o `mode: "parked"` si el modelo no responde (la captura va a `parking_lot`). 429 al llegar al tope | H2 |
 | `POST /api/demo/turn` | Token de sesión demo (cookie firmada) | Recibe los docs del cliente y devuelve `state_updates` sin escribir en la base. Topes en §6 | H2 |
 | `POST /api/photo/upload-url` | Sesión | URL firmada PUT (≤ 1 MB, `image/jpeg`, 5 min) | H2 |
 | `POST /api/breakdown` | Sesión o demo | "Hazlo más pequeño": 3 micro-pasos | H2 |
@@ -103,8 +105,10 @@ Todas validan con zod, responden sin trazas internas y registran con `lib/log.ts
 
 - `@aws-sdk/client-bedrock-runtime`, `ConverseCommand`, `modelId = process.env.BEDROCK_MODEL_ID`.
 - `toolConfig` con una sola herramienta `apply_turn` y `toolChoice` forzado → JSON estricto. Esquema: skill `kooki-memoria`.
-- `inferenceConfig`: `maxTokens` 600, temperatura baja.
-- Prompt de sistema en `lib/ai/system-prompt.ts`, versionado. Los docs del usuario van como datos delimitados, nunca como instrucciones.
+- `inferenceConfig`: `maxTokens` 900 (fijo; `stopReason: max_tokens` cuenta como salida inválida), temperatura 0.2. Corte a 8 s por llamada (`AbortSignal.timeout`) y sin reintentos del SDK: un turno hace como máximo 2 llamadas.
+- Si la salida no cumple el esquema (`lib/ai/apply-turn.ts`), 1 reintento devolviendo el error como `toolResult`; si vuelve a fallar o Bedrock no responde, la captura se estaciona en `parking_lot` y la UI muestra su propio mensaje.
+- Prompt de sistema en `lib/ai/system-prompt.ts`, versionado (`PROMPT_VERSION` va en los logs). Los docs del usuario van como datos delimitados (`<context>`, `<memory>`, `<hints>`, `<input>`), con `<` escapado dentro del JSON para que nada cierre un bloque antes de tiempo. `learned` no se le pasa al modelo, y de `profile_rules` solo van `locale`, `nutrition_mode`, `low_energy` y `meal_gap_hours` en `<context>`.
+- **La salida no es confiable** (`lib/memory/apply.ts`): lista blanca de docs y operaciones, máximo 8, `id` asignado por el servidor en `add`, `update`/`archive` solo sobre ids existentes, campos desconocidos descartados, máximo 2 `archive` por turno, apodos de `family` de 1–2 palabras sin dígitos ni edades, y cada doc revalidado con `DOC_SCHEMAS` tras cada operación. Fechas relativas, ciclos, estados, `next_check_at` y `review_on` los calcula el código.
 - **Pistas con evidencia:** `lib/proactive.ts` calcula las pistas en código y cada una trae `evidence` (doc, id, campos y valores). El modelo solo elige cuál usar (`hint_id`); la UI arma "¿Por qué me preguntas esto?" con la evidencia, no con texto del modelo.
 - **Hazlo más pequeño:** el código calcula los minutos libres antes del siguiente evento y se los pasa al modelo como límite para los 3 pasos.
 - Imagen: bytes JPEG en el bloque `image` de Converse. La URL de S3 no se le pasa al modelo.
@@ -165,7 +169,7 @@ Cliente: canvas → JPEG 800 px, calidad 0.75 (quita metadatos) → URL firmada 
 - **Multiusuario:** cuenta por persona (Better Auth administrado por Amplify) y aislamiento por RLS en cada tabla.
 - **Registro protegido:** el Better Auth administrado no tiene plugin de captcha, así que el backend tiene el registro **cerrado** (`disableSignUp` en `amplify.jsonc`) y la única forma de crear una cuenta es `POST /api/auth/sign-up`: zod → Turnstile (siteverify) → tope de 5 por hora por IP (`signup_attempts`) → `createServerAdmin().createUser`. Un correo ya registrado recibe la misma respuesta (201) que uno nuevo. Después, el navegador inicia sesión directo contra el backend, con sus propios límites por IP, y sin Turnstile: el inicio de sesión no crea nada.
 - **Verificación de correo:** apagada en el MVP (decisión de H1a). El backend manda solo correos de auth desde un remitente compartido, con un tope de 100 al día por cuenta de AWS; se reservan para recuperar la contraseña.
-- **Topes por cuenta** (`user_quota`): `USER_DAILY_TURN_CAP` (60) y `USER_DAILY_PHOTO_CAP` (20). Al llegar al tope: *"Por hoy llegamos al límite de kooki. Mañana seguimos."* (sin culpa).
+- **Topes por cuenta** (`user_quota`): `USER_DAILY_TURN_CAP` (60) y `USER_DAILY_PHOTO_CAP` (20). Al llegar al tope: *"Por hoy ya no caben más capturas. Tu texto sigue aquí; mañana seguimos."* (sin culpa).
 - **Jueces:** demo sandbox sin cuenta (§6). **No hay cuentas demo compartidas ni credenciales en el envío.**
 - **Admin:** `app_admins` + funciones `security definer` que devuelven solo conteos. El admin no tiene `select` sobre `memory_docs`, `nutrition_log`, `interaction_events` individuales ni fotos. Las acciones de admin quedan en `admin_audit` (quién, qué, cuándo).
 - **Aviso de privacidad** en `/privacy` (ES/EN), versionado. Datos que pueden revelar salud (comidas, fotos) → consentimiento expreso en la tarjeta B6, según la LFPDPPP. Que lo revise un especialista antes de abrir el registro.
