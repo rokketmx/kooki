@@ -1,31 +1,11 @@
 // RLS checks through the Data API, as real users (SQL as amplify_admin would bypass RLS).
 // Needs the local stack: `aws amplifygen3 local run`, then `npm run test:rls`.
-import { randomUUID } from "node:crypto";
-import { createClient } from "@aws-amplifygen3/backend-client-js";
-import { createServerAdmin } from "@aws-amplifygen3/auth-js/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-
-const URL = "http://localhost:3001";
-const KEY = "hpk_v1.local";
-const PASSWORD = "rls-test-password";
-
-const admin = createServerAdmin({ baseUrl: `${URL}/auth` });
-type Client = ReturnType<typeof createClient>;
-type TestUser = { id: string; client: Client };
-
-async function makeUser(label: string): Promise<TestUser> {
-  const email = `rls-${label}-${randomUUID()}@kooki.invalid`;
-  const created = await admin.createUser({ email, password: PASSWORD, name: "kooki" });
-  if (!created.data.user) throw new Error(`createUser ${label}: ${created.error?.code}`);
-  const client = createClient(URL, KEY);
-  const { error } = await client.auth.signIn.email({ email, password: PASSWORD });
-  if (error) throw new Error(`signIn ${label}: ${error.code}`);
-  return { id: created.data.user.id, client };
-}
+import { anonClient, deleteUsers, makeUser, type TestUser } from "./users";
 
 let a: TestUser;
 let b: TestUser;
-const anon = createClient(URL, KEY);
+const anon = anonClient();
 
 beforeAll(async () => {
   [a, b] = await Promise.all([makeUser("a"), makeUser("b")]);
@@ -35,10 +15,7 @@ beforeAll(async () => {
   if (error) throw new Error(`seed insert: ${error.code}`);
 });
 
-// Deleting the users cascades to their memory_docs rows.
-afterAll(async () => {
-  await Promise.all([a, b].filter(Boolean).map((user) => admin.deleteUser({ userId: user.id })));
-});
+afterAll(() => deleteUsers([a, b]));
 
 describe("memory_docs RLS", () => {
   it("lets the owner read their row, with user_id set by the database", async () => {

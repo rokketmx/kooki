@@ -1,25 +1,44 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { backend } from "@/lib/backend/browser";
+import { displayName, hasConsented } from "@/lib/memory/profile";
+import { useSignedIn } from "./useSignedIn";
 
-// The signed-in shell. Onboarding (H1b) and the Now Card (H2) grow from here.
+type Profile = { status: "loading" } | { status: "unavailable" } | { status: "ready"; name: string | null };
+
+// The signed-in shell. Without both onboarding consents (B2, B6) for the current notice it sends the
+// person to onboarding.
+// The Now Card (H2) grows from here.
 export function SignedInHome() {
   const t = useTranslations("AppHome");
   const tAuth = useTranslations("Auth");
   const router = useRouter();
-  const [signedIn, setSignedIn] = useState(false);
+  const signedIn = useSignedIn();
+  const [profile, setProfile] = useState<Profile>({ status: "loading" });
+
+  // Read as the signed-in user: row level security returns only their own row.
+  const loadProfile = useCallback(
+    () =>
+      // Promise.all also turns the PromiseLike query builders into promises a network failure can reject.
+      Promise.all([
+        backend().from("consents").select("adult_confirmed_at, sensitive_consent_at, privacy_version").maybeSingle(),
+        backend().from("memory_docs").select("content").eq("doc", "profile_rules").maybeSingle(),
+      ])
+        .then(([consent, profile]) => {
+          if (consent.error || profile.error) setProfile({ status: "unavailable" });
+          else if (!hasConsented(consent.data)) router.replace("/app/onboarding");
+          else setProfile({ status: "ready", name: displayName(profile.data?.content) });
+        })
+        .catch(() => setProfile({ status: "unavailable" })),
+    [router],
+  );
 
   useEffect(() => {
-    backend()
-      .auth.getSession()
-      .then(({ data }) => {
-        if (data.session) setSignedIn(true);
-        else router.replace("/login");
-      });
-  }, [router]);
+    if (signedIn) void loadProfile();
+  }, [signedIn, loadProfile]);
 
   // Leaves even if the backend can't be reached: the local session is dropped either way.
   async function logOut() {
@@ -29,10 +48,28 @@ export function SignedInHome() {
     router.replace("/");
   }
 
-  if (!signedIn) return <p role="status">{tAuth("checking")}</p>;
+  if (profile.status === "loading") return <p role="status">{tAuth("checking")}</p>;
+  if (profile.status === "unavailable") {
+    return (
+      <div className="flex flex-col gap-6">
+        <p role="status" className="text-lg">
+          {tAuth("errors.unavailable")}
+        </p>
+        <button type="button" onClick={() => {
+            setProfile({ status: "loading" });
+            void loadProfile();
+          }} className="self-start rounded-xl bg-foreground px-6 py-3 text-lg text-background">
+          {t("retry")}
+        </button>
+        <button type="button" onClick={logOut} className="min-h-11 self-start py-2 text-lg underline">
+          {t("logOut")}
+        </button>
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-6">
-      <p className="text-lg">{t("signedIn")}</p>
+      <p className="text-lg">{profile.name ? t("greeting", { name: profile.name }) : t("signedIn")}</p>
       <button type="button" onClick={logOut} className="self-start rounded-xl border px-6 py-3 text-lg">
         {t("logOut")}
       </button>

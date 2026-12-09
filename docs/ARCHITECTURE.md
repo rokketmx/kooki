@@ -45,6 +45,10 @@ create table public.memory_docs (
 );
 -- RLS con una política por operación `to authenticated` y `(select auth.uid())`; grants solo a authenticated.
 
+-- consents (20261209145958_create_consents.sql): user_id (pk, cascade), adult_confirmed_at, sensitive_consent_at,
+--   privacy_version. B2 y B6 del onboarding como evidencia (LFPDPPP). El usuario solo puede leer su fila (select own);
+--   no hay grant de escritura para nadie de la Data API: la escribe POST /api/onboarding con db-js (dueño) y now().
+--   La app pide el onboarding otra vez si privacy_version no es la vigente (lib/memory/profile.ts).
 -- signup_attempts: ip_hmac (HMAC de la IP con RATE_LIMIT_SECRET, nunca la IP), ventana de 1 h y conteo.
 --   RLS sin políticas ni grants: solo el servidor (db-js) la usa. Lo de más de 24 h se borra al escribir.
 -- archive_docs: registros de más de 30 días, fuera del prompt
@@ -79,7 +83,7 @@ create table public.memory_docs (
 | `POST /api/push/daily` | Header `Authorization: Bearer $CRON_TOKEN` | Calcula la Now Card de cada usuario suscrito y manda 1 push. Lo llama solo el workflow diario |
 | `DELETE /api/account` | Sesión | Borra filas, fotos y la cuenta (pide reconfirmación en la UI) |
 | `POST /api/auth/sign-up` | Turnstile + tope por IP | Única vía para crear cuentas (el backend tiene el registro cerrado). Responde 201 también si el correo ya existe |
-| `POST /api/onboarding` | Sesión | Guarda las tarjetas B1–B6 en `profile_rules` (`adult_confirmed_at`, `sensitive_consent_at`, versión del aviso). Sin B2 y B6 no se puede capturar |
+| `POST /api/onboarding` | Sesión + JSON same-origin (`Sec-Fetch-Site`) | B1 y B3–B5 en `profile_rules` (como el usuario, con versión); después B2 y B6 en `consents` (servidor, con `now()`). Sin una fila en `consents` con la versión vigente del aviso no se puede capturar |
 | `POST /api/events` | Sesión | Registra eventos de interacción (lote, máx. 20; solo tipos de la lista blanca) |
 | `GET /api/learned` · `POST /api/learned/:id/accept` · `DELETE /api/learned/:id` | Sesión | "Lo que aprendí de ti": ver, aceptar u olvidar |
 | `GET /api/admin/metrics` · `POST /api/admin/users/:id/block` · `DELETE /api/admin/users/:id` · `PATCH /api/admin/settings` | Sesión + fila en `app_admins` | Panel admin: solo agregados y gestión de cuentas (§11) |

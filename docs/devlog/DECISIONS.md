@@ -83,3 +83,8 @@
 - **Decisión:** `clientIp` toma la entrada a 4 posiciones del final (`AMPLIFY_PROXY_HOPS = 4`). La escribe el primer proxy de Amplify, así que lo que el cliente agregue a la izquierda no la mueve. Con menos de 4 entradas (local) se toma la primera.
 - **Riesgo aceptado:** si Amplify cambia el número de saltos, la cubeta vuelve a ser equivocada. Si hay más saltos, se toma la IP de un proxy y todos vuelven a compartir la cubeta (síntoma: 429 para todos). Si hay menos, la entrada elegida es una que el cliente puede escribir, así que el tope se puede saltar (no se ve como síntoma). Para volver a medir basta con un log temporal del conteo, sin direcciones.
 - **Descartado:** la primera entrada (el cliente la puede falsificar). `x-real-ip` no se midió en Amplify y solo queda como respaldo cuando no hay XFF.
+
+## 2026-12-09 · Consentimientos en una tabla aparte (`consents`), escrita solo por el servidor
+- **Motivo:** la RLS de `memory_docs` deja que cada usuario escriba su propio `profile_rules` por la Data API, así que las fechas de B2 y B6 guardadas ahí podían ponerse a mano y no servían como evidencia ante la LFPDPPP (hallazgo medio de `seguridad`). En `consents` el usuario solo lee; escribe `POST /api/onboarding` como dueño de la tabla, con la hora de la base. Jaime eligió esta opción.
+- **También:** la ruta acepta solo JSON same-origin (`Sec-Fetch-Site`) y cuerpos ≤ 2 KB, porque registra un consentimiento legal y no conviene depender solo de `SameSite=Lax`.
+- **Descartado:** aceptar el riesgo hasta H4; un trigger en `memory_docs` que bloquee las llaves de consentimiento (lógica escondida en un trigger sobre un documento JSON).
