@@ -141,7 +141,7 @@ Desde H1e, `/admin` muestra cuentas en total, altas por día (14 días), con onb
 
 **Límite honesto del MVP:** el aviso "sal en 20 min" aparece **dentro de la app** (Now Card) y en la tarjeta del día; un push exacto a la hora de salir requiere un programador por evento y queda para después del MVP. Compartir la cuenta con la pareja también queda fuera del MVP.
 
-**Datos de menores:** solo el apodo y sus actividades. Nada de fecha de nacimiento, apellidos, fotos de los niños ni diagnósticos. Si la foto de una circular trae nombres, se extrae solo el evento, y la foto se borra con la retención normal (30 días).
+**Datos de menores:** solo el apodo y sus actividades. Nada de fecha de nacimiento, apellidos, fotos de los niños ni diagnósticos. Si la foto de una circular trae nombres, se extrae solo el evento; la foto se guarda privada junto al evento y se borra con la retención normal (30 días).
 
 ## 12. Casos borde (con prueba)
 

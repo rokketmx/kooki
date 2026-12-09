@@ -34,6 +34,8 @@ const EVIDENCE = [
   ["meal_gap", "nutrition_log"],
   ["meal_gap", "calendar_context"],
   ["idea_review", "parking_lot"],
+  ["payment_due", "calendar_context"],
+  ["school_prep", "calendar_context"],
 ] as const;
 
 describe("Why? evidence", () => {

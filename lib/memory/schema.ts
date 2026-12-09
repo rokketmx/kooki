@@ -147,12 +147,15 @@ const followups = z.strictObject({
   ),
 });
 
+// A photo kept in the private bucket (lib/photos/store.ts). Only the server sets it.
+const photoKey = z.string().regex(/^photos\/[0-9a-f-]{36}\.jpg$/);
+
 const meal = z.strictObject({
   id,
   time: clock,
   label: text(60),
   source: z.enum(["text", "voice", "photo", "shared"]),
-  photo_key: z.string().regex(/^photos\/[0-9a-f-]{36}\.jpg$/).optional(),
+  photo_key: photoKey.optional(),
   kcal_est: z.number().int().min(0).max(5000).optional(),
 });
 
@@ -179,6 +182,7 @@ const calendarContext = z.strictObject({
         .strictObject({ amount: z.number().min(0).max(100_000), due: day, paid: z.boolean() })
         .optional(),
       source: z.enum(["text", "voice", "flyer", "shared"]),
+      photo_key: photoKey.optional(),
     }),
   ),
   recurring: list(

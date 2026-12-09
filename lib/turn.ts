@@ -7,6 +7,7 @@ import { MEMORY_DOCS, type MemoryDoc } from "@/lib/memory/docs";
 import { DOC_SCHEMAS, type LoadedDocs } from "@/lib/memory/schema";
 import { writeDoc } from "@/lib/memory/write";
 import type { Hint } from "@/lib/proactive";
+import { daysBetween } from "@/lib/time";
 
 // The steps of POST /api/turn around the model call (CLAUDE §6, kooki-memoria).
 
@@ -29,7 +30,8 @@ export async function loadDocs(db: UserBackend): Promise<LoadedDocs> {
   return docs as LoadedDocs;
 }
 
-export type SaveResult = { saved: ModelDoc[]; unsaved: number; dropped: number; archived: number };
+// `written` holds the content each saved document ended up with.
+export type SaveResult = { saved: ModelDoc[]; unsaved: number; dropped: number; archived: number; written: Partial<Record<ModelDoc, unknown>> };
 
 // The items this document's archive operations would take out, read from the documents loaded for the turn.
 function toArchive({ doc, ops }: Planned, docs: LoadedDocs): ArchivedItem[] {
@@ -85,12 +87,14 @@ export async function saveUpdates(
       const ops = copies ? plan.ops : plan.ops.filter((op) => op.op !== "archive");
       let notApplied = plan.ops.length - ops.length;
       let stillThere = new Set<string>();
+      let written: unknown;
       const result = await writeDoc(db, userId, doc, (current) => {
         const applied = applyToDoc(doc, current, ops, ctx);
         if (applied === "invalid") return "invalid";
         notApplied = plan.ops.length - applied.applied;
         const content = applied.content as Json;
         stillThere = new Set((copies ?? []).filter((c) => findItem(doc as ArchiveDoc, content, c.itemId)).map((c) => c.id));
+        written = content;
         return applied.applied === 0 ? "missing" : content;
       }).catch((error: unknown) => {
         log.error("turn.write_threw", { error, doc });
@@ -102,13 +106,14 @@ export async function saveUpdates(
       const extra = (copies ?? []).filter((c) => notWritten || (result === "ok" && stillThere.has(c.id)));
       await dropCopies(db, extra.map((c) => c.id)).catch((error: unknown) => log.warn("turn.archive_cleanup_threw", { error }));
       skipped += notApplied;
-      return { doc, result, archived: result === "ok" ? (copies ?? []).length - extra.length : 0 };
+      return { doc, result, written, archived: result === "ok" ? (copies ?? []).length - extra.length : 0 };
     }),
   );
   const saved = results.filter((r) => r.result === "ok").map((r) => r.doc);
   const unsaved = results.filter((r) => r.result !== "ok" && r.result !== "missing").length;
   const archived = results.reduce((sum, r) => sum + r.archived, 0);
-  return { saved, unsaved, dropped: dropped + skipped, archived };
+  const written = Object.fromEntries(results.filter((r) => r.result === "ok").map((r) => [r.doc, r.written]));
+  return { saved, unsaved, dropped: dropped + skipped, archived, written };
 }
 
 // When the model can't answer, the capture still isn't lost: it goes to parked ideas.
@@ -140,4 +145,29 @@ export function cleanReply(reply: ApplyTurnOutput["assistant_reply"], hints: rea
     next_action: reply.next_action ?? null,
     hint: question ? hint : null,
   };
+}
+
+// Whether any saved document points at the photo stored for this turn (a meal or a flyer's event).
+export function keepsPhoto(written: SaveResult["written"], key: string): boolean {
+  const meals = Object.values((written.nutrition_log as LoadedDocs["nutrition_log"])?.days ?? {}).flatMap((day) => day.meals);
+  const events = (written.calendar_context as LoadedDocs["calendar_context"])?.events ?? [];
+  return [...meals, ...events].some((item) => item.photo_key === key);
+}
+
+// What this turn's new events ask for, with their dates, so the Now Card can confirm it: "Noted: the
+// payment for the festival is due Tuesday". Computed by code; the model never does dates. No promise
+// of a reminder here: the payment_due and school_prep hints only show when the person opens kooki.
+export type Deadline = { kind: "payment" | "bring"; title: string; date: string; in_days: number; amount?: number; bring?: string };
+
+export function deadlinesFor(before: LoadedDocs["calendar_context"], written: SaveResult["written"], today: string): Deadline[] {
+  const known = new Set((before?.events ?? []).map((event) => event.id));
+  const added = ((written.calendar_context as LoadedDocs["calendar_context"])?.events ?? []).filter((event) => !known.has(event.id));
+  return added.flatMap((event): Deadline[] => [
+    ...(event.payment && !event.payment.paid && event.payment.due >= today
+      ? [{ kind: "payment" as const, title: event.title, date: event.payment.due, in_days: daysBetween(today, event.payment.due), amount: event.payment.amount }]
+      : []),
+    ...(event.bring?.length && event.date >= today
+      ? [{ kind: "bring" as const, title: event.title, date: event.date, in_days: daysBetween(today, event.date), bring: event.bring.join(", ") }]
+      : []),
+  ]);
 }

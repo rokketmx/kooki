@@ -94,9 +94,9 @@
     },
     "consent": {
       "title": "Your memory, your rules",
-      "line1": "kooki keeps what you capture: lists, follow-ups, meals and ideas.",
+      "line1": "kooki keeps what you capture: lists, follow-ups, meals, ideas and your home or school schedule.",
       "line2": "It never asks for your age, weight, diagnosis or medication.",
-      "line3": "Meal photos are deleted after 30 days.",
+      "line3": "Photos (meals and school flyers) are deleted after 30 days; what kooki read from them stays in your memory until you delete it.",
       "line4": "You can see, fix, export or delete all of it, any time.",
       "privacyLink": "Privacy notice",
       "label": "I agree that kooki keeps what I capture, including meals and photos",
@@ -334,6 +334,11 @@
     "thinking": "Sorting what you wrote…",
     "readingPhoto": "Reading your photo… it takes a few seconds.",
     "nextAction": "Next: {title} · {minutes} min",
+    "deadlines": {
+      "label": "What I noted with a date",
+      "payment": "Noted: the payment for {title} (${amount, number}) is due {in_days, plural, =0 {today} =1 {tomorrow} other {{day}}}.",
+      "bring": "Noted: for {title}, {in_days, plural, =0 {today} =1 {tomorrow} other {{day}}}, you need to bring {bring}."
+    },
     "why": "Why are you asking me this?",
     "parked": "I saved it in your parked ideas. We'll sort it later, no rush.",
     "photoUnread": "I couldn't read the photo just now. It's still here so you can try again.",
@@ -356,6 +361,12 @@
       },
       "idea_review": {
         "parking_lot": "You parked this idea {days_parked, plural, one {# day} other {# days}} ago and today is its review day."
+      },
+      "payment_due": {
+        "calendar_context": "{title}: the ${amount, number} payment is due {due_in_days, plural, =0 {today} other {tomorrow}}. It isn't marked as paid."
+      },
+      "school_prep": {
+        "calendar_context": "{title} is tomorrow. You need to bring: {bring}."
       }
     },
     "errors": {

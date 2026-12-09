@@ -8,7 +8,7 @@ import { addDays, clockToMinutes, daysBetween, localNow, minutesToClock, type Lo
 // picks one hint_id and words the question. The UI builds "Why are you asking me this?" from
 // `evidence`, never from model text.
 
-type HintType = "restock" | "followup_due" | "meal_gap" | "idea_review" | "chore_due";
+type HintType = "restock" | "followup_due" | "meal_gap" | "idea_review" | "chore_due" | "school_prep" | "payment_due";
 export type Evidence = { doc: MemoryDoc; id?: string; fields: Record<string, string | number> };
 export type Hint = { id: string; type: HintType; evidence: Evidence[] };
 export type TurnContext = {
@@ -18,7 +18,7 @@ export type TurnContext = {
 };
 
 // Most urgent first; at most 2 per type and 6 in all, so the prompt stays small.
-const ORDER: readonly HintType[] = ["meal_gap", "followup_due", "restock", "chore_due", "idea_review"];
+const ORDER: readonly HintType[] = ["meal_gap", "payment_due", "school_prep", "followup_due", "restock", "chore_due", "idea_review"];
 const PER_TYPE = 2;
 const MAX_HINTS = 6;
 
@@ -70,6 +70,30 @@ function ideaReview(docs: LoadedDocs, today: string): Candidate[] {
   });
 }
 
+// A fee still unpaid, the day before it's due and on the day itself. Once the date has passed it isn't
+// brought up again: no "you're late".
+function paymentDue(docs: LoadedDocs, today: string): Candidate[] {
+  return (docs.calendar_context?.events ?? []).flatMap((event) => {
+    const payment = event.payment;
+    if (!payment || payment.paid) return [];
+    const dueInDays = daysBetween(today, payment.due);
+    if (dueInDays < 0 || dueInDays > 1) return [];
+    const fields = { title: event.title, amount: payment.amount, due_in_days: dueInDays };
+    return [{ type: "payment_due", weight: -dueInDays, evidence: [{ doc: "calendar_context", id: event.id, fields }] }];
+  });
+}
+
+// What to get ready for tomorrow's one-off event (a school festival). Weekly events and their things
+// to bring belong to the day card, not to a hint every week.
+function schoolPrep(docs: LoadedDocs, today: string): Candidate[] {
+  const tomorrow = addDays(today, 1);
+  return (docs.calendar_context?.events ?? []).flatMap((event) => {
+    if (event.date !== tomorrow || !event.bring?.length) return [];
+    const fields = { title: event.title, bring: event.bring.join(", ") };
+    return [{ type: "school_prep", weight: event.bring.length, evidence: [{ doc: "calendar_context", id: event.id, fields }] }];
+  });
+}
+
 // Minutes since the last meal logged today or yesterday; null when nothing was logged (no data,
 // no nagging).
 function minutesSinceLastMeal(docs: LoadedDocs, now: LocalNow): number | null {
@@ -107,6 +131,8 @@ export function turnContext(docs: LoadedDocs, at: Date): TurnContext {
   const now = localNow(at, docs.profile_rules?.tz ?? "UTC");
   const candidates = [
     ...mealGap(docs, now),
+    ...paymentDue(docs, now.date),
+    ...schoolPrep(docs, now.date),
     ...followupDue(docs, at),
     ...restock(docs, now.date),
     ...choreDue(docs, now.date),

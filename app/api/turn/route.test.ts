@@ -252,7 +252,55 @@ describe("POST /api/turn", () => {
     expect(discardPhoto).toHaveBeenCalledWith(PHOTO_KEY);
   });
 
-  it("doesn't keep a photo that didn't become a meal", async () => {
+  it("keeps a flyer's photo with its event, and confirms what it asks for and when", async () => {
+    runTurn.mockResolvedValue({
+      ok: true,
+      output: {
+        intent: "school",
+        state_updates: [
+          {
+            doc: "calendar_context",
+            op: "add",
+            data: { title: "Festival", in_days: 9, kind: "school", bring: ["Disfraz de animal"], payment_amount: 150, payment_due_in_days: 6 },
+          },
+        ],
+        assistant_reply: { text: "Anotado el festival." },
+      },
+    });
+    const body = await (await turn({ photo: PHOTO })).json();
+    expect(storePhoto).toHaveBeenCalled();
+    expect(discardPhoto).not.toHaveBeenCalled();
+    expect((written.calendar_context as { events: unknown[] }).events).toMatchObject([
+      { title: "Festival", date: "2026-12-18", source: "flyer", photo_key: PHOTO_KEY, payment: { amount: 150, due: "2026-12-15", paid: false } },
+    ]);
+    expect(body.deadlines).toEqual([
+      { kind: "payment", title: "Festival", date: "2026-12-15", in_days: 6, amount: 150 },
+      { kind: "bring", title: "Festival", date: "2026-12-18", in_days: 9, bring: "Disfraz de animal" },
+    ]);
+  });
+
+  it("takes a flyer's photo back when its event couldn't be saved, and keeps none for a weekly event", async () => {
+    runTurn.mockResolvedValue({
+      ok: true,
+      output: { intent: "school", state_updates: [{ doc: "calendar_context", op: "add", data: { kind: "school" } }], assistant_reply: { text: "Anotado." } },
+    });
+    await turn({ photo: PHOTO });
+    expect(discardPhoto).toHaveBeenCalledWith(PHOTO_KEY);
+    storePhoto.mockClear();
+    runTurn.mockResolvedValue({
+      ok: true,
+      output: {
+        intent: "school",
+        state_updates: [{ doc: "calendar_context", op: "add", data: { title: "Natación", repeat_days: [2, 4], start: "17:00" } }],
+        assistant_reply: { text: "Anotado." },
+      },
+    });
+    const body = await (await turn({ photo: PHOTO })).json();
+    expect(storePhoto).not.toHaveBeenCalled();
+    expect(body.deadlines).toEqual([]);
+  });
+
+  it("doesn't keep a photo that didn't become a meal or an event", async () => {
     runTurn.mockResolvedValue({
       ok: true,
       output: {

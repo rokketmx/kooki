@@ -94,9 +94,9 @@
     },
     "consent": {
       "title": "Tu memoria, tus reglas",
-      "line1": "kooki guarda lo que capturas: listas, seguimientos, comidas e ideas.",
+      "line1": "kooki guarda lo que capturas: listas, seguimientos, comidas, ideas y la agenda de tu casa o de la escuela.",
       "line2": "Nunca te pide edad, peso, diagnóstico ni medicamentos.",
-      "line3": "Las fotos de comida se borran a los 30 días.",
+      "line3": "Las fotos (comidas y circulares) se borran a los 30 días; lo que kooki leyó de ellas se queda en tu memoria hasta que lo borres.",
       "line4": "Puedes ver, corregir, exportar o borrar todo, cuando quieras.",
       "privacyLink": "Aviso de privacidad",
       "label": "Acepto que kooki guarde lo que capturo, incluidas comidas y fotos",
@@ -334,6 +334,11 @@
     "thinking": "Ordenando lo que escribiste…",
     "readingPhoto": "Leyendo tu foto… tarda unos segundos.",
     "nextAction": "Siguiente: {title} · {minutes} min",
+    "deadlines": {
+      "label": "Lo que anoté con fecha",
+      "payment": "Anotado: el pago de {title} (${amount, number}) vence {in_days, plural, =0 {hoy} =1 {mañana} other {el {day}}}.",
+      "bring": "Anotado: para {title}, {in_days, plural, =0 {hoy} =1 {mañana} other {el {day}}}, hay que llevar {bring}."
+    },
     "why": "¿Por qué me preguntas esto?",
     "parked": "Lo guardé en tus ideas estacionadas. Lo ordenamos después, sin prisa.",
     "photoUnread": "No pude leer la foto ahora. Sigue aquí para intentarlo otra vez.",
@@ -356,6 +361,12 @@
       },
       "idea_review": {
         "parking_lot": "Estacionaste esta idea hace {days_parked, plural, one {# día} other {# días}} y hoy toca darle una vuelta."
+      },
+      "payment_due": {
+        "calendar_context": "{title}: el pago de ${amount, number} vence {due_in_days, plural, =0 {hoy} other {mañana}}. No aparece como pagado."
+      },
+      "school_prep": {
+        "calendar_context": "Mañana es {title}. Hay que llevar: {bring}."
       }
     },
     "errors": {

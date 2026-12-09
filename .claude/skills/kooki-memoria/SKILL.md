@@ -18,7 +18,7 @@ description: Contrato de la memoria de kooki - documentos JSON por usuario, oper
 5. Aplica las operaciones en memoria → escribe con control de versión → responde.
 
 ## Fotos y textos compartidos de la escuela
-`intent: school`: el modelo extrae fecha (relativa → absoluta la resuelve el código), qué llevar, monto y fecha límite. Nunca copia nombres completos de niños, maestros ni de la escuela a la memoria: usa el `member_id` del apodo o lo deja vacío.
+`intent: school`: el modelo extrae fecha (relativa → absoluta la resuelve el código), qué llevar, monto y fecha límite (`payment_amount` + `payment_due_in_days | payment_due_weekday | payment_due_date`). La foto de la circular se guarda 30 días con su evento (`photo_key`, lo pone el código). Nunca copia nombres completos de niños, maestros ni de la escuela a la memoria: usa el `member_id` del apodo o lo deja vacío.
 
 ## Límites duros (los aplica el servidor, no el modelo)
 - Máximo 8 `state_updates` por turno.
