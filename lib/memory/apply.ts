@@ -46,6 +46,8 @@ const mealData = z.object({
   kcal_est: z.number().int().min(0).max(5000).optional(),
 });
 const KIND = z.enum(["meal", "meeting", "social", "school", "activity", "other"]);
+// A school fee, not a mortgage: a bigger number read from a photo is more likely injected than real.
+const MAX_PAYMENT = 20_000;
 const eventData = z.object({
   title: text(80).optional(),
   kind: KIND.optional(),
@@ -57,6 +59,12 @@ const eventData = z.object({
   leave_minutes: z.number().int().min(0).max(180).optional(),
   bring: z.array(text(40)).max(10).optional(),
   member_id: z.string().optional(),
+  // A payment that comes with the event (a school fee): the due date comes like the event's own.
+  payment_amount: z.number().min(0).max(MAX_PAYMENT).optional(),
+  payment_due_in_days: z.number().int().min(0).max(60).optional(),
+  payment_due_weekday: z.number().int().min(1).max(7).optional(),
+  payment_due_date: day.optional(),
+  paid: z.boolean().optional(),
 });
 const ideaData = z.object({ text: text(280) });
 const profileData = z.object({ low_energy: z.boolean() });
@@ -191,7 +199,25 @@ function eventDate(data: z.infer<typeof eventData>, today: string): string {
   return data.date ?? today;
 }
 
-const calendarContext: Handler<Docs["calendar_context"]> = (doc, op, { now, source, familyIds }) => {
+type EventItem = Docs["calendar_context"]["events"][number];
+
+// The payment after this update, or undefined when there is none. A due date given in the update wins;
+// then the one already stored; then the event's own date. It's never after the event.
+function paymentOf(data: z.infer<typeof eventData>, current: EventItem["payment"], eventDay: string, today: string): EventItem["payment"] {
+  const amount = data.payment_amount ?? current?.amount;
+  if (amount === undefined) return undefined;
+  const given =
+    data.payment_due_in_days !== undefined
+      ? addDays(today, data.payment_due_in_days)
+      : data.payment_due_weekday !== undefined
+        ? nextWeekday(today, data.payment_due_weekday)
+        : data.payment_due_date;
+  // A due date given in the past becomes today, so the payment is still brought up.
+  const due = given === undefined ? (current?.due ?? eventDay) : given < today ? today : given;
+  return { amount, due: due > eventDay ? eventDay : due, paid: data.paid ?? current?.paid ?? false };
+}
+
+const calendarContext: Handler<Docs["calendar_context"]> = (doc, op, { now, source, photoKey, familyIds }) => {
   if (op.op === "archive") {
     const events = doc.events.filter((e) => e.id !== op.id);
     const recurring = doc.recurring.filter((e) => e.id !== op.id);
@@ -199,7 +225,8 @@ const calendarContext: Handler<Docs["calendar_context"]> = (doc, op, { now, sour
   }
   const parsed = eventData.safeParse(op.data);
   if (!parsed.success) return null;
-  const data = parsed.data;
+  // Only the person says a fee is paid: text in a photo never does (prompt injection).
+  const data = source === "photo" ? { ...parsed.data, paid: undefined } : parsed.data;
   const member = data.member_id && familyIds.has(data.member_id) ? { member_id: data.member_id } : {};
   const start = data.start;
 
@@ -213,23 +240,39 @@ const calendarContext: Handler<Docs["calendar_context"]> = (doc, op, { now, sour
       const event = { id: uuid(), title: data.title, days, start, kind, ...member, leave_minutes: data.leave_minutes ?? 0, bring: data.bring ?? [], status: "proposed" as const };
       return { ...doc, recurring: [...doc.recurring, event] };
     }
-    // An event read from a photo comes from a flyer.
-    const from: Docs["calendar_context"]["events"][number]["source"] = source === "photo" ? "flyer" : source;
-    const event = { id: uuid(), date: eventDate(data, now.date), start: start ?? null, title: data.title, kind, ...member, ...(data.bring && { bring: data.bring }), source: from };
+    // An event read from a photo comes from a flyer, and keeps the photo when it was stored.
+    const from: EventItem["source"] = source === "photo" ? "flyer" : source;
+    const date = eventDate(data, now.date);
+    const payment = paymentOf({ ...data, paid: false }, undefined, date, now.date);
+    const event = {
+      id: uuid(),
+      date,
+      start: start ?? null,
+      title: data.title,
+      kind,
+      ...member,
+      ...(data.bring && { bring: data.bring }),
+      ...(payment && { payment }),
+      source: from,
+      ...(source === "photo" && photoKey && { photo_key: photoKey }),
+    };
     return { ...doc, events: [...doc.events, event] };
   }
 
   const event = doc.events.find((e) => e.id === op.id);
   if (event) {
     const moved = data.in_days !== undefined || data.weekday !== undefined || data.date !== undefined;
+    const date = moved ? eventDate(data, now.date) : event.date;
+    const payment = paymentOf(data, event.payment, date, now.date);
     const next = {
       ...event,
       title: data.title ?? event.title,
       kind: data.kind ?? event.kind,
-      date: moved ? eventDate(data, now.date) : event.date,
+      date,
       start: start ?? event.start,
       ...member,
       ...(data.bring && { bring: data.bring }),
+      ...(payment && { payment }),
     };
     return { ...doc, events: doc.events.map((e) => (e.id === next.id ? next : e)) };
   }

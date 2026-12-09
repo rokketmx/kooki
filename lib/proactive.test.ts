@@ -122,6 +122,39 @@ describe("meal_gap", () => {
   });
 });
 
+describe("payment_due and school_prep", () => {
+  const event = (n: number, date: string, extra: Partial<DocData["calendar_context"]["events"][number]>) => ({
+    id: ID(n), date, start: null, title: `Evento ${n}`, kind: "school" as const, source: "flyer" as const, ...extra,
+  });
+  const calendar = (events: DocData["calendar_context"]["events"]): LoadedDocs => ({ profile_rules: profile, calendar_context: { events, recurring: [] } });
+  const pay = (due: string, paid = false) => ({ payment: { amount: 150, due, paid } });
+
+  it("brings up an unpaid fee the day before and on the day, with its numbers", () => {
+    const docs = calendar([event(1, "2026-12-18", pay("2026-12-10")), event(2, "2026-12-18", pay("2026-12-09"))]);
+    const { hints } = turnContext(docs, at("10:00"));
+    expect(hints.map((h) => h.evidence[0].fields)).toEqual([
+      { title: "Evento 2", amount: 150, due_in_days: 0 },
+      { title: "Evento 1", amount: 150, due_in_days: 1 },
+    ]);
+    expect(hints.every((h) => h.type === "payment_due" && h.evidence[0].doc === "calendar_context")).toBe(true);
+  });
+
+  it("stays quiet about a fee that's paid, further off, or already past", () => {
+    const docs = calendar([event(1, "2026-12-18", pay("2026-12-10", true)), event(2, "2026-12-18", pay("2026-12-11")), event(3, "2026-12-18", pay("2026-12-08"))]);
+    expect(types(docs, "10:00")).toEqual([]);
+  });
+
+  it("says what to bring the day before a one-off event, and only then", () => {
+    const docs = calendar([
+      event(1, "2026-12-10", { bring: ["Disfraz de animal", "Gorra"] }),
+      event(2, "2026-12-10", {}),
+      event(3, "2026-12-11", { bring: ["Lunch"] }),
+    ]);
+    const { hints } = turnContext(docs, at("10:00"));
+    expect(hints).toEqual([{ id: "h1", type: "school_prep", evidence: [{ doc: "calendar_context", id: ID(1), fields: { title: "Evento 1", bring: "Disfraz de animal, Gorra" } }] }]);
+  });
+});
+
 describe("idea_review and limits", () => {
   it("reviews parked ideas on their day, most urgent types first and at most 2 per type", () => {
     const parking_lot: DocData["parking_lot"] = {

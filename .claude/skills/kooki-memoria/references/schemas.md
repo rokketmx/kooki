@@ -39,14 +39,14 @@ Solo hoy y los 6 días anteriores; lo demás se archiva. `source` y `photo_key` 
 { "events": [
     { "id": "…", "date": "2026-12-13", "start": "09:00", "title": "Festival escolar", "kind": "school",
       "member_id": "…", "bring": ["Disfraz de animal"], "payment": { "amount": 150, "due": "2026-12-10", "paid": false },
-      "source": "flyer" } ],
+      "source": "flyer", "photo_key": "photos/….jpg" } ],
   "recurring": [
     { "id": "…", "title": "Salida escuela", "days": [1,2,3,4], "start": "14:00", "kind": "school",
       "member_id": "…", "leave_minutes": 20, "bring": [] },
     { "id": "…", "title": "Natación", "days": [2,4], "start": "17:00", "kind": "activity",
       "member_id": "…", "leave_minutes": 15, "bring": ["Goggles", "Toalla"] } ] }
 ```
-`kind`: `meal | meeting | social | school | activity | other`. `days`: 1 = lunes … 7 = domingo. `source`: `text | voice | flyer | shared`. Los recurrentes nuevos llegan con `status: "proposed"` y el usuario los confirma con un toque. El código expande los recurrentes del día (`lib/schedule.ts`), calcula "sal a las…" y detecta choques.
+`kind`: `meal | meeting | social | school | activity | other`. `days`: 1 = lunes … 7 = domingo. `source`: `text | voice | flyer | shared`. `photo_key` solo en un evento puntual leído de una foto guardada (lo pone el código). `payment.due` nunca cae después de `date`. Los recurrentes nuevos llegan con `status: "proposed"` y el usuario los confirma con un toque. El código expande los recurrentes del día (`lib/schedule.ts`), calcula "sal a las…" y detecta choques.
 
 ## household
 ```json
@@ -88,7 +88,7 @@ Mismo motor que `groceries` (`lib/cycles.ts`).
                   { "doc": "calendar_context", "id": "…", "fields": { "title": "Cena del partido", "start": "20:00" } } ] }
 ], "free_minutes_until_next_event": 25 }
 ```
-Tipos: `restock | followup_due | meal_gap | idea_review | chore_due | school_prep | payment_due | schedule_conflict | leave_by | learned_proposal | kcal_budget`. Hoy (H2a) existen los 5 primeros; el texto de cada pista lo arma la UI con i18n a partir de `evidence` (las pistas no llevan `text`). Orden: `meal_gap`, `followup_due`, `restock`, `chore_due`, `idea_review`; máximo 2 por tipo y 6 en total. `meal_gap` solo entre `day_start_hour` y las 22:00, con alguna comida anotada hoy o ayer, y también se activa si el próximo evento (≤ 2 h) estiraría el hueco. `leave_by` solo se muestra en la app y en la tarjeta del día (este último solo en modo `calories`). La UI arma "¿Por qué me preguntas esto?" con `evidence`, no con texto del modelo.
+Tipos: `restock | followup_due | meal_gap | idea_review | chore_due | school_prep | payment_due | schedule_conflict | leave_by | learned_proposal | kcal_budget`. Hoy existen los 5 primeros más `school_prep` (evento puntual de mañana con `bring`) y `payment_due` (pago sin pagar que vence mañana u hoy; pasada la fecha no se menciona); el texto de cada pista lo arma la UI con i18n a partir de `evidence` (las pistas no llevan `text`). Orden: `meal_gap`, `payment_due`, `school_prep`, `followup_due`, `restock`, `chore_due`, `idea_review`; máximo 2 por tipo y 6 en total. `meal_gap` solo entre `day_start_hour` y las 22:00, con alguna comida anotada hoy o ayer, y también se activa si el próximo evento (≤ 2 h) estiraría el hueco. `leave_by` solo se muestra en la app y en la tarjeta del día (este último solo en modo `calories`). La UI arma "¿Por qué me preguntas esto?" con `evidence`, no con texto del modelo.
 
 ## Herramienta `apply_turn` (entrada que devuelve el modelo)
 ```json
@@ -114,7 +114,7 @@ Tipos: `restock | followup_due | meal_gap | idea_review | chore_due | school_pre
 - `family`: `nickname`.
 - `followups`: `topic`, `contact`, `status`. El servidor pone `created_at` y `next_check_at` = ahora + `followup_hours`; al pasar a `waiting_reply` reinicia `next_check_at`.
 - `nutrition_log`: `label`, `time` (si falta o es futura, la hora actual), `kcal_est` (solo en modo `calories`, redondeado a decenas). Va al día de hoy; se guardan 7 días.
-- `calendar_context`: `title`, `kind`, `start`, `bring`, `member_id` (solo si existe en `family`), y la fecha como `in_days` o `weekday` (la resuelve el código) o `date` exacta. Con `repeat_days` + `start` es un recurrente nuevo con `status: "proposed"`.
+- `calendar_context`: `title`, `kind`, `start`, `bring`, `member_id` (solo si existe en `family`), y la fecha como `in_days` o `weekday` (la resuelve el código) o `date` exacta. Con `repeat_days` + `start` es un recurrente nuevo con `status: "proposed"`. Pago (solo eventos puntuales): `payment_amount` y la fecha límite como `payment_due_in_days`, `payment_due_weekday` o `payment_due_date` (si falta, la del evento); `paid: true` solo en `update` (en un `add` nace sin pagar) y nunca en un turno con foto. `payment_amount` ≤ 20 000; una fecha límite pasada se vuelve hoy.
 - `parking_lot`: `text`. `review_on` = el siguiente sábado (nunca hoy).
 - `profile_rules`: solo `low_energy`, con `op: update`.
 - `archive` quita el item del doc y guarda una copia en `archive_docs` (`doc`, `place`, `item`); "Mi memoria" → Archivado lo recupera o lo borra para siempre.

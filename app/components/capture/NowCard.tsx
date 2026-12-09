@@ -1,15 +1,18 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import type { Evidence, Hint } from "@/lib/proactive";
 import { MAX_FREE_MINUTES } from "@/lib/schedule";
-import type { Reply } from "@/lib/turn";
+import type { Deadline, Reply } from "@/lib/turn";
+
+const WEEK = 6;
 
 // The Now Card: what kooki understood, one next action and at most one question. "Why?" explains
 // the question from the hint's evidence (computed by code), never from model text.
-export function NowCard({ reply, freeMinutes }: { reply: Reply; freeMinutes: number }) {
+export function NowCard({ reply, deadlines, freeMinutes }: { reply: Reply; deadlines: readonly Deadline[]; freeMinutes: number }) {
   const t = useTranslations("Capture");
+  const format = useFormatter();
   const [why, setWhy] = useState(false);
   const whyId = useId();
 
@@ -25,6 +28,26 @@ export function NowCard({ reply, freeMinutes }: { reply: Reply; freeMinutes: num
         </p>
       )}
       {reply.question && <p className="text-lg">{reply.question}</p>}
+      {deadlines.length > 0 && (
+        <ul role="list" aria-label={t("deadlines.label")} className="flex flex-col gap-1 text-base">
+          {deadlines.map((deadline, index) => (
+            <li key={`${deadline.kind}-${index}`}>
+              {t(`deadlines.${deadline.kind}`, {
+                title: deadline.title,
+                in_days: deadline.in_days,
+                day: format.dateTime(new Date(`${deadline.date}T12:00:00Z`), {
+                  timeZone: "UTC",
+                  weekday: "long",
+                  // Past a week, a weekday alone is ambiguous: add the date.
+                  ...(deadline.in_days > WEEK && { day: "numeric", month: "long" }),
+                }),
+                amount: deadline.amount ?? 0,
+                bring: deadline.bring ?? "",
+              })}
+            </li>
+          ))}
+        </ul>
+      )}
       {reply.hint && (
         <div className="flex flex-col gap-2">
           <button

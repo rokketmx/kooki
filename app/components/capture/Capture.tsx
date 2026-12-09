@@ -6,14 +6,14 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { MAX_INPUT } from "@/lib/capture";
 import type { Focus } from "@/lib/memory/profile";
 import { recodePhoto } from "@/lib/photos/recode";
-import type { Reply } from "@/lib/turn";
+import type { Deadline, Reply } from "@/lib/turn";
 import { NowCard } from "./NowCard";
 
 type ErrorKey = "dailyCap" | "photoCap" | "unavailable" | "invalid" | "invalidPhoto" | "unreadable" | "unreadableKept";
 type Result =
   | { status: "idle" }
   | { status: "sending" }
-  | { status: "answered"; reply: Reply; freeMinutes: number; unsaved: number; archived: number }
+  | { status: "answered"; reply: Reply; deadlines: Deadline[]; freeMinutes: number; unsaved: number; archived: number }
   | { status: "parked"; parked: boolean; photoUnread: boolean }
   | { status: "error"; key: ErrorKey };
 type Photo = { base64: string; url: string };
@@ -94,6 +94,7 @@ export function Capture({ focus }: { focus: readonly Focus[] }) {
       setResult({
         status: "answered",
         reply: body.reply as Reply,
+        deadlines: (body.deadlines as Deadline[] | undefined) ?? [],
         freeMinutes: body.free_minutes as number,
         unsaved: body.unsaved as number,
         archived: body.archived as number,
@@ -171,7 +172,7 @@ export function Capture({ focus }: { focus: readonly Focus[] }) {
         {result.status === "sending" && <p>{t(photo ? "readingPhoto" : "thinking")}</p>}
         {result.status === "answered" && (
           <>
-            <NowCard reply={result.reply} freeMinutes={result.freeMinutes} />
+            <NowCard reply={result.reply} deadlines={result.deadlines} freeMinutes={result.freeMinutes} />
             {result.unsaved > 0 && <p className="mt-3 text-base">{t("partlySaved")}</p>}
             {result.archived > 0 && (
               <p className="mt-3 text-base">

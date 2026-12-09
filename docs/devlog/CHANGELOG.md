@@ -22,8 +22,13 @@
 - H1c: `lib/http/json-request.ts` (same-origin JSON, tope en bytes, sesión, respuesta de escritura); e2e F de Lucía; prueba RLS del camino de escritura.
 - H1d: demo de Alex en `/demo` sin backend (IndexedDB, seed es/en con fechas relativas, re-siembra diaria, "Empezar de nuevo"); "Probar la demo" en la landing; e2e A2a con el backend cortado.
 - H1e: panel `/admin` (solo conteos por `admin_metrics()`, buscar por correo, bloquear, desbloquear y borrar con auditoría previa en `admin_audit`); migraciones `app_admins` y `admin_audit`; RLS, unitarias y e2e H.
+- H2b·1: borrado blando: lo que archiva el asistente pasa a `archive_docs` (un item por fila, tope de 500 por cuenta) y se recupera o se borra para siempre desde Mi memoria → Archivado (`POST /api/memory/archive/:id/restore`, `DELETE /api/memory/archive/:id`); el export lo incluye.
+- H2b·2: captura con foto (recodificada en el teléfono, sin EXIF/GPS) que va a Bedrock en el mismo `POST /api/turn`; la foto de una comida se guarda 30 días en S3 privado (tabla `photos`, tope de 20 al día) y se ve con "Ver foto" (`GET /api/photos/:id`, URL firmada de 5 min).
+- Integración S3 `kooki-photos` (bucket privado en us-east-2, lifecycle de 30 días) conectada a preview y production.
 
 ### Changed
+- Aviso de privacidad `2026-12-v2` (fotos de comidas o circulares; retención "Fotos: 30 días"): las cuentas existentes vuelven a ver B6.
+- Borrar la cuenta (propia o desde admin) borra antes sus fotos de S3; `scripts/set-photo-retention.sh` cubre todo el bucket.
 - Revisión del producto: Mi memoria, ¿Por qué?, nutrición sin calorías por defecto, desglose con contexto, push diario (extra) y nuevo pitch.
 - Cuentas y admin, onboarding de 6 tarjetas, aprendizaje adaptativo ("Lo que aprendí de ti") y `docs/USER-FLOWS.md`.
 - Persona prioritaria Lucía y flujo F5: casa, hijos y escuela.

@@ -177,6 +177,59 @@ describe("calendar_context", () => {
   });
 });
 
+describe("calendar_context payments and flyers", () => {
+  type Events = DocData["calendar_context"]["events"];
+  const PHOTO = "photos/00000000-0000-4000-8000-0000000000ff.jpg";
+
+  it("resolves a relative due date in code, never after the event, and ignores 'paid' on a new one", () => {
+    const { content } = apply("calendar_context", null, [
+      { op: "add", data: { title: "Festival", in_days: 9, kind: "school", bring: ["Disfraz de animal"], payment_amount: 150, payment_due_in_days: 6, paid: true } },
+      { op: "add", data: { title: "Excursión", weekday: 5, kind: "school", payment_amount: 80, payment_due_date: "2026-12-30" } },
+      { op: "add", data: { title: "Kermés", in_days: 3, kind: "school", payment_amount: 50 } },
+    ]);
+    expect((content.events as Events).map((e) => [e.title, e.date, e.payment])).toEqual([
+      ["Festival", "2026-12-18", { amount: 150, due: "2026-12-15", paid: false }],
+      ["Excursión", "2026-12-11", { amount: 80, due: "2026-12-11", paid: false }],
+      ["Kermés", "2026-12-12", { amount: 50, due: "2026-12-12", paid: false }],
+    ]);
+  });
+
+  it("marks a payment as paid, and leaves an event without one alone", () => {
+    const events: Events = [
+      { id: ID(40), date: "2026-12-18", start: null, title: "Festival", kind: "school", payment: { amount: 150, due: "2026-12-15", paid: false }, source: "flyer" },
+      { id: ID(41), date: "2026-12-12", start: null, title: "Junta", kind: "school", source: "text" },
+    ];
+    const { content } = apply("calendar_context", { events, recurring: [] }, [
+      { op: "update", id: ID(40), data: { paid: true } },
+      { op: "update", id: ID(41), data: { paid: true } },
+    ]);
+    expect((content.events as Events).map((e) => e.payment)).toEqual([{ amount: 150, due: "2026-12-15", paid: true }, undefined]);
+    const fromPhoto = apply("calendar_context", { events, recurring: [] }, [{ op: "update", id: ID(40), data: { paid: true } }], ctx({ source: "photo" }));
+    expect((fromPhoto.content.events as Events)[0].payment?.paid).toBe(false);
+  });
+
+  it("refuses an implausible amount and moves a past due date to today", () => {
+    const { content, applied } = apply("calendar_context", null, [
+      { op: "add", data: { title: "Cuota", in_days: 5, payment_amount: 90_000 } },
+      { op: "add", data: { title: "Rifa", in_days: 5, payment_amount: 20, payment_due_date: "2026-12-01" } },
+    ]);
+    expect(applied).toBe(1);
+    expect((content.events as Events)[0].payment).toEqual({ amount: 20, due: "2026-12-09", paid: false });
+  });
+
+  it("keeps the stored photo only on a one-off event read from a photo", () => {
+    const flyer = ctx({ source: "photo", photoKey: PHOTO });
+    const { content } = apply("calendar_context", null, [
+      { op: "add", data: { title: "Festival", weekday: 5, kind: "school" } },
+      { op: "add", data: { title: "Natación", repeat_days: [2], start: "17:00", kind: "activity" } },
+    ], flyer);
+    expect(content.events).toMatchObject([{ title: "Festival", source: "flyer", photo_key: PHOTO }]);
+    expect(content.recurring).toEqual([expect.not.objectContaining({ photo_key: expect.anything() })]);
+    const typed = apply("calendar_context", null, [{ op: "add", data: { title: "Festival", weekday: 5, photo_key: PHOTO } }]);
+    expect(typed.content.events).toEqual([expect.not.objectContaining({ photo_key: expect.anything() })]);
+  });
+});
+
 describe("parking_lot", () => {
   it("schedules the review for the next Saturday", () => {
     const { content } = apply("parking_lot", null, [{ op: "add", data: { text: "App para recetas" } }]);

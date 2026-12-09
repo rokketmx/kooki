@@ -10,7 +10,7 @@ import { cleanJpeg, decodePhoto, MAX_PHOTO_BASE64 } from "@/lib/photos/jpeg";
 import { discardPhoto, storePhoto } from "@/lib/photos/store";
 import { turnContext } from "@/lib/proactive";
 import { takePhoto, takeTurn } from "@/lib/quota";
-import { cleanReply, loadDocs, parkedUpdate, saveUpdates } from "@/lib/turn";
+import { cleanReply, keepsPhoto, loadDocs, parkedUpdate, deadlinesFor, saveUpdates } from "@/lib/turn";
 
 // One capture → one model call → memory updates → one reply (CLAUDE §6). Same-origin JSON only.
 // A capture is text, a photo (a cleaned JPEG ≤ 1 MB, as base64) or both. If the model is unavailable
@@ -87,20 +87,31 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const { intent, state_updates, assistant_reply } = model.output;
-  // A photo is kept only when it becomes a meal; anything else read from it is filed as text.
-  if (photo && state_updates.some((u) => u.doc === "nutrition_log" && u.op === "add")) {
+  // A photo is kept only when it becomes a meal or a one-off event (a school flyer); anything else read
+  // from it is filed as text.
+  const keepable = (u: (typeof state_updates)[number]) =>
+    u.op === "add" && (u.doc === "nutrition_log" || (u.doc === "calendar_context" && u.data?.repeat_days === undefined));
+  if (photo && state_updates.some(keepable)) {
     applyContext.photoKey = await storePhoto(user.userId, photo).catch((error: unknown) => {
       log.error("turn.photo_store_failed", { error });
       return undefined;
     });
   }
-  const result = await saveUpdates(user.db, user.userId, state_updates, applyContext, docs);
-  // The meal didn't make it (dropped or a version clash): the photo goes too.
-  if (applyContext.photoKey && !result.saved.includes("nutrition_log")) {
-    await discardPhoto(applyContext.photoKey).catch((error: unknown) => log.warn("turn.photo_discard_failed", { error }));
-    applyContext.photoKey = undefined;
+  let result: Awaited<ReturnType<typeof saveUpdates>> | undefined;
+  try {
+    result = await saveUpdates(user.db, user.userId, state_updates, applyContext, docs);
+  } finally {
+    // Neither the meal nor the event made it (dropped, a version clash or an error): the photo goes too.
+    if (applyContext.photoKey && !(result && keepsPhoto(result.written, applyContext.photoKey))) {
+      const key = applyContext.photoKey;
+      await discardPhoto(key)
+        .catch(() => discardPhoto(key))
+        .catch((error: unknown) => log.warn("turn.photo_discard_failed", { error }));
+      applyContext.photoKey = undefined;
+    }
   }
   const reply = cleanReply(assistant_reply, context.hints);
+  const deadlines = deadlinesFor(docs.calendar_context, result.written, context.now.date);
   log.info("turn.done", {
     intent,
     updates: state_updates.length,
@@ -119,6 +130,7 @@ export async function POST(request: Request): Promise<Response> {
     saved: result.saved,
     unsaved: result.unsaved,
     archived: result.archived,
+    deadlines,
     free_minutes: context.free_minutes_until_next_event,
   });
 }
