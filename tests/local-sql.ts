@@ -45,3 +45,9 @@ export function seedUsage(): void {
      on conflict (id) do nothing`,
   );
 }
+
+// What Jaime does by hand until /admin/settings exists: change a daily cap.
+export function setCap(key: string, value: number): void {
+  if (!/^[a-z_]+$/.test(key) || !Number.isInteger(value)) throw new Error("unexpected cap");
+  localSql(`update public.app_settings set value = ${value}, updated_at = now() where key = '${key}'`);
+}

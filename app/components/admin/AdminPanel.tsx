@@ -10,6 +10,12 @@ type Metrics = {
   onboarded: number;
   active_7d: number;
   signups_by_day: { day: string; count: number }[];
+  turns_today: number;
+  turns_cap: number | null;
+  demo_turns_today: number;
+  demo_turns_cap: number | null;
+  demo_sessions_today: number;
+  photos_stored: number;
 };
 type State = { status: "loading" } | { status: "not_admin" } | { status: "unavailable" } | { status: "ready"; metrics: Metrics };
 
@@ -63,8 +69,8 @@ export function AdminPanel() {
         <h2 id="metrics" className="text-xl font-semibold">
           {t("metrics.title")}
         </h2>
-        <dl className="grid grid-cols-2 gap-3">
-          {(["users_total", "onboarded", "active_7d"] as const).map((key) => (
+        <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {(["users_total", "onboarded", "active_7d", "photos_stored"] as const).map((key) => (
             <div key={key} className="rounded-xl border p-4">
               <dt className="text-base">{t(`metrics.${key}`)}</dt>
               <dd className="text-3xl font-semibold">{metrics[key]}</dd>
@@ -87,7 +93,24 @@ export function AdminPanel() {
             ))}
           </ul>
         )}
-        <p className="text-base">{t("metrics.later")}</p>
+        <h3 id="metrics-today" className="text-lg font-semibold">
+          {t("metrics.today")}
+        </h3>
+        <p className="text-base">{t("metrics.capsReset")}</p>
+        <dl aria-labelledby="metrics-today" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {(
+            [
+              ["turns_today", metrics.turns_today, metrics.turns_cap],
+              ["demo_turns_today", metrics.demo_turns_today, metrics.demo_turns_cap],
+              ["demo_sessions_today", metrics.demo_sessions_today, null],
+            ] as const
+          ).map(([key, count, cap]) => (
+            <div key={key} className="rounded-xl border p-4">
+              <dt className="text-base">{t(`metrics.${key}`)}</dt>
+              <dd className="text-3xl font-semibold">{cap == null ? count : t("metrics.ofCap", { count, cap })}</dd>
+            </div>
+          ))}
+        </dl>
         <a href={PLAN_USAGE_URL} rel="noopener" target="_blank" className="min-h-11 self-start py-2 text-lg underline">
           {t("metrics.planUsage")}
           <span className="sr-only"> {t("newTab")}</span>
