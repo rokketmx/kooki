@@ -88,3 +88,9 @@
 - **Motivo:** la RLS de `memory_docs` deja que cada usuario escriba su propio `profile_rules` por la Data API, así que las fechas de B2 y B6 guardadas ahí podían ponerse a mano y no servían como evidencia ante la LFPDPPP (hallazgo medio de `seguridad`). En `consents` el usuario solo lee; escribe `POST /api/onboarding` como dueño de la tabla, con la hora de la base. Jaime eligió esta opción.
 - **También:** la ruta acepta solo JSON same-origin (`Sec-Fetch-Site`) y cuerpos ≤ 2 KB, porque registra un consentimiento legal y no conviene depender solo de `SameSite=Lax`.
 - **Descartado:** aceptar el riesgo hasta H4; un trigger en `memory_docs` que bloquee las llaves de consentimiento (lógica escondida en un trigger sobre un documento JSON).
+
+## 2026-12-09 · Borrar la cuenta sin reautenticación (por ahora)
+- **Decisión:** `DELETE /api/account` pide sesión viva, JSON same-origin y que la persona escriba BORRAR/DELETE. No pide contraseña ni un inicio de sesión reciente.
+- **Motivo:** el SDK de auth no expone la antigüedad de la sesión ni una verificación de contraseña sin crear otra sesión. Un paso más en una acción que ya pide escribir una palabra es fricción para el público TDAH.
+- **Riesgo aceptado** (hallazgo medio de `seguridad`, H1c): con una sesión ajena abierta (equipo compartido, cookie robada) se puede borrar todo, y el plan Basic no restaura backups. Se revisa en H4; si el backend expone `freshAge` o una verificación de contraseña, se agrega.
+- **Descartado:** pedir contraseña con un inicio de sesión desde el servidor (crea una sesión de más y duplica la lógica de login).
