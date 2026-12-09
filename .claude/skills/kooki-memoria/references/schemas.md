@@ -1,4 +1,4 @@
-# Esquemas de memoria (fuente de verdad: `lib/memory/schema.ts`)
+# Esquemas de memoria (fuente de verdad: `lib/memory/schema.ts` y `lib/memory/profile.ts`)
 
 Fechas: ISO 8601 con zona del usuario (`profile_rules.tz`). Los ids son UUID.
 
@@ -7,10 +7,9 @@ Fechas: ISO 8601 con zona del usuario (`profile_rules.tz`). Los ids son UUID.
 { "display_name": "Mariana", "focus": ["work", "meals"], "day_start_hour": 8, "overwhelm": "starting",
   "nutrition_mode": "meals", "kcal_goal": null, "meal_gap_hours": 5, "followup_hours": 36,
   "locale": "es", "tz": "America/Mexico_City", "push_enabled": false, "push_hour": 8,
-  "low_energy": false, "last_seen_at": "2026-12-08T09:10:00-06:00",
-  "adult_confirmed_at": "…", "sensitive_consent_at": "…", "privacy_version": "2026-12-v1" }
+  "low_energy": false, "last_seen_at": "2026-12-08T09:10:00-06:00" }
 ```
-Lo llena el onboarding (ver `docs/USER-FLOWS.md` §4). `focus` ⊂ `work | home | meals | ideas`; `overwhelm` ∈ `long_lists | starting | forgetting | all`. El modelo **no** puede escribir `display_name`, los consentimientos, `push_*` ni `kcal_goal`.
+Lo llena el onboarding (ver `docs/USER-FLOWS.md` §4) con `POST /api/onboarding`. `focus` ⊂ `work | groceries | home | kids_school | meals | ideas` (las 6 opciones de B3); `day_start_hour` ∈ 6–10 o `null` (Varía o saltada); `overwhelm` ∈ `long_lists | starting | forgetting | all` o `null`; `display_name` ≤ 30 o `null`. Los consentimientos (B2 y B6) **no** viven aquí: están en la tabla `consents`, que solo escribe el servidor; si su `privacy_version` no es la vigente, la app vuelve a pedir el onboarding. El modelo **no** puede escribir `display_name`, `push_*` ni `kcal_goal`.
 `nutrition_mode`: `meals` (por defecto: regularidad, sin calorías) o `calories` (opt-in). `kcal_goal` solo existe en modo `calories`, y solo lo cambia el usuario desde ajustes, nunca el modelo.
 
 ## groceries

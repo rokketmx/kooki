@@ -3,7 +3,8 @@
     "description": "Una memoria de trabajo externa para el TDAH y las mentes saturadas: una entrada desordenada, una acción siguiente."
   },
   "Footer": {
-    "sourceCode": "Código fuente"
+    "sourceCode": "Código fuente",
+    "privacy": "Privacidad"
   },
   "Home": {
     "pitch": "Suelta un pensamiento desordenado. Recibe una sola acción siguiente.",
@@ -41,6 +42,117 @@
   },
   "AppHome": {
     "signedIn": "Ya entraste. Tu memoria empieza aquí.",
-    "logOut": "Cerrar sesión"
+    "logOut": "Cerrar sesión",
+    "greeting": "Hola, {name}. Tu memoria empieza aquí.",
+    "retry": "Reintentar"
+  },
+  "Onboarding": {
+    "progress": "Paso {step} de {total}",
+    "next": "Siguiente",
+    "skip": "Saltar",
+    "back": "Atrás",
+    "name": {
+      "title": "¿Cómo te llamo?",
+      "label": "Nombre o apodo",
+      "hint": "Hasta 30 caracteres."
+    },
+    "adult": {
+      "title": "Una revisión rápida",
+      "label": "Confirmo que tengo 18 años o más",
+      "why": "kooki es para personas adultas. No guarda tu edad, solo que lo confirmaste.",
+      "needed": "Marca la casilla para seguir."
+    },
+    "focus": {
+      "title": "¿En qué te ayudo primero?",
+      "hint": "Elige todas las que quieras.",
+      "options": {
+        "work": "Trabajo y pendientes",
+        "groceries": "Súper",
+        "home": "Casa y quehaceres",
+        "kids_school": "Hijos y escuela",
+        "meals": "Comer a mis horas",
+        "ideas": "Ideas que se me escapan"
+      }
+    },
+    "dayStart": {
+      "title": "¿A qué hora arranca tu día?",
+      "hour": "{hour}:00",
+      "varies": "Varía"
+    },
+    "overwhelm": {
+      "title": "¿Qué te agobia más?",
+      "options": {
+        "long_lists": "Listas largas",
+        "starting": "Empezar tareas",
+        "forgetting": "Olvidar cosas",
+        "all": "Todo eso"
+      }
+    },
+    "consent": {
+      "title": "Tu memoria, tus reglas",
+      "line1": "kooki guarda lo que capturas: listas, seguimientos, comidas e ideas.",
+      "line2": "Nunca te pide edad, peso, diagnóstico ni medicamentos.",
+      "line3": "Las fotos de comida se borran a los 30 días.",
+      "line4": "Puedes ver, corregir, exportar o borrar todo, cuando quieras.",
+      "privacyLink": "Aviso de privacidad",
+      "label": "Acepto que kooki guarde lo que capturo, incluidas comidas y fotos",
+      "needed": "Marca la casilla para empezar. Sin ella, kooki no puede guardarte nada.",
+      "submit": "Empezar",
+      "newTab": "(se abre en otra pestaña)"
+    },
+    "errors": {
+      "conflict": "Algo cambió mientras tanto. Toca Empezar otra vez.",
+      "unavailable": "kooki no responde ahora. Tus respuestas siguen aquí: intenta de nuevo en un momento."
+    }
+  },
+  "Privacy": {
+    "title": "Aviso de privacidad",
+    "version": "Versión {version}",
+    "draft": "Borrador en revisión legal. Puede cambiar antes de abrir el registro a todo el público.",
+    "sections": {
+      "who": {
+        "title": "Quién es responsable",
+        "body": "kooki es un proyecto independiente de código abierto de Jaime Barajas, en Querétaro, México. Él es el responsable de tus datos personales según la Ley Federal de Protección de Datos Personales en Posesión de los Particulares (LFPDPPP). Contacto: hola@axxis4.dev."
+      },
+      "what": {
+        "title": "Qué guarda kooki",
+        "items": {
+          "account": "Tu correo y tu contraseña (guardada como hash).",
+          "name": "El nombre o apodo que elijas.",
+          "answers": "Tus respuestas del inicio: en qué te ayuda primero, a qué hora arranca tu día y qué te agobia.",
+          "captures": "Lo que capturas: listas, seguimientos, eventos, quehaceres, ideas y comidas.",
+          "photos": "Fotos de comida, solo si las tomas.",
+          "usage": "Metadatos de uso (qué tipo de acción y cuándo, nunca su contenido), para que kooki aprenda tu ritmo."
+        }
+      },
+      "notAsked": {
+        "title": "Lo que kooki nunca pide",
+        "body": "Ni tu edad exacta, ni tu sexo o género, ni tu peso, diagnóstico o medicamentos. De los menores solo guarda el apodo que tú uses."
+      },
+      "sensitive": {
+        "title": "Datos que pueden revelar salud",
+        "body": "Las comidas, sus horarios y las fotos pueden revelar algo de tu salud. kooki los guarda solo con tu consentimiento expreso, que das en la última tarjeta del inicio y puedes retirar borrando tu cuenta."
+      },
+      "purposes": {
+        "title": "Para qué se usan",
+        "body": "Solo para funcionar como tu memoria: ordenar lo que capturas, recordarte con contexto y sugerirte una acción siguiente. kooki no vende tus datos, no muestra anuncios y no los usa para entrenar modelos de IA."
+      },
+      "processors": {
+        "title": "Quién los procesa",
+        "body": "kooki funciona en Amazon Web Services (AWS), en Estados Unidos: la base de datos, el inicio de sesión, el almacenamiento de fotos y el modelo de IA (Amazon Bedrock). AWS procesa los datos por cuenta de kooki, según los términos de servicio de AWS. La voz se transcribe en tu navegador y nunca sale de tu dispositivo."
+      },
+      "retention": {
+        "title": "Cuánto tiempo se guardan",
+        "body": "Fotos de comida: 30 días. Metadatos de uso: 30 días. Todo lo demás: hasta que lo borres o borres tu cuenta."
+      },
+      "rights": {
+        "title": "Tus derechos",
+        "body": "Puedes acceder a tus datos, corregirlos, cancelarlos u oponerte a su uso (derechos ARCO). En la app puedes ver, corregir, exportar y borrar lo que kooki recuerda, y borrar tu cuenta con todo lo que contiene. Para cualquier otra cosa, escribe a hola@axxis4.dev."
+      },
+      "changes": {
+        "title": "Cambios a este aviso",
+        "body": "Cada versión lleva un número. Si cambia algo importante, kooki te vuelve a pedir tu consentimiento antes de seguir."
+      }
+    }
   }
 }
