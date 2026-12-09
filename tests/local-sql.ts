@@ -36,3 +36,12 @@ export function seedAudit(adminId: string): void {
 export function seedQuota(userId: string): void {
   localSql(`insert into public.user_quota (user_id, day, turns) values ('${safeId(userId)}', current_date, 3)`);
 }
+
+export function seedUsage(): void {
+  localSql(
+    `insert into public.daily_usage (day, scope, count) values (current_date, 'demo', 1)
+     on conflict (day, scope) do nothing;
+     insert into public.demo_sessions (id, ip_hmac) values ('6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b', 'rls-test')
+     on conflict (id) do nothing`,
+  );
+}
