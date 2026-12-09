@@ -13,7 +13,9 @@ import { DOC_SCHEMAS, text, type DocData } from "./schema";
 export type ApplyContext = {
   at: Date;
   now: LocalNow;
-  source: "text" | "voice";
+  source: "text" | "voice" | "photo";
+  // The stored photo of this turn, if any: set by the server, never by the model.
+  photoKey?: string;
   profile: DocData["profile_rules"];
   familyIds: ReadonlySet<string>;
 };
@@ -148,7 +150,7 @@ const followups: Handler<Docs["followups"]> = (doc, op, { at, profile }) => {
 
 const KEEP_DAYS = 7;
 
-const nutritionLog: Handler<Docs["nutrition_log"]> = (doc, op, { now, source, profile }) => {
+const nutritionLog: Handler<Docs["nutrition_log"]> = (doc, op, { now, source, photoKey, profile }) => {
   const oldest = addDays(now.date, -(KEEP_DAYS - 1));
   const kept = Object.fromEntries(Object.entries(doc.days).filter(([date]) => date >= oldest));
   if (op.op === "archive") {
@@ -163,7 +165,8 @@ const nutritionLog: Handler<Docs["nutrition_log"]> = (doc, op, { now, source, pr
   if (op.op === "add") {
     if (!label) return null;
     const at = time && clockToMinutes(time) <= now.minutes ? time : minutesToClock(now.minutes);
-    const meals = [...(kept[now.date]?.meals ?? []), { id: uuid(), time: at, label, source, ...kcal }];
+    const photo = source === "photo" && photoKey ? { photo_key: photoKey } : {};
+    const meals = [...(kept[now.date]?.meals ?? []), { id: uuid(), time: at, label, source, ...photo, ...kcal }];
     return { days: { ...kept, [now.date]: { meals } } };
   }
   let found = false;
@@ -210,7 +213,9 @@ const calendarContext: Handler<Docs["calendar_context"]> = (doc, op, { now, sour
       const event = { id: uuid(), title: data.title, days, start, kind, ...member, leave_minutes: data.leave_minutes ?? 0, bring: data.bring ?? [], status: "proposed" as const };
       return { ...doc, recurring: [...doc.recurring, event] };
     }
-    const event = { id: uuid(), date: eventDate(data, now.date), start: start ?? null, title: data.title, kind, ...member, ...(data.bring && { bring: data.bring }), source };
+    // An event read from a photo comes from a flyer.
+    const from: Docs["calendar_context"]["events"][number]["source"] = source === "photo" ? "flyer" : source;
+    const event = { id: uuid(), date: eventDate(data, now.date), start: start ?? null, title: data.title, kind, ...member, ...(data.bring && { bring: data.bring }), source: from };
     return { ...doc, events: [...doc.events, event] };
   }
 

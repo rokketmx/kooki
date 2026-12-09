@@ -125,7 +125,7 @@
           "name": "The name or nickname you choose.",
           "answers": "Your onboarding answers: what to help with first, when your day starts and what weighs on you.",
           "captures": "What you capture: lists, follow-ups, events, chores, ideas and meals.",
-          "photos": "Meal photos, only if you take them.",
+          "photos": "Photos you take (meals or school flyers), only if you take them. From a flyer kooki takes only the event, never names.",
           "usage": "Usage metadata (what kind of action and when, never its content), so kooki can learn your rhythm."
         }
       },
@@ -147,7 +147,7 @@
       },
       "retention": {
         "title": "How long it's kept",
-        "body": "Meal photos: 30 days. Usage metadata: 30 days. Everything else: until you delete it or delete your account."
+        "body": "Photos: 30 days. Usage metadata: 30 days. Everything else: until you delete it or delete your account."
       },
       "rights": {
         "title": "Your rights",
@@ -175,6 +175,8 @@
     "delete": "Delete",
     "deleteItem": "Delete: {item}",
     "confirmDelete": "Yes, delete",
+    "photo": "See photo",
+    "photoOf": "See photo: {item} (opens in a new tab)",
     "docs": {
       "profile_rules": "Your profile",
       "groceries": "Groceries",
@@ -330,9 +332,12 @@
     "send": "Save",
     "sending": "Saving…",
     "thinking": "Sorting what you wrote…",
+    "readingPhoto": "Reading your photo… it takes a few seconds.",
     "nextAction": "Next: {title} · {minutes} min",
     "why": "Why are you asking me this?",
     "parked": "I saved it in your parked ideas. We'll sort it later, no rush.",
+    "photoUnread": "I couldn't read the photo just now. It's still here so you can try again.",
+    "photoUnreadTextParked": "I saved your text. I couldn't read the photo just now: it's still here so you can try again.",
     "partlySaved": "Part of it wasn't saved. You can check in My memory.",
     "archived": "{count, plural, one {I archived 1 thing. You'll find it in <link>My memory</link>, under Archived.} other {I archived # things. You'll find them in <link>My memory</link>, under Archived.}}",
     "evidence": {
@@ -356,8 +361,19 @@
     "errors": {
       "dailyCap": "No more captures fit today. Your text is still here; we'll pick up tomorrow.",
       "unavailable": "I couldn't connect just now. Your text is still here to try again.",
-      "invalid": "That wasn't clear to me. You can write it another way."
+      "invalid": "That wasn't clear to me. You can write it another way.",
+      "photoCap": "No more photos fit today. You can type it instead; photos are back tomorrow.",
+      "invalidPhoto": "I couldn't use that photo. Try another one.",
+      "unreadable": "I couldn't open that photo. Try another one.",
+      "unreadableKept": "I couldn't open that photo. Your previous one is still here; you can try another."
     },
-    "freeTime": "You have {minutes} min free before what's next."
+    "freeTime": "You have {minutes} min free before what's next.",
+    "photo": {
+      "add": "Add photo",
+      "change": "Change photo",
+      "remove": "Remove photo",
+      "alt": "The photo you're about to save",
+      "preparing": "Getting the photo ready…"
+    }
   }
 }

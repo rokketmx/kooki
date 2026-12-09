@@ -28,7 +28,7 @@ Service Worker: caché de la última vista, share target y recepción de Web Pus
   aws amplifygen3 integration connect s3 --name kooki-photos --env preview --env production
   aws amplifygen3 var download .env.local --env preview   # Jaime lo corre; Claude no lo lee
   ```
-  Bedrock inyecta `BEDROCK_MODEL_ID` y `BEDROCK_REGION`. Los nombres de las variables de S3 se ven con `aws amplifygen3 integration get --name kooki-photos`: anótalos en `.env.example` (solo nombres).
+  Bedrock inyecta `BEDROCK_MODEL_ID` y `BEDROCK_REGION`; S3 inyecta `BUCKET_NAME` y `BUCKET_REGION` (la integración registra un bucket que ya existe: se crea antes, ver §7).
 
 ## 3. Base de datos (migraciones en `migrations/`, SQL plano, solo hacia adelante)
 
@@ -54,7 +54,8 @@ create table public.memory_docs (
 -- archive_docs (20261209194951): borrado blando, una fila por item: id, user_id (cascade), doc (sin profile_rules ni learned),
 --   place (la lista de origen, o el día de una comida), item (objeto con id, ≤ 4 KB), reason ∈ assistant | age, archived_at.
 --   RLS select/insert/delete own; sin update (se recupera o se borra). Tope de 500 filas por cuenta (trigger, 23514). Fuera del prompt. `age` llega con el archivado de 30 días (H3).
--- meal_photos: user_id, s3_key (uuid), created_at; misma política "own rows"
+-- photos (20261209202641): id uuid (= llave photos/<id>.jpg), user_id (cascade), created_at. RLS: solo select own; sin
+--   grants de escritura: la escribe el servidor (db-js, `lib/photos/store.ts`) tras guardar el objeto y purga las de más de 30 días.
 -- app_settings: llave/valor solo para admin (p. ej. photo_retention_days, mostrado en la UI)
 -- demo_usage: fecha + contador global de turnos de demo (tope diario)
 -- interaction_events: user_id, type, hint_type?, at (timestamptz). SOLO metadatos, nunca contenido.
@@ -84,9 +85,9 @@ La columna **Hito** dice cuándo existe cada ruta: las marcadas H2 o H3 son dise
 
 | Ruta | Auth | Qué hace | Hito |
 |---|---|---|---|
-| `POST /api/turn` | Sesión + consentimiento vigente + JSON same-origin (`{text}` ≤ 2,000) | Pipeline de 1 llamada: tope diario → docs revalidados con `DOC_SCHEMAS` → pistas → Bedrock → `lib/memory/apply.ts` → `writeDoc` por doc. Responde `mode: "ai"` (texto, `next_action`, pregunta, pista con `evidence`, docs guardados) o `mode: "parked"` si el modelo no responde (la captura va a `parking_lot`). 429 al llegar al tope | H2 |
+| `POST /api/turn` | Sesión + consentimiento vigente + JSON same-origin (`{text?, photo?}`: texto ≤ 2,000 y/o un JPEG en base64 ≤ 1 MB) | Pipeline de 1 llamada: topes diarios (fotos y turnos) → docs revalidados con `DOC_SCHEMAS` → pistas → Bedrock (con la foto sin metadatos) → `lib/memory/apply.ts` → `writeDoc` por doc. La foto se guarda en S3 solo si se volvió una comida (§7). Responde `mode: "ai"` (texto, `next_action`, pregunta, pista con `evidence`, docs guardados) o `mode: "parked"` si el modelo no responde (el texto va a `parking_lot`; `photo_unread` si había foto, que no se guarda). 400 `invalid_photo`; 429 `daily_cap` o `photo_cap` | H2 |
 | `POST /api/demo/turn` | Token de sesión demo (cookie firmada) | Recibe los docs del cliente y devuelve `state_updates` sin escribir en la base. Topes en §6 | H2 |
-| `POST /api/photo/upload-url` | Sesión | URL firmada PUT (≤ 1 MB, `image/jpeg`, 5 min) | H2 |
+| `GET /api/photos/:id` | Sesión (no cross-site) | "Mi memoria" → Ver foto: comprueba la fila como el usuario (RLS) y responde 302 a una URL firmada de lectura de 5 min, `no-store` | H2 |
 | `POST /api/breakdown` | Sesión o demo | "Hazlo más pequeño": 3 micro-pasos | H2 |
 | `GET /api/export` | Sesión | Descarga JSON con todos los docs del usuario, lo archivado (`archive_docs`) y su fila de `consents` (lectura como el usuario, RLS) | H1 |
 | `PATCH /api/memory/:doc/:id` · `DELETE /api/memory/:doc/:id` | Sesión + JSON same-origin (`Sec-Fetch-Site`) | "Mi memoria": corregir o borrar un item. Solo los campos de `EDITABLE` (`lib/memory/docs.ts`); valida el doc completo con `DOC_SCHEMAS` y escribe con `writeDoc` (versión, 1 reintento, 409). `learned` solo se borra. La lectura la hace el navegador directo con la Data API (RLS), sin ruta de servidor | H1 |
@@ -94,7 +95,7 @@ La columna **Hito** dice cuándo existe cada ruta: las marcadas H2 o H3 son dise
 | `PATCH /api/memory/profile_rules` | Sesión + JSON same-origin | Ajustes: cambiar las respuestas B1 y B3–B5 del onboarding (no toca `consents`) | H1 |
 | `POST /api/push/subscribe` · `DELETE /api/push/subscribe` | Sesión | Guarda o borra la suscripción Web Push (opt-in con un toque) | H3 |
 | `POST /api/push/daily` | Header `Authorization: Bearer $CRON_TOKEN` | Calcula la Now Card de cada usuario suscrito y manda 1 push. Lo llama solo el workflow diario | H3 |
-| `DELETE /api/account` | Sesión + JSON same-origin + `{"confirm":"delete-my-account"}` | Borra la cuenta con `deleteUser` del admin del backend; las filas se van por `on delete cascade` (toda tabla nueva con `user_id` debe declararlo). La UI pide escribir BORRAR/DELETE. Fotos y push se agregan aquí cuando existan (H2/H3) | H1 |
+| `DELETE /api/account` | Sesión + JSON same-origin + `{"confirm":"delete-my-account"}` | Borra la cuenta con `deleteUser` del admin del backend; las filas se van por `on delete cascade` (toda tabla nueva con `user_id` debe declararlo). La UI pide escribir BORRAR/DELETE. Antes borra sus fotos de S3 (`deleteUserPhotos`); si falla, 503 y la cuenta se queda. El borrado del admin hace lo mismo. Push se agrega en H3 | H1 |
 | `POST /api/auth/sign-up` | Turnstile + tope por IP | Única vía para crear cuentas (el backend tiene el registro cerrado). Responde 201 también si el correo ya existe | H1 |
 | `POST /api/onboarding` | Sesión + JSON same-origin (`Sec-Fetch-Site`) | B1 y B3–B5 en `profile_rules` (como el usuario, con versión); después B2 y B6 en `consents` (servidor, con `now()`). Sin una fila en `consents` con la versión vigente del aviso no se puede capturar | H1 |
 | `POST /api/events` | Sesión | Registra eventos de interacción (lote, máx. 20; solo tipos de la lista blanca) | H2 |
@@ -114,7 +115,7 @@ Todas validan con zod, responden sin trazas internas y registran con `lib/log.ts
 - **La salida no es confiable** (`lib/memory/apply.ts`): lista blanca de docs y operaciones, máximo 8, `id` asignado por el servidor en `add`, `update`/`archive` solo sobre ids existentes, campos desconocidos descartados, máximo 2 `archive` por turno (cada uno guarda antes una copia en `archive_docs`; si no se puede guardar la copia, no se archiva, y si el doc no se escribe, la copia se retira), apodos de `family` de 1–2 palabras sin dígitos ni edades, y cada doc revalidado con `DOC_SCHEMAS` tras cada operación. Fechas relativas, ciclos, estados, `next_check_at` y `review_on` los calcula el código.
 - **Pistas con evidencia:** `lib/proactive.ts` calcula las pistas en código y cada una trae `evidence` (doc, id, campos y valores). El modelo solo elige cuál usar (`hint_id`); la UI arma "¿Por qué me preguntas esto?" con la evidencia, no con texto del modelo.
 - **Hazlo más pequeño:** el código calcula los minutos libres antes del siguiente evento y se los pasa al modelo como límite para los 3 pasos.
-- Imagen: bytes JPEG en el bloque `image` de Converse. La URL de S3 no se le pasa al modelo.
+- Imagen: bytes JPEG en el bloque `image` de Converse, antes del texto; corte de 12 s por llamada cuando hay foto. La URL de S3 no se le pasa al modelo.
 
 ## 6. Modo demo (tiene que sobrevivir a todo)
 
@@ -127,7 +128,7 @@ Hoy (H1d) solo existe el paso 2; los pasos 1, 3 y 4 llegan en H2.
 
 ## 7. Fotos
 
-Cliente: canvas → JPEG 800 px, calidad 0.75 (quita metadatos) → URL firmada → S3 `meal-photos/{uuid}.jpg`. Servidor: lee los bytes para Bedrock y guarda solo la llave en `meal_photos`. Retención: lifecycle del bucket (`scripts/set-photo-retention.sh`, por defecto 30 días). Bucket privado, con bloqueo de acceso público y cifrado SSE-S3.
+Cliente (`lib/photos/recode.ts`): `createImageBitmap` (respeta la orientación) → canvas → JPEG 800 px, calidad 0.75 (baja si pasa de 1 MB; quita EXIF y GPS) → viaja en el mismo `POST /api/turn`, sin URL firmada de subida (una petición, sin CORS, sin objetos huérfanos). Servidor (`lib/photos/jpeg.ts`): valida que sea JPEG ≤ 1 MB y quita los segmentos APP1–APP15 y COM aunque el cliente ya lo haya hecho; tope `USER_DAILY_PHOTO_CAP`. Los bytes van a Bedrock; solo si el modelo agrega una comida, `storePhoto` sube `photos/{uuid}.jpg` y escribe la fila en `photos`, y el código (no el modelo) pone `source: "photo"` y `photo_key` en esa comida. Si el modelo no responde, la foto no se guarda en ningún lado. Lectura: `GET /api/photos/:id` (URL firmada de 5 min). Retención: lifecycle del bucket completo (`scripts/set-photo-retention.sh`, por defecto 30 días; cubre comidas y circulares). Bucket `kooki-photos-<sufijo>` en us-east-2: privado, con bloqueo de acceso público, dueño forzado (sin ACL), cifrado SSE-S3, sin versionado (así la expiración borra de verdad) y una política que rechaza peticiones sin TLS. Lo usa la integración `kooki-photos` (`BUCKET_NAME`, `BUCKET_REGION`; solo servidor).
 
 ## 8. Mantener la app viva durante la evaluación
 

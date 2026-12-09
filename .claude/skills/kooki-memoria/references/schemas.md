@@ -30,9 +30,9 @@ Lo llena el onboarding (ver `docs/USER-FLOWS.md` §4) con `POST /api/onboarding`
 ## nutrition_log
 ```json
 { "days": { "2026-12-08": { "meals": [ { "id": "…", "time": "14:10", "label": "Chilaquiles con pollo",
-  "source": "photo", "photo_key": "meal-photos/…jpg" } ] } } }
+  "source": "photo", "photo_key": "photos/<uuid>.jpg" } ] } } }
 ```
-Solo hoy y los 6 días anteriores; lo demás se archiva. En modo `calories` cada comida agrega `kcal_est` (estimación del modelo, redondeada a decenas por el código). En modo `meals` el servidor descarta `kcal_est` aunque el modelo lo mande.
+Solo hoy y los 6 días anteriores; lo demás se archiva. `source` y `photo_key` los pone el código cuando la comida sale de una foto guardada; el modelo nunca los manda. En modo `calories` cada comida agrega `kcal_est` (estimación del modelo, redondeada a decenas por el código). En modo `meals` el servidor descarta `kcal_est` aunque el modelo lo mande.
 
 ## calendar_context
 ```json

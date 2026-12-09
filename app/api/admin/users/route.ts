@@ -3,6 +3,7 @@ import { authAdmin } from "@/lib/auth/admin";
 import { isAdmin, recordAdminAction } from "@/lib/admin/audit";
 import { answer, crossSite, readJson, requireUser } from "@/lib/http/json-request";
 import { log } from "@/lib/log";
+import { deleteUserPhotos } from "@/lib/photos/store";
 
 // USER-FLOWS H: an admin finds an account by email and blocks, unblocks or deletes it (abuse, or an
 // ARCO request from its owner). Answers carry the account's status, never its contents. Every change
@@ -52,8 +53,10 @@ export async function POST(request: Request): Promise<Response> {
     if (target.id === user.userId) return answer(400, { error: "self" });
     if (await isAdmin(target.id)) return answer(400, { error: "admin" });
 
-    // The record goes first: if it can't be written, nothing happens.
+    // The record goes first: if it can't be written, nothing happens. A deletion removes the
+    // account's photos from S3 before the account (its rows then go by cascade).
     await recordAdminAction(user.userId, action, target.id);
+    if (action === "delete") await deleteUserPhotos(target.id);
     const result =
       action === "block"
         ? await admin.banUser({ userId: target.id })

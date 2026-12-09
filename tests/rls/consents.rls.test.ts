@@ -1,6 +1,7 @@
 // public.consents: the owner reads their row; nobody writes through the Data API, not even the owner.
 // The row is seeded the way the server writes it (as the table owner), through `local db query`.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { PRIVACY_VERSION } from "@/lib/memory/profile";
 import { seedConsent } from "../local-sql";
 import { anonClient, deleteUsers, makeUser, type TestUser } from "./users";
 
@@ -19,7 +20,7 @@ describe("consents RLS", () => {
   it("lets the owner read their own consent", async () => {
     const { data, error } = await a.client.from("consents").select("user_id, privacy_version");
     expect(error).toBeNull();
-    expect(data).toEqual([{ user_id: a.id, privacy_version: "2026-12-v1" }]);
+    expect(data).toEqual([{ user_id: a.id, privacy_version: PRIVACY_VERSION }]);
   });
 
   it("hides it from another user", async () => {
@@ -33,7 +34,7 @@ describe("consents RLS", () => {
       user_id: b.id,
       adult_confirmed_at: "2020-01-01T00:00:00Z",
       sensitive_consent_at: "2020-01-01T00:00:00Z",
-      privacy_version: "2026-12-v1",
+      privacy_version: PRIVACY_VERSION,
     });
     expect(error?.code).toBe("42501");
   });
@@ -44,7 +45,7 @@ describe("consents RLS", () => {
     const deleted = await a.client.from("consents").delete().eq("user_id", a.id);
     expect(deleted.error?.code).toBe("42501");
     const { data } = await a.client.from("consents").select("privacy_version");
-    expect(data).toEqual([{ privacy_version: "2026-12-v1" }]);
+    expect(data).toEqual([{ privacy_version: PRIVACY_VERSION }]);
   });
 
   it("gives signed-out callers nothing", async () => {

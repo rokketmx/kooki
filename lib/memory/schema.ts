@@ -152,7 +152,7 @@ const meal = z.strictObject({
   time: clock,
   label: text(60),
   source: z.enum(["text", "voice", "photo", "shared"]),
-  photo_key: z.string().regex(/^meal-photos\/[0-9a-f-]{36}\.jpg$/).optional(),
+  photo_key: z.string().regex(/^photos\/[0-9a-f-]{36}\.jpg$/).optional(),
   kcal_est: z.number().int().min(0).max(5000).optional(),
 });
 

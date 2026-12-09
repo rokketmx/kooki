@@ -25,6 +25,13 @@ const PRIMARY_FIELD: Record<ItemDoc, string> = {
   learned: "key",
 };
 
+// A meal saved from a photo links to it through the server, which checks it's theirs (ARCHITECTURE §7).
+const PHOTO_KEY = /^photos\/([0-9a-f-]{36})\.jpg$/;
+function photoHref(item: Item): string | null {
+  const id = typeof item.photo_key === "string" ? PHOTO_KEY.exec(item.photo_key)?.[1] : undefined;
+  return id ? `/api/photos/${id}` : null;
+}
+
 function titleOf(doc: ItemDoc, item: Item): string {
   return String(item[PRIMARY_FIELD[doc]] ?? "");
 }
@@ -440,10 +447,17 @@ function ItemRow({
     );
   }
 
+  const photo = photoHref(item);
+
   return (
     <li className="flex flex-col gap-2">
       <p className="text-lg">{title}</p>
       {details.length > 0 && <p className="text-base">{details.join(" · ")}</p>}
+      {photo && (
+        <a href={photo} target="_blank" rel="noopener noreferrer" className={`${QUIET} self-start`} aria-label={t("photoOf", { item: title })}>
+          {t("photo")}
+        </a>
+      )}
       {mode === "confirmDelete" ? (
         <>
           <p className="text-lg">{t("confirmQuestion", { item: title })}</p>
