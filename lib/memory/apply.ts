@@ -59,7 +59,7 @@ const eventData = z.object({
 const ideaData = z.object({ text: text(280) });
 const profileData = z.object({ low_energy: z.boolean() });
 
-const EMPTY: { [K in Exclude<ModelDoc, "profile_rules">]: Docs[K] } = {
+export const EMPTY: { [K in Exclude<ModelDoc, "profile_rules">]: Docs[K] } = {
   groceries: { items: [] },
   household: { chores: [] },
   family: { members: [] },

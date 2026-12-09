@@ -117,7 +117,7 @@ Tipos: `restock | followup_due | meal_gap | idea_review | chore_due | school_pre
 - `calendar_context`: `title`, `kind`, `start`, `bring`, `member_id` (solo si existe en `family`), y la fecha como `in_days` o `weekday` (la resuelve el código) o `date` exacta. Con `repeat_days` + `start` es un recurrente nuevo con `status: "proposed"`.
 - `parking_lot`: `text`. `review_on` = el siguiente sábado (nunca hoy).
 - `profile_rules`: solo `low_energy`, con `op: update`.
-- `archive` quita el item del doc.
+- `archive` quita el item del doc y guarda una copia en `archive_docs` (`doc`, `place`, `item`); "Mi memoria" → Archivado lo recupera o lo borra para siempre.
 
 **"Hazlo más pequeño":** `intent: breakdown`, y en `next_action` van 3 pasos (`steps: [{ title, minutes }]`). La suma de minutos debe ser ≤ `free_minutes_until_next_event`; si no cabe, el servidor recorta y la UI ofrece "hacer solo el primero".
 

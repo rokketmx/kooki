@@ -1,13 +1,13 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { EDITABLE, listItems, type Item, type ItemDoc } from "@/lib/memory/docs";
 import { displayName } from "@/lib/memory/profile";
-import type { DocRow, MemorySource, Outcome } from "./source";
+import type { ArchiveRow, DocRow, MemorySource, Outcome } from "./source";
 
-type State = { status: "loading" } | { status: "unavailable" } | { status: "ready"; docs: DocRow[] };
+type State = { status: "loading" } | { status: "unavailable" } | { status: "ready"; docs: DocRow[]; archived: ArchiveRow[] };
 
 const PRIMARY = "rounded-xl bg-foreground px-6 py-3 text-lg text-background aria-busy:opacity-80";
 const SECONDARY = "rounded-xl border px-5 py-3 text-lg aria-busy:opacity-80";
@@ -25,7 +25,12 @@ const PRIMARY_FIELD: Record<ItemDoc, string> = {
   learned: "key",
 };
 
-// USER-FLOWS F: see what kooki remembers, correct a fact, delete one, export everything.
+function titleOf(doc: ItemDoc, item: Item): string {
+  return String(item[PRIMARY_FIELD[doc]] ?? "");
+}
+
+// USER-FLOWS F: see what kooki remembers, correct a fact, delete one, export everything, and get back
+// what the assistant archived.
 // Readable cards first; the raw JSON of each document is one tap away. Notices appear next to the
 // row that was touched, so they're seen on a small phone too.
 export function MemoryView({ source }: { source: MemorySource }) {
@@ -35,9 +40,8 @@ export function MemoryView({ source }: { source: MemorySource }) {
 
   const load = useCallback(
     () =>
-      source
-        .load()
-        .then((docs) => setState({ status: "ready", docs }))
+      Promise.all([source.load(), source.archive?.load() ?? []])
+        .then(([docs, archived]) => setState({ status: "ready", docs, archived }))
         .catch(() => setState({ status: "unavailable" })),
     [source],
   );
@@ -68,6 +72,7 @@ export function MemoryView({ source }: { source: MemorySource }) {
     );
   }
 
+  const archive = source.archive;
   const profile = state.docs.find((row) => row.doc === "profile_rules");
   const others = state.docs.filter((row) => row.doc !== "profile_rules" && listItems(row.doc as ItemDoc, row.content).length > 0);
 
@@ -96,7 +101,160 @@ export function MemoryView({ source }: { source: MemorySource }) {
           <RawJson row={row} />
         </section>
       ))}
+      {archive && (
+        <ArchiveSection
+          rows={state.archived}
+          onRestore={async (id) => settle(await archive.restore(id))}
+          onRemove={async (id) => settle(await archive.remove(id))}
+        />
+      )}
     </div>
+  );
+}
+
+// Folded by default: what the assistant took off a list, waiting to come back or go for good. The
+// notice lives at the section and focus returns to its summary, since a restored row leaves the list.
+function ArchiveSection({
+  rows,
+  onRestore,
+  onRemove,
+}: {
+  rows: ArchiveRow[];
+  onRestore: (id: string) => Promise<Outcome>;
+  onRemove: (id: string) => Promise<Outcome>;
+}) {
+  const t = useTranslations("Memory");
+  const [notice, setNotice] = useState<string | null>(null);
+  const summary = useRef<HTMLElement>(null);
+
+  function done(message: string) {
+    setNotice(message);
+    summary.current?.focus();
+  }
+
+  return (
+    <section aria-labelledby="doc-archive" className="flex flex-col gap-3 rounded-xl border p-4">
+      <details onToggle={(event) => !event.currentTarget.open && setNotice(null)}>
+        <summary ref={summary} className="min-h-11 cursor-pointer py-2 text-xl font-semibold">
+          <h2 id="doc-archive" className="inline">
+            {t("archive.title", { count: rows.length })}
+          </h2>
+        </summary>
+        <p className="mt-3 text-lg">{t(rows.length > 0 ? "archive.intro" : "archive.empty")}</p>
+        <ul className="mt-3 flex flex-col gap-4">
+          {rows.map((row) => (
+            <ArchivedRow key={row.id} row={row} onRestore={onRestore} onRemove={onRemove} onNotice={setNotice} onDone={done} />
+          ))}
+        </ul>
+      </details>
+      <p role="status" aria-live="polite" className="min-h-6 text-base">
+        {notice}
+      </p>
+    </section>
+  );
+}
+
+function ArchivedRow({
+  row,
+  onRestore,
+  onRemove,
+  onNotice,
+  onDone,
+}: {
+  row: ArchiveRow;
+  onRestore: (id: string) => Promise<Outcome>;
+  onRemove: (id: string) => Promise<Outcome>;
+  onNotice: (notice: string | null) => void;
+  onDone: (notice: string) => void;
+}) {
+  const t = useTranslations("Memory");
+  const format = useFormatter();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const deleteButton = useRef<HTMLButtonElement>(null);
+  // Cancel unmounts the button that had focus: give it back to "Delete for good".
+  const cancelled = useRef(false);
+  const title = titleOf(row.doc, row.item);
+
+  useEffect(() => {
+    if (confirming || !cancelled.current) return;
+    deleteButton.current?.focus();
+    cancelled.current = false;
+  }, [confirming]);
+  const doc = t(`docs.${row.doc}`);
+
+  async function run(action: () => Promise<Outcome>, done: string) {
+    if (busy) return;
+    setBusy(true);
+    onNotice(null);
+    try {
+      const result = await action();
+      if (result === "ok" || result === "gone") return onDone(done);
+      if (result === "signed_out") return;
+      onNotice(result === "invalid" ? t("archive.full", { doc }) : t(`errors.${result}`));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <li className="flex flex-col gap-2">
+      <p className="text-lg">{title}</p>
+      <p className="text-base">
+        {t("archive.from", { doc, date: format.dateTime(new Date(row.archived_at), { day: "numeric", month: "long" }) })}
+      </p>
+      {confirming ? (
+        <>
+          <p className="text-lg">{t("archive.confirmQuestion", { item: title })}</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              aria-busy={busy}
+              autoFocus
+              onClick={() => void run(() => onRemove(row.id), t("archive.deleted", { item: title }))}
+              className={SECONDARY}
+              aria-label={t("archive.confirmDeleteItem", { item: title })}
+            >
+              {t("archive.confirmDelete")}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                cancelled.current = true;
+                setConfirming(false);
+              }}
+              className={QUIET}
+            >
+              {t("cancel")}
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            aria-busy={busy}
+            onClick={() => void run(() => onRestore(row.id), t("archive.restored", { item: title, doc }))}
+            className={SECONDARY}
+            aria-label={t("archive.restoreItem", { item: title })}
+          >
+            {t("archive.restore")}
+          </button>
+          <button
+            ref={deleteButton}
+            type="button"
+            onClick={() => {
+              onNotice(null);
+              setConfirming(true);
+            }}
+            className={QUIET}
+            aria-label={t("archive.deleteItem", { item: title })}
+          >
+            {t("archive.delete")}
+          </button>
+        </div>
+      )}
+    </li>
   );
 }
 
@@ -212,8 +370,7 @@ function ItemRow({
 
   const primary = PRIMARY_FIELD[doc];
   const key = `learned.${String(item.key)}`;
-  const title =
-    doc === "learned" ? (t.has(key) ? t(key as "learned.push_hour") : String(item.key)) : String(item[primary] ?? "");
+  const title = doc === "learned" ? (t.has(key) ? t(key as "learned.push_hour") : String(item.key)) : titleOf(doc, item);
   const details = fields
     .filter((field) => field !== primary)
     .map((field) => `${t(`fields.${field}` as "fields.name")}: ${String(item[field])}`);

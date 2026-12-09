@@ -1,9 +1,11 @@
 "use client";
 
 import { backend } from "@/lib/backend/browser";
-import type { MemoryDoc } from "@/lib/memory/docs";
+import type { ArchiveDoc } from "@/lib/memory/archive";
+import type { Item, MemoryDoc } from "@/lib/memory/docs";
 
 export type DocRow = { doc: MemoryDoc; content: Record<string, unknown>; version: number; updated_at: string };
+export type ArchiveRow = { id: string; doc: ArchiveDoc; item: Item; archived_at: string };
 export type Outcome = "ok" | "conflict" | "gone" | "invalid" | "signed_out" | "unavailable";
 type ExportFile = { blob: Blob; name: string };
 
@@ -14,6 +16,12 @@ export type MemorySource = {
   editItem(doc: MemoryDoc, id: string, changes: Record<string, string>): Promise<Outcome>;
   deleteItem(doc: MemoryDoc, id: string): Promise<Outcome>;
   exportFile(): Promise<ExportFile | Outcome>;
+  // What the assistant archived (soft delete): restore it or delete it for good. The demo has none yet.
+  archive?: {
+    load(): Promise<ArchiveRow[]>;
+    restore(id: string): Promise<Outcome>;
+    remove(id: string): Promise<Outcome>;
+  };
   // Where the profile is changed; the demo has no settings.
   settingsHref?: "/app/settings";
 };
@@ -63,6 +71,17 @@ export const accountSource: MemorySource = {
     } catch {
       return "unavailable";
     }
+  },
+  archive: {
+    async load() {
+      const { data, error } = await Promise.resolve(
+        backend().from("archive_docs").select("id, doc, item, archived_at").order("archived_at", { ascending: false }),
+      );
+      if (error) throw new Error(error.code);
+      return (data ?? []) as ArchiveRow[];
+    },
+    restore: (id) => send(`/api/memory/archive/${id}/restore`, { method: "POST" }),
+    remove: (id) => send(`/api/memory/archive/${id}`, { method: "DELETE" }),
   },
   settingsHref: "/app/settings",
 };

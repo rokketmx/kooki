@@ -224,6 +224,22 @@
       "time": "HH:MM",
       "start": "HH:MM",
       "date": "YYYY-MM-DD"
+    },
+    "archive": {
+      "title": "Archived ({count})",
+      "intro": "What kooki took off your lists. You can bring it back or delete it for good.",
+      "empty": "What kooki takes off your lists will show up here, in case you want it back.",
+      "from": "Was in {doc} · archived on {date}",
+      "restore": "Restore",
+      "restoreItem": "Restore: {item}",
+      "restored": "Done: “{item}” is back in {doc}.",
+      "delete": "Delete for good",
+      "deleteItem": "Delete for good: {item}",
+      "confirmQuestion": "Delete “{item}” for good? It can't be restored after that.",
+      "confirmDelete": "Yes, delete for good",
+      "confirmDeleteItem": "Yes, delete for good: {item}",
+      "deleted": "Done: “{item}” was deleted.",
+      "full": "It doesn't fit in {doc} anymore. If you delete something from that list, you can try again."
     }
   },
   "Settings": {
@@ -318,6 +334,7 @@
     "why": "Why are you asking me this?",
     "parked": "I saved it in your parked ideas. We'll sort it later, no rush.",
     "partlySaved": "Part of it wasn't saved. You can check in My memory.",
+    "archived": "{count, plural, one {I archived 1 thing. You'll find it in <link>My memory</link>, under Archived.} other {I archived # things. You'll find them in <link>My memory</link>, under Archived.}}",
     "evidence": {
       "restock": {
         "groceries": "{name}: you bought it {last_purchase_days_ago, plural, one {# day} other {# days}} ago and usually buy it every {avg_cycle_days, plural, one {# day} other {# days}}."

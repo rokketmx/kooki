@@ -42,7 +42,7 @@ const LISTS: Record<Exclude<ItemDoc, "nutrition_log">, readonly string[]> = {
   learned: ["items"],
 };
 
-function isItem(value: unknown): value is Item {
+export function isItem(value: unknown): value is Item {
   return typeof value === "object" && value !== null && typeof (value as Json).id === "string";
 }
 
@@ -52,16 +52,21 @@ function arrayAt(parent: unknown, key: string): unknown[] {
   return Array.isArray(value) ? value : [];
 }
 
-// Every array that holds items in this document, with a way to put a changed copy back.
-function lists(doc: ItemDoc, content: Json): { items: unknown[]; replace: (next: unknown[]) => Json }[] {
+// Every array that holds items in this document, where it is (the key, or the day for a meal) and a
+// way to put a changed copy back.
+type List = { place: string; items: unknown[]; replace: (next: unknown[]) => Json };
+
+export function lists(doc: ItemDoc, content: Json): List[] {
   if (doc === "nutrition_log") {
     const days = typeof content.days === "object" && content.days !== null ? (content.days as Json) : {};
     return Object.keys(days).map((day) => ({
+      place: day,
       items: arrayAt(days[day], "meals"),
       replace: (meals) => ({ ...content, days: { ...days, [day]: { ...(days[day] as Json), meals } } }),
     }));
   }
   return LISTS[doc].map((key) => ({
+    place: key,
     items: arrayAt(content, key),
     replace: (next) => ({ ...content, [key]: next }),
   }));

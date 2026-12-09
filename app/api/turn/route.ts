@@ -64,13 +64,13 @@ export async function POST(request: Request): Promise<Response> {
 
   const model = await runTurn(turnMessage(docs, context, input));
   if (!model.ok) {
-    const { saved } = await saveUpdates(user.db, user.userId, [parkedUpdate(input)], applyContext);
+    const { saved } = await saveUpdates(user.db, user.userId, [parkedUpdate(input)], applyContext, docs);
     log.warn("turn.parked", { reason: model.reason, parked: saved.length === 1, ms: Date.now() - started });
     return answer(200, { mode: "parked", parked: saved.length === 1 });
   }
 
   const { intent, state_updates, assistant_reply } = model.output;
-  const result = await saveUpdates(user.db, user.userId, state_updates, applyContext);
+  const result = await saveUpdates(user.db, user.userId, state_updates, applyContext, docs);
   const reply = cleanReply(assistant_reply, context.hints);
   log.info("turn.done", {
     intent,
@@ -78,6 +78,7 @@ export async function POST(request: Request): Promise<Response> {
     saved: result.saved.length,
     unsaved: result.unsaved,
     dropped: result.dropped,
+    archived: result.archived,
     hint: reply.hint?.type ?? null,
     ms: Date.now() - started,
   });
@@ -87,6 +88,7 @@ export async function POST(request: Request): Promise<Response> {
     reply,
     saved: result.saved,
     unsaved: result.unsaved,
+    archived: result.archived,
     free_minutes: context.free_minutes_until_next_event,
   });
 }

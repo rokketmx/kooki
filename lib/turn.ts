@@ -1,7 +1,8 @@
 import type { UserBackend } from "@/lib/auth/server";
 import type { ApplyTurnOutput, ModelDoc, StateUpdate } from "@/lib/ai/apply-turn";
 import { log } from "@/lib/log";
-import { applyToDoc, planUpdates, type ApplyContext } from "@/lib/memory/apply";
+import { applyToDoc, planUpdates, type ApplyContext, type Planned } from "@/lib/memory/apply";
+import { ARCHIVE_DOCS, findItem, type ArchiveDoc, type ArchivedItem } from "@/lib/memory/archive";
 import { MEMORY_DOCS, type MemoryDoc } from "@/lib/memory/docs";
 import { DOC_SCHEMAS, type LoadedDocs } from "@/lib/memory/schema";
 import { writeDoc } from "@/lib/memory/write";
@@ -28,7 +29,40 @@ export async function loadDocs(db: UserBackend): Promise<LoadedDocs> {
   return docs as LoadedDocs;
 }
 
-export type SaveResult = { saved: ModelDoc[]; unsaved: number; dropped: number };
+export type SaveResult = { saved: ModelDoc[]; unsaved: number; dropped: number; archived: number };
+
+// The items this document's archive operations would take out, read from the documents loaded for the turn.
+function toArchive({ doc, ops }: Planned, docs: LoadedDocs): ArchivedItem[] {
+  if (!(ARCHIVE_DOCS as readonly string[]).includes(doc)) return [];
+  const content = docs[doc as ArchiveDoc] as Json | undefined;
+  if (!content) return [];
+  // One copy per item, even if the model asks to archive the same id twice.
+  const ids = new Set(ops.flatMap((op) => (op.op === "archive" && op.id ? [op.id] : [])));
+  return [...ids].flatMap((id) => {
+    const found = findItem(doc as ArchiveDoc, content, id);
+    return found ? [{ doc: doc as ArchiveDoc, ...found }] : [];
+  });
+}
+
+// Soft delete: the copy goes to archive_docs before the document loses the item, so nothing is lost
+// if the second write fails. An archive whose copy couldn't be kept doesn't run.
+async function keepCopies(db: UserBackend, items: ArchivedItem[]): Promise<{ id: string; itemId: string }[] | null> {
+  if (items.length === 0) return [];
+  const { data, error } = await db.from("archive_docs").insert(items).select("id, item");
+  if (error) {
+    log.error("turn.archive_failed", { error: error.code });
+    return null;
+  }
+  return (data as { id: string; item: { id: string } }[]).map((row) => ({ id: row.id, itemId: row.item.id }));
+}
+
+// Takes back the copies of items the document surely still has (its write was refused, or that archive
+// didn't apply).
+async function dropCopies(db: UserBackend, ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const { error } = await db.from("archive_docs").delete().in("id", ids);
+  if (error) log.warn("turn.archive_cleanup_failed", { error: error.code, rows: ids.length });
+}
 
 // Writes each document's updates with optimistic versioning. The updates are applied to the
 // content read inside writeDoc, so a concurrent change on another device isn't overwritten.
@@ -37,28 +71,44 @@ export async function saveUpdates(
   userId: string,
   updates: readonly StateUpdate[],
   ctx: ApplyContext,
+  docs: LoadedDocs,
 ): Promise<SaveResult> {
   const { planned, dropped } = planUpdates(updates);
   let skipped = 0;
   const results = await Promise.all(
-    planned.map(async ({ doc, ops }) => {
-      let notApplied = 0;
+    planned.map(async (plan) => {
+      const { doc } = plan;
+      const copies = await keepCopies(db, toArchive(plan, docs)).catch((error: unknown) => {
+        log.error("turn.archive_threw", { error });
+        return null;
+      });
+      const ops = copies ? plan.ops : plan.ops.filter((op) => op.op !== "archive");
+      let notApplied = plan.ops.length - ops.length;
+      let stillThere = new Set<string>();
       const result = await writeDoc(db, userId, doc, (current) => {
         const applied = applyToDoc(doc, current, ops, ctx);
         if (applied === "invalid") return "invalid";
-        notApplied = ops.length - applied.applied;
-        return applied.applied === 0 ? "missing" : (applied.content as Json);
+        notApplied = plan.ops.length - applied.applied;
+        const content = applied.content as Json;
+        stillThere = new Set((copies ?? []).filter((c) => findItem(doc as ArchiveDoc, content, c.itemId)).map((c) => c.id));
+        return applied.applied === 0 ? "missing" : content;
       }).catch((error: unknown) => {
         log.error("turn.write_threw", { error, doc });
         return "failed" as const;
       });
+      // After "failed" nobody knows if the write landed, so the copies stay: at worst an item shows in
+      // both places, and restoring it is safe.
+      const notWritten = result === "conflict" || result === "invalid" || result === "missing";
+      const extra = (copies ?? []).filter((c) => notWritten || (result === "ok" && stillThere.has(c.id)));
+      await dropCopies(db, extra.map((c) => c.id)).catch((error: unknown) => log.warn("turn.archive_cleanup_threw", { error }));
       skipped += notApplied;
-      return { doc, result };
+      return { doc, result, archived: result === "ok" ? (copies ?? []).length - extra.length : 0 };
     }),
   );
   const saved = results.filter((r) => r.result === "ok").map((r) => r.doc);
   const unsaved = results.filter((r) => r.result !== "ok" && r.result !== "missing").length;
-  return { saved, unsaved, dropped: dropped + skipped };
+  const archived = results.reduce((sum, r) => sum + r.archived, 0);
+  return { saved, unsaved, dropped: dropped + skipped, archived };
 }
 
 // When the model can't answer, the capture still isn't lost: it goes to parked ideas.

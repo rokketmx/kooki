@@ -51,7 +51,9 @@ create table public.memory_docs (
 --   La app pide el onboarding otra vez si privacy_version no es la vigente (lib/memory/profile.ts).
 -- signup_attempts: ip_hmac (HMAC de la IP con RATE_LIMIT_SECRET, nunca la IP), ventana de 1 h y conteo.
 --   RLS sin políticas ni grants: solo el servidor (db-js) la usa. Lo de más de 24 h se borra al escribir.
--- archive_docs: registros de más de 30 días, fuera del prompt
+-- archive_docs (20261209194951): borrado blando, una fila por item: id, user_id (cascade), doc (sin profile_rules ni learned),
+--   place (la lista de origen, o el día de una comida), item (objeto con id, ≤ 4 KB), reason ∈ assistant | age, archived_at.
+--   RLS select/insert/delete own; sin update (se recupera o se borra). Tope de 500 filas por cuenta (trigger, 23514). Fuera del prompt. `age` llega con el archivado de 30 días (H3).
 -- meal_photos: user_id, s3_key (uuid), created_at; misma política "own rows"
 -- app_settings: llave/valor solo para admin (p. ej. photo_retention_days, mostrado en la UI)
 -- demo_usage: fecha + contador global de turnos de demo (tope diario)
@@ -86,8 +88,9 @@ La columna **Hito** dice cuándo existe cada ruta: las marcadas H2 o H3 son dise
 | `POST /api/demo/turn` | Token de sesión demo (cookie firmada) | Recibe los docs del cliente y devuelve `state_updates` sin escribir en la base. Topes en §6 | H2 |
 | `POST /api/photo/upload-url` | Sesión | URL firmada PUT (≤ 1 MB, `image/jpeg`, 5 min) | H2 |
 | `POST /api/breakdown` | Sesión o demo | "Hazlo más pequeño": 3 micro-pasos | H2 |
-| `GET /api/export` | Sesión | Descarga JSON con todos los docs del usuario y su fila de `consents` (lectura como el usuario, RLS) | H1 |
+| `GET /api/export` | Sesión | Descarga JSON con todos los docs del usuario, lo archivado (`archive_docs`) y su fila de `consents` (lectura como el usuario, RLS) | H1 |
 | `PATCH /api/memory/:doc/:id` · `DELETE /api/memory/:doc/:id` | Sesión + JSON same-origin (`Sec-Fetch-Site`) | "Mi memoria": corregir o borrar un item. Solo los campos de `EDITABLE` (`lib/memory/docs.ts`); valida el doc completo con `DOC_SCHEMAS` y escribe con `writeDoc` (versión, 1 reintento, 409). `learned` solo se borra. La lectura la hace el navegador directo con la Data API (RLS), sin ruta de servidor | H1 |
+| `POST /api/memory/archive/:id/restore` · `DELETE /api/memory/archive/:id` | Sesión + same-origin (`Sec-Fetch-Site`) | "Mi memoria" → Archivado: devolver el item a su lista (`restoreItem` de `lib/memory/archive.ts` + `DOC_SCHEMAS` + `writeDoc`; idempotente; luego borra la fila) o borrarlo para siempre. La lista la lee el navegador por la Data API (RLS) | H2 |
 | `PATCH /api/memory/profile_rules` | Sesión + JSON same-origin | Ajustes: cambiar las respuestas B1 y B3–B5 del onboarding (no toca `consents`) | H1 |
 | `POST /api/push/subscribe` · `DELETE /api/push/subscribe` | Sesión | Guarda o borra la suscripción Web Push (opt-in con un toque) | H3 |
 | `POST /api/push/daily` | Header `Authorization: Bearer $CRON_TOKEN` | Calcula la Now Card de cada usuario suscrito y manda 1 push. Lo llama solo el workflow diario | H3 |
@@ -108,7 +111,7 @@ Todas validan con zod, responden sin trazas internas y registran con `lib/log.ts
 - `inferenceConfig`: `maxTokens` 900 (fijo; `stopReason: max_tokens` cuenta como salida inválida), temperatura 0.2. Corte a 8 s por llamada (`AbortSignal.timeout`) y sin reintentos del SDK: un turno hace como máximo 2 llamadas.
 - Si la salida no cumple el esquema (`lib/ai/apply-turn.ts`), 1 reintento devolviendo el error como `toolResult`; si vuelve a fallar o Bedrock no responde, la captura se estaciona en `parking_lot` y la UI muestra su propio mensaje.
 - Prompt de sistema en `lib/ai/system-prompt.ts`, versionado (`PROMPT_VERSION` va en los logs). Los docs del usuario van como datos delimitados (`<context>`, `<memory>`, `<hints>`, `<input>`), con `<` escapado dentro del JSON para que nada cierre un bloque antes de tiempo. `learned` no se le pasa al modelo, y de `profile_rules` solo van `locale`, `nutrition_mode`, `low_energy` y `meal_gap_hours` en `<context>`.
-- **La salida no es confiable** (`lib/memory/apply.ts`): lista blanca de docs y operaciones, máximo 8, `id` asignado por el servidor en `add`, `update`/`archive` solo sobre ids existentes, campos desconocidos descartados, máximo 2 `archive` por turno, apodos de `family` de 1–2 palabras sin dígitos ni edades, y cada doc revalidado con `DOC_SCHEMAS` tras cada operación. Fechas relativas, ciclos, estados, `next_check_at` y `review_on` los calcula el código.
+- **La salida no es confiable** (`lib/memory/apply.ts`): lista blanca de docs y operaciones, máximo 8, `id` asignado por el servidor en `add`, `update`/`archive` solo sobre ids existentes, campos desconocidos descartados, máximo 2 `archive` por turno (cada uno guarda antes una copia en `archive_docs`; si no se puede guardar la copia, no se archiva, y si el doc no se escribe, la copia se retira), apodos de `family` de 1–2 palabras sin dígitos ni edades, y cada doc revalidado con `DOC_SCHEMAS` tras cada operación. Fechas relativas, ciclos, estados, `next_check_at` y `review_on` los calcula el código.
 - **Pistas con evidencia:** `lib/proactive.ts` calcula las pistas en código y cada una trae `evidence` (doc, id, campos y valores). El modelo solo elige cuál usar (`hint_id`); la UI arma "¿Por qué me preguntas esto?" con la evidencia, no con texto del modelo.
 - **Hazlo más pequeño:** el código calcula los minutos libres antes del siguiente evento y se los pasa al modelo como límite para los 3 pasos.
 - Imagen: bytes JPEG en el bloque `image` de Converse. La URL de S3 no se le pasa al modelo.
