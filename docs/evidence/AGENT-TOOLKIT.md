@@ -22,3 +22,4 @@
 | 2026-12-08 | H1a · Esquema | `local migration create`; el id de usuario es `text` (no `uuid`); grant + RLS + una política por operación con `(select auth.uid())`; `local db lint --level error` sin hallazgos | — |
 | 2026-12-08 | H1a · Prueba de RLS | Probar como usuarios por la Data API (A, B y anon), no por SQL: `amplify_admin` se salta RLS. Limpieza con `deleteUser` | — |
 | 2026-12-08 | H1a · Sesión en el servidor | `sessionStore: 'cookie'` en el cliente del navegador para que `createServerAuth` lea la sesión en `/api/*`; URL y publishable key inlineadas en `next.config.ts` | — |
+| 2026-12-08 | H1a · Migración de cuenta | `app delete` (con confirmación explícita) en la cuenta vieja; en la nueva, un deny de SCP diagnosticado región por región con `app list --region`; `create` + `deploy` en us-east-2 y lectura de `AMPLIFY_BACKEND_URL` con `deployment get --query` para probar el backend desplegado | — |

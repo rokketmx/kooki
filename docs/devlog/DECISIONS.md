@@ -70,3 +70,10 @@
 - **Por verificar en preview:** cuántas entradas trae `X-Forwarded-For` (lo registra `signup.forwarded_entries`, sin la IP). Si la última es la del borde y no la del visitante, todos caen en una sola cubeta y hay que cambiar `clientIp`.
 - **Headers básicos** (`nosniff`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`) desde `next.config.ts`; la CSP completa en H4.
 - **Descartado:** Turnstile solo en la UI (se salta); proxy de todo el auth por `/api` (cómputo en cada login).
+
+## 2026-12-08 · Cuenta de AWS nueva y región us-east-2
+- **Qué pasó:** la app de H0 se había creado en una cuenta equivocada. Se borró con el "sí" de Jaime (solo tenía datos de prueba) y se volvió a crear en la cuenta correcta.
+- **Hallazgo:** la cuenta correcta pertenece a una AWS Organization con una SCP que deniega Amplify Gen 3 (y Amplify clásico) en us-east-1, us-west-2 y eu-west-1. Lo único que se puede hacer desde la cuenta es usar otra región.
+- **Decisión (Jaime):** región **us-east-2**. Ahí `create`, el deploy, las migraciones y el backend funcionan, y Bedrock tiene Nova 2 Lite por el perfil de inferencia `us.amazon.nova-2-lite-v1:0`.
+- **Riesgo aceptado:** la SCP la controla la organización. Si cambia durante la evaluación, la app podría dejar de desplegarse; `ship-gate` debe revisarlo cada semana.
+- **Descartado:** pedir que se quite el deny en us-east-1 (depende de terceros); otra cuenta fuera de la organización.

@@ -1,6 +1,6 @@
 # kooki — Arquitectura
 
-> Plataforma: AWS Amplify Gen 3, plan Basic, región `us-east-1`.
+> Plataforma: AWS Amplify Gen 3, plan Basic, región `us-east-2` (ver DECISIONS: la SCP de la organización bloquea Gen 3 en us-east-1).
 > Los comandos `aws amplifygen3 …` de aquí salen de la documentación de AWS (dic 2026). Antes de usarlos, confírmalos con el skill `aws-amplify`.
 
 ## 1. Vista general

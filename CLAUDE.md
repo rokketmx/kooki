@@ -41,7 +41,7 @@ PWA que hace de **memoria de trabajo externa** para personas con TDAH y mentes s
 | Admin | `app_admins` + funciones que devuelven solo agregados. El admin no lee memoria, eventos ni fotos | Privacidad de datos de salud |
 | Aprendizaje | El código aprende de `interaction_events` (solo metadatos) y escribe el doc `learned`; el modelo solo redacta. Los cambios visibles requieren el "Sí" del usuario | Explicable, barato y sin inferencias sobre la persona |
 | Push | Web Push (VAPID, librería `web-push`). Lo dispara el workflow diario de GitHub Actions con un token | Gen 3 no tiene cron; una sola corrida al día cuida las BCU-h |
-| Región | `us-east-1` | Tiene Gen 3 y Bedrock |
+| Región | `us-east-2` | La cuenta está en una AWS Organization cuya SCP bloquea Amplify Gen 3 en us-east-1; us-east-2 tiene Gen 3 y Bedrock (Nova 2 Lite por el perfil `us.`) |
 | Idioma | Código en inglés. UI en inglés (default, para jueces) + español con `next-intl`. El asistente responde en el idioma del usuario | — |
 | Flujo git | Solo Jaime + Claude Code. `main` protegida; trabajo en `feat/*`, `fix/*`; PR propio; Conventional Commits | — |
 | Herramienta obligatoria | **Agent Toolkit for AWS + skill `aws-amplify`** para todo lo de Amplify. Guarda evidencia en `docs/evidence/AGENT-TOOLKIT.md` | Requisito del hackathon |
