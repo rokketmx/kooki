@@ -17,3 +17,6 @@
 - Persona prioritaria Lucía y flujo F5: casa, hijos y escuela.
 - Licencia cambiada de MIT a AGPL-3.0-only.
 - ARCHITECTURE: ids de usuario `text`, bloqueo con `banUser` (sin `account_flags`), `user_quota` pasa a H2.
+
+### Fixed
+- Tope de registros por IP: usa la dirección del visitante (entrada `len − 4` de X-Forwarded-For) y no la salida de Amplify que todos comparten.
