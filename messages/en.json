@@ -255,5 +255,48 @@
     "resetDone": "Done: the demo is back to the start.",
     "resetFailed": "I couldn't restart the demo. Try again in a moment.",
     "createAccount": "Create my own account"
+  },
+  "Admin": {
+    "title": "Admin",
+    "back": "Back to home",
+    "retry": "Try again",
+    "newTab": "(opens in a new tab)",
+    "notAvailable": "This page isn't available for your account.",
+    "metrics": {
+      "title": "Numbers",
+      "users_total": "Accounts in total",
+      "onboarded": "Onboarded",
+      "active_7d": "Memory changed in the last 7 days",
+      "signups": "Sign-ups per day (14 days)",
+      "signupDay": "{day}: {count}",
+      "noSignups": "No sign-ups in 14 days.",
+      "later": "AI turns, demo turns and photos will show up here later.",
+      "planUsage": "Plan usage in the Amplify console"
+    },
+    "accounts": {
+      "title": "Accounts",
+      "email": "Account email",
+      "find": "Find",
+      "statusActive": "Status: active",
+      "statusBlocked": "Status: blocked",
+      "block": "Block",
+      "unblock": "Unblock",
+      "delete": "Delete this account",
+      "confirmLabel": "Type the email again to delete it",
+      "confirmDelete": "Delete the account and everything in it",
+      "cancel": "Cancel",
+      "blocked": "Account blocked. Its session was ended.",
+      "unblocked": "Account unblocked.",
+      "deleted": "Account deleted.",
+      "errors": {
+        "notFound": "No account has that email.",
+        "self": "You can't do that to your own account from here.",
+        "invalid": "Check the email; to delete, type it the same way twice.",
+        "unavailable": "The backend isn't answering. Try again in a moment.",
+        "admin": "That account is an admin too. That's changed by hand, with SQL.",
+        "session": "Your session ended or you no longer have access. Sign in again."
+      },
+      "deleteWarning": "This can't be undone: the account goes with everything kooki remembers."
+    }
   }
 }

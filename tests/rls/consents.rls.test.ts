@@ -1,25 +1,12 @@
 // public.consents: the owner reads their row; nobody writes through the Data API, not even the owner.
 // The row is seeded the way the server writes it (as the table owner), through `local db query`.
-import { execFileSync } from "node:child_process";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { seedConsent } from "../local-sql";
 import { anonClient, deleteUsers, makeUser, type TestUser } from "./users";
 
 let a: TestUser;
 let b: TestUser;
 const anon = anonClient();
-
-function seedConsent(userId: string): void {
-  if (!/^[A-Za-z0-9_-]+$/.test(userId)) throw new Error("unexpected user id shape");
-  execFileSync(
-    "aws",
-    [
-      "amplifygen3", "local", "db", "query",
-      `insert into public.consents (user_id, adult_confirmed_at, sensitive_consent_at, privacy_version)
-       values ('${userId}', now(), now(), '2026-12-v1')`,
-    ],
-    { stdio: "ignore" },
-  );
-}
 
 beforeAll(async () => {
   [a, b] = await Promise.all([makeUser("a"), makeUser("b")]);

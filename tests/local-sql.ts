@@ -1,0 +1,28 @@
+import { execFileSync } from "node:child_process";
+
+// SQL on the local stack as the table owner (`aws amplifygen3 local db query`), for seeding rows the
+// way server code writes them. Test-only: ids are checked before they go into the statement.
+function localSql(sql: string): void {
+  execFileSync("aws", ["amplifygen3", "local", "db", "query", sql], { stdio: "ignore" });
+}
+
+function safeId(userId: string): string {
+  if (!/^[A-Za-z0-9_-]+$/.test(userId)) throw new Error("unexpected user id shape");
+  return userId;
+}
+
+// What Jaime does by hand in production: make an account an admin.
+export function grantAdmin(userId: string): void {
+  localSql(`insert into public.app_admins (user_id) values ('${safeId(userId)}')`);
+}
+
+export function seedConsent(userId: string): void {
+  localSql(
+    `insert into public.consents (user_id, adult_confirmed_at, sensitive_consent_at, privacy_version)
+     values ('${safeId(userId)}', now(), now(), '2026-12-v1')`,
+  );
+}
+
+export function seedAudit(adminId: string): void {
+  localSql(`insert into public.admin_audit (admin_id, action, target_id) values ('${safeId(adminId)}', 'block', 'x')`);
+}

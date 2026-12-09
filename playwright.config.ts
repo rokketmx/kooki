@@ -9,6 +9,8 @@ const TURNSTILE_TEST_SECRET_KEY = "1x0000000000000000000000000000000AA";
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: false,
+  // The local auth service answers 502 when more browsers sign up and sign in at once.
+  workers: 2,
   retries: 0,
   // The dev server compiles each page on first visit, which can take several seconds.
   expect: { timeout: 15_000 },
@@ -17,6 +19,8 @@ export default defineConfig({
   projects: [
     // Lucía: iPhone SE viewport. Chromium stands in for WebKit until H3's mobile pass.
     { name: "lucia", testMatch: /(lucia|lucia-memory|demo)\.spec\.ts/, use: { ...devices["iPhone SE"], defaultBrowserType: "chromium" } },
+    // Jaime as admin, on a laptop.
+    { name: "admin", testMatch: "admin.spec.ts", use: { ...devices["Desktop Chrome"] } },
   ],
   webServer: {
     command: "aws amplifygen3 local run",
