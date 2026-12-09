@@ -104,3 +104,8 @@
 - **Decisión:** `POST /api/admin/users` escribe `admin_audit` antes de bloquear, desbloquear o borrar; si no puede, no actúa. Un admin no puede actuar sobre sí ni sobre otro admin desde el panel (eso queda como SQL deliberado). Las métricas salen de `admin_metrics()` (`security definer`, solo conteos).
 - **Motivo:** un borrado no se puede deshacer (el plan Basic no restaura backups) y no debe quedar sin registro.
 - **Riesgo aceptado:** una fila de auditoría puede registrar un intento cuya acción falló (el log lo dice). `signups_by_day` con conteos de 1 es un agregado mínimo; se acepta mientras solo Jaime ve el panel.
+
+## 2026-12-09 · Cierre de H1: buscar una cuenta no se audita; la memoria leída se revalida
+- **Decisión:** `find` del admin no deja fila en `admin_audit` (solo ve el estado: activa o bloqueada, y la fecha de alta); bloquear, desbloquear y borrar sí. Como `authenticated` puede escribir sus propios `memory_docs` directo por la Data API, todo lo que lee el servidor (orquestador de H2 incluido) se revalida con `DOC_SCHEMAS` antes de usarse y lo que no pase se ignora.
+- **Motivo:** la búsqueda no cambia nada ni expone contenido; quitar la escritura directa obligaría a pasar toda edición por el servidor sin ganar aislamiento (la RLS ya lo da).
+- **Descartado:** trigger de validación en Postgres (duplicaría el esquema zod en SQL).

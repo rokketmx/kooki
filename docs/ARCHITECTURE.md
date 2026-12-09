@@ -76,24 +76,26 @@ create table public.memory_docs (
 
 ## 4. Rutas de servidor (`app/api/*`)
 
-| Ruta | Auth | Qué hace |
-|---|---|---|
-| `POST /api/turn` | Sesión | Pipeline de 1 llamada: lee docs, llama a Bedrock, valida y escribe |
-| `POST /api/demo/turn` | Token de sesión demo (cookie firmada) | Recibe los docs del cliente y devuelve `state_updates` sin escribir en la base. Topes en §6 |
-| `POST /api/photo/upload-url` | Sesión | URL firmada PUT (≤ 1 MB, `image/jpeg`, 5 min) |
-| `POST /api/breakdown` | Sesión o demo | "Hazlo más pequeño": 3 micro-pasos |
-| `GET /api/export` | Sesión | Descarga JSON con todos los docs del usuario y su fila de `consents` (lectura como el usuario, RLS) |
-| `PATCH /api/memory/:doc/:id` · `DELETE /api/memory/:doc/:id` | Sesión + JSON same-origin (`Sec-Fetch-Site`) | "Mi memoria": corregir o borrar un item. Solo los campos de `EDITABLE` (`lib/memory/docs.ts`); valida el doc completo con `DOC_SCHEMAS` y escribe con `writeDoc` (versión, 1 reintento, 409). `learned` solo se borra. La lectura la hace el navegador directo con la Data API (RLS), sin ruta de servidor |
-| `PATCH /api/memory/profile_rules` | Sesión + JSON same-origin | Ajustes: cambiar las respuestas B1 y B3–B5 del onboarding (no toca `consents`) |
-| `POST /api/push/subscribe` · `DELETE /api/push/subscribe` | Sesión | Guarda o borra la suscripción Web Push (opt-in con un toque) |
-| `POST /api/push/daily` | Header `Authorization: Bearer $CRON_TOKEN` | Calcula la Now Card de cada usuario suscrito y manda 1 push. Lo llama solo el workflow diario |
-| `DELETE /api/account` | Sesión + JSON same-origin + `{"confirm":"delete-my-account"}` | Borra la cuenta con `deleteUser` del admin del backend; las filas se van por `on delete cascade` (toda tabla nueva con `user_id` debe declararlo). La UI pide escribir BORRAR/DELETE. Fotos y push se agregan aquí cuando existan (H2/H3) |
-| `POST /api/auth/sign-up` | Turnstile + tope por IP | Única vía para crear cuentas (el backend tiene el registro cerrado). Responde 201 también si el correo ya existe |
-| `POST /api/onboarding` | Sesión + JSON same-origin (`Sec-Fetch-Site`) | B1 y B3–B5 en `profile_rules` (como el usuario, con versión); después B2 y B6 en `consents` (servidor, con `now()`). Sin una fila en `consents` con la versión vigente del aviso no se puede capturar |
-| `POST /api/events` | Sesión | Registra eventos de interacción (lote, máx. 20; solo tipos de la lista blanca) |
-| `GET /api/learned` · `POST /api/learned/:id/accept` · `DELETE /api/learned/:id` | Sesión | "Lo que aprendí de ti": ver, aceptar u olvidar |
-| `POST /api/admin/users` | Sesión + fila en `app_admins` + JSON same-origin | Buscar una cuenta por correo exacto (solo estado: activa o bloqueada, y fecha de alta) y bloquearla, desbloquearla o borrarla (borrar pide el correo dos veces). No actúa sobre la propia cuenta. Cada cambio queda en `admin_audit`. Las métricas las lee el navegador con `rpc('admin_metrics')`, sin ruta de servidor (§11). `PATCH /api/admin/settings` llega con los topes de H2 |
-| `GET /api/health` | Público | `select 1` a Postgres con `@aws-amplifygen3/db-js` (relay, sin Data API) → 200 / 503. Sin datos de usuario |
+La columna **Hito** dice cuándo existe cada ruta: las marcadas H2 o H3 son diseño, todavía no están en el código.
+
+| Ruta | Auth | Qué hace | Hito |
+|---|---|---|---|
+| `POST /api/turn` | Sesión | Pipeline de 1 llamada: lee docs, llama a Bedrock, valida y escribe | H2 |
+| `POST /api/demo/turn` | Token de sesión demo (cookie firmada) | Recibe los docs del cliente y devuelve `state_updates` sin escribir en la base. Topes en §6 | H2 |
+| `POST /api/photo/upload-url` | Sesión | URL firmada PUT (≤ 1 MB, `image/jpeg`, 5 min) | H2 |
+| `POST /api/breakdown` | Sesión o demo | "Hazlo más pequeño": 3 micro-pasos | H2 |
+| `GET /api/export` | Sesión | Descarga JSON con todos los docs del usuario y su fila de `consents` (lectura como el usuario, RLS) | H1 |
+| `PATCH /api/memory/:doc/:id` · `DELETE /api/memory/:doc/:id` | Sesión + JSON same-origin (`Sec-Fetch-Site`) | "Mi memoria": corregir o borrar un item. Solo los campos de `EDITABLE` (`lib/memory/docs.ts`); valida el doc completo con `DOC_SCHEMAS` y escribe con `writeDoc` (versión, 1 reintento, 409). `learned` solo se borra. La lectura la hace el navegador directo con la Data API (RLS), sin ruta de servidor | H1 |
+| `PATCH /api/memory/profile_rules` | Sesión + JSON same-origin | Ajustes: cambiar las respuestas B1 y B3–B5 del onboarding (no toca `consents`) | H1 |
+| `POST /api/push/subscribe` · `DELETE /api/push/subscribe` | Sesión | Guarda o borra la suscripción Web Push (opt-in con un toque) | H3 |
+| `POST /api/push/daily` | Header `Authorization: Bearer $CRON_TOKEN` | Calcula la Now Card de cada usuario suscrito y manda 1 push. Lo llama solo el workflow diario | H3 |
+| `DELETE /api/account` | Sesión + JSON same-origin + `{"confirm":"delete-my-account"}` | Borra la cuenta con `deleteUser` del admin del backend; las filas se van por `on delete cascade` (toda tabla nueva con `user_id` debe declararlo). La UI pide escribir BORRAR/DELETE. Fotos y push se agregan aquí cuando existan (H2/H3) | H1 |
+| `POST /api/auth/sign-up` | Turnstile + tope por IP | Única vía para crear cuentas (el backend tiene el registro cerrado). Responde 201 también si el correo ya existe | H1 |
+| `POST /api/onboarding` | Sesión + JSON same-origin (`Sec-Fetch-Site`) | B1 y B3–B5 en `profile_rules` (como el usuario, con versión); después B2 y B6 en `consents` (servidor, con `now()`). Sin una fila en `consents` con la versión vigente del aviso no se puede capturar | H1 |
+| `POST /api/events` | Sesión | Registra eventos de interacción (lote, máx. 20; solo tipos de la lista blanca) | H2 |
+| `GET /api/learned` · `POST /api/learned/:id/accept` · `DELETE /api/learned/:id` | Sesión | "Lo que aprendí de ti": ver, aceptar u olvidar | H3 |
+| `POST /api/admin/users` | Sesión + fila en `app_admins` + JSON same-origin | Buscar una cuenta por correo exacto (solo estado: activa o bloqueada, y fecha de alta) y bloquearla, desbloquearla o borrarla (borrar pide el correo dos veces). No actúa sobre la propia cuenta. Cada cambio queda en `admin_audit`. Las métricas las lee el navegador con `rpc('admin_metrics')`, sin ruta de servidor (§11). `PATCH /api/admin/settings` llega con los topes de H2 | H1 |
+| `GET /api/health` | Público | `select 1` a Postgres con `@aws-amplifygen3/db-js` (relay, sin Data API) → 200 / 503. Sin datos de usuario | H0 |
 
 Todas validan con zod, responden sin trazas internas y registran con `lib/log.ts` sin contenido del usuario.
 
@@ -109,10 +111,12 @@ Todas validan con zod, responden sin trazas internas y registran con `lib/log.ts
 
 ## 6. Modo demo (tiene que sobrevivir a todo)
 
-1. "Try the demo" → `POST /api/demo/session` emite una cookie firmada (HMAC con `DEMO_SESSION_SECRET`) con id de sesión y cupo.
+Hoy (H1d) solo existe el paso 2; los pasos 1, 3 y 4 llegan en H2.
+
+1. **(H2)** "Try the demo" → `POST /api/demo/session` emite una cookie firmada (HMAC con `DEMO_SESSION_SECRET`) con id de sesión y cupo.
 2. El cliente carga `public/demo/seed.<locale>.json` en IndexedDB (`app/components/demo/source.ts`; sin IndexedDB, en memoria). Las fechas del seed son **relativas a hoy** (tokens `@days`, `@weekday`, `@hours`, `@minutes` de `lib/demo/seed.ts`) y se resuelven al sembrar; cada día nuevo se vuelve a sembrar. "Mi memoria" del demo usa el mismo `MemoryView` que la cuenta, con las mismas reglas de edición (`applyChanges` + `DOC_SCHEMAS`). Sin backend (H1d).
-3. Cada turno manda los docs del cliente a `/api/demo/turn`. Topes: `DEMO_SESSION_TURN_CAP` por sesión y `DEMO_DAILY_TURN_CAP` global (`demo_usage`).
-4. **Respaldo:** si se llega al tope, falla Bedrock o el backend está pausado, se usan las respuestas guionizadas de `public/demo/scripted.json` para los 4 flujos. La demo nunca muestra un error.
+3. **(H2)** Cada turno manda los docs del cliente a `/api/demo/turn`. Topes: `DEMO_SESSION_TURN_CAP` por sesión y `DEMO_DAILY_TURN_CAP` global (`demo_usage`).
+4. **(H2) Respaldo:** si se llega al tope, falla Bedrock o el backend está pausado, se usan las respuestas guionizadas de `public/demo/scripted.json` para los 4 flujos. La demo nunca muestra un error.
 
 ## 7. Fotos
 
