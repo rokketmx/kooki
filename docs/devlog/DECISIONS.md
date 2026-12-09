@@ -57,3 +57,29 @@
 - **Deploys por CLI (`/deploy`), sin conectar el repo de git todavía.** **Motivo:** conectado, cada push a `main` despliega a producción y cada rama a preview, y todo eso gasta builds del tope de cómputo.
 - **Producción y `KOOKI_APP_URL` se posponen (decisión de Jaime).** **Motivo:** todavía no hay producto que publicar. **Riesgo aceptado:** el backend ya existe por el deploy de preview; si pasa 7 días sin uso se pausa, y se recupera con `aws amplifygen3 backend resume --app kooki`. Los topes del plan Basic son mensuales (se reinician el día 1), así que empezar antes no los adelanta.
 - **Pendiente para H1–H3:** captcha y correo de Better Auth (H1: por defecto el correo sale de un no-reply compartido; un remitente propio va por `platform.customEmail.smtp`); id del modelo (H2: la integración pide el id del *inference profile* `us.…`, se confirma con `integration get`); Web Share Target en el hosting (H3).
+
+## 2026-12-08 · H1a: registro cerrado en el backend + ruta propia con Turnstile
+- **Hallazgo:** el Better Auth administrado de Gen 3 no tiene plugin de captcha. Con el registro abierto, un bot llama `/auth/sign-up/email` con la publishable key (es pública) y se salta Turnstile.
+- **Decisión (Jaime):** `disableSignUp: true` en `amplify.jsonc`. La única forma de crear una cuenta es `POST /api/auth/sign-up`: zod → Turnstile → 5 por hora por IP (HMAC, sin guardar la IP) → `createServerAdmin().createUser`. Un correo ya registrado recibe la misma respuesta (201), así que no se puede sondear quién tiene cuenta. El navegador inicia sesión después, directo contra el backend.
+- **Inicio de sesión sin Turnstile:** va directo al backend (no se puede interceptar sin hacer proxy de cada login con cómputo) y ya trae límites por IP. No crea nada.
+- **Verificación de correo apagada (Jaime):** el remitente compartido da 100 correos al día por cuenta de AWS; se guardan para recuperar la contraseña.
+- **Ids de usuario `text`, no `uuid`** (así son en el backend). ARCHITECTURE §3 corregido.
+- **Bloqueo de cuentas con `banUser`** del backend: no hace falta la tabla `account_flags`. `user_quota` se mueve a H2, junto con `/api/turn`, que es quien la usa.
+- **i18n static-first:** `app/[locale]` (en, es) prerenderizado y sin middleware; `/` elige el idioma en el navegador. **Motivo:** el middleware corre en cada petición y gasta cómputo.
+- **Riesgo aceptado (revisión de `seguridad`):** sin verificación de correo, registrar un correo y luego iniciar sesión revela si ya existía, y alguien puede registrar un correo ajeno. Lo limitan Turnstile y el tope de 5 por hora por IP. Se cierra del todo solo con verificación de correo (posible después del MVP, con SMTP propio).
+- **Por verificar en preview:** cuántas entradas trae `X-Forwarded-For` (lo registra `signup.forwarded_entries`, sin la IP). Si la última es la del borde y no la del visitante, todos caen en una sola cubeta y hay que cambiar `clientIp`.
+- **Headers básicos** (`nosniff`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`) desde `next.config.ts`; la CSP completa en H4.
+- **Descartado:** Turnstile solo en la UI (se salta); proxy de todo el auth por `/api` (cómputo en cada login).
+
+## 2026-12-08 · Cuenta de AWS nueva y región us-east-2
+- **Qué pasó:** la app de H0 se había creado en una cuenta equivocada. Se borró con el "sí" de Jaime (solo tenía datos de prueba) y se volvió a crear en la cuenta correcta.
+- **Hallazgo:** la cuenta correcta pertenece a una AWS Organization con una SCP que deniega Amplify Gen 3 (y Amplify clásico) en us-east-1, us-west-2 y eu-west-1. Lo único que se puede hacer desde la cuenta es usar otra región.
+- **Decisión (Jaime):** región **us-east-2**. Ahí `create`, el deploy, las migraciones y el backend funcionan, y Bedrock tiene Nova 2 Lite por el perfil de inferencia `us.amazon.nova-2-lite-v1:0`.
+- **Riesgo aceptado:** la SCP la controla la organización. Si cambia durante la evaluación, la app podría dejar de desplegarse; `ship-gate` debe revisarlo cada semana.
+- **Descartado:** pedir que se quite el deny en us-east-1 (depende de terceros); otra cuenta fuera de la organización.
+
+## 2026-12-09 · IP del tope de registros: la entrada `len − 4` de X-Forwarded-For
+- **Medido en preview:** con un navegador normal, XFF trae 4 entradas. Por posición: `public, public, private, public` (log temporal sin direcciones, ya quitado). La última es una salida pública de Amplify que comparten todos los visitantes, así que el tope de 5/h por IP era en la práctica un tope global.
+- **Decisión:** `clientIp` toma la entrada a 4 posiciones del final (`AMPLIFY_PROXY_HOPS = 4`). La escribe el primer proxy de Amplify, así que lo que el cliente agregue a la izquierda no la mueve. Con menos de 4 entradas (local) se toma la primera.
+- **Riesgo aceptado:** si Amplify cambia el número de saltos, la cubeta vuelve a ser equivocada. Si hay más saltos, se toma la IP de un proxy y todos vuelven a compartir la cubeta (síntoma: 429 para todos). Si hay menos, la entrada elegida es una que el cliente puede escribir, así que el tope se puede saltar (no se ve como síntoma). Para volver a medir basta con un log temporal del conteo, sin direcciones.
+- **Descartado:** la primera entrada (el cliente la puede falsificar). `x-real-ip` no se midió en Amplify y solo queda como respaldo cuando no hay XFF.

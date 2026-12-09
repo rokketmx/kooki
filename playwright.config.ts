@@ -1,0 +1,34 @@
+import { randomBytes } from "node:crypto";
+import { defineConfig, devices } from "@playwright/test";
+
+// e2e runs against the local stack. `aws amplifygen3 local run` starts the backend and the dev server
+// (which the local backend trusts). Turnstile uses Cloudflare's public always-pass TEST keys here, never real ones.
+const TURNSTILE_TEST_SITE_KEY = "1x00000000000000000000AA";
+const TURNSTILE_TEST_SECRET_KEY = "1x0000000000000000000000000000000AA";
+
+export default defineConfig({
+  testDir: "e2e",
+  fullyParallel: false,
+  retries: 0,
+  // The dev server compiles each page on first visit, which can take several seconds.
+  expect: { timeout: 15_000 },
+  reporter: "list",
+  use: { baseURL: "http://localhost:3000", trace: "retain-on-failure" },
+  projects: [
+    // Lucía: iPhone SE viewport. Chromium stands in for WebKit until H3's mobile pass.
+    { name: "lucia", testMatch: "lucia.spec.ts", use: { ...devices["iPhone SE"], defaultBrowserType: "chromium" } },
+  ],
+  webServer: {
+    command: "aws amplifygen3 local run",
+    url: "http://localhost:3000/en",
+    timeout: 180_000,
+    reuseExistingServer: true,
+    // `local run` stops cleanly on Ctrl+C, not on SIGTERM.
+    gracefulShutdown: { signal: "SIGINT", timeout: 15_000 },
+    env: {
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: TURNSTILE_TEST_SITE_KEY,
+      TURNSTILE_SECRET_KEY: TURNSTILE_TEST_SECRET_KEY,
+      RATE_LIMIT_SECRET: randomBytes(32).toString("hex"),
+    },
+  },
+});

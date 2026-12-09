@@ -1,0 +1,46 @@
+{
+  "Meta": {
+    "description": "Una memoria de trabajo externa para el TDAH y las mentes saturadas: una entrada desordenada, una acción siguiente."
+  },
+  "Footer": {
+    "sourceCode": "Código fuente"
+  },
+  "Home": {
+    "pitch": "Suelta un pensamiento desordenado. Recibe una sola acción siguiente.",
+    "notMedical": "kooki no es un dispositivo médico.",
+    "createAccount": "Crear cuenta",
+    "logIn": "Iniciar sesión"
+  },
+  "Auth": {
+    "email": "Correo",
+    "password": "Contraseña",
+    "passwordHint": "Al menos 10 caracteres.",
+    "checking": "Un momento…",
+    "errors": {
+      "invalidInput": "Revisa que tu correo esté bien escrito y que tu contraseña tenga al menos 10 caracteres.",
+      "verificationFailed": "No pudimos revisar tu navegador. Intenta de nuevo en un momento.",
+      "tooManyAttempts": "Hubo muchos intentos desde esta red. Intenta de nuevo en cerca de una hora.",
+      "unavailable": "kooki no responde ahora. Intenta de nuevo en un momento.",
+      "wrongCredentials": "Ese correo y esa contraseña no coinciden.",
+      "slowDown": "Hubo muchos intentos. Espera un momento y vuelve a intentar.",
+      "accountUnavailable": "Esta cuenta no está disponible por ahora.",
+      "signInAfterSignUp": "No pudimos iniciar tu sesión. Si ya tienes cuenta, inicia sesión."
+    }
+  },
+  "SignUp": {
+    "title": "Crea tu cuenta",
+    "submit": "Crear cuenta",
+    "haveAccount": "¿Ya tienes cuenta?",
+    "logIn": "Inicia sesión"
+  },
+  "LogIn": {
+    "title": "Qué bueno verte",
+    "submit": "Iniciar sesión",
+    "noAccount": "¿Primera vez aquí?",
+    "createAccount": "Crea una cuenta"
+  },
+  "AppHome": {
+    "signedIn": "Ya entraste. Tu memoria empieza aquí.",
+    "logOut": "Cerrar sesión"
+  }
+}

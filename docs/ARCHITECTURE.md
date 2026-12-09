@@ -1,6 +1,6 @@
 # kooki — Arquitectura
 
-> Plataforma: AWS Amplify Gen 3, plan Basic, región `us-east-1`.
+> Plataforma: AWS Amplify Gen 3, plan Basic, región `us-east-2` (ver DECISIONS: la SCP de la organización bloquea Gen 3 en us-east-1).
 > Los comandos `aws amplifygen3 …` de aquí salen de la documentación de AWS (dic 2026). Antes de usarlos, confírmalos con el skill `aws-amplify`.
 
 ## 1. Vista general
@@ -33,20 +33,20 @@ Service Worker: caché de la última vista, share target y recepción de Web Pus
 ## 3. Base de datos (migraciones en `migrations/`, SQL plano, solo hacia adelante)
 
 ```sql
--- memory_docs: un documento JSON por usuario y tipo
-create table memory_docs (
-  user_id    uuid not null default auth.uid(),
+-- memory_docs: un documento JSON por usuario y tipo (migración 20261209012149_create_memory_docs.sql).
+-- El id de usuario del backend es text (no uuid). La fila se borra en cascada con el usuario.
+create table public.memory_docs (
+  user_id    text not null default auth.uid() references auth."user"(id) on delete cascade,
   doc        text not null check (doc in ('profile_rules','groceries','household','family','followups','nutrition_log','calendar_context','parking_lot','learned')),
-  content    jsonb not null default '{}'::jsonb,
+  content    jsonb not null default '{}'::jsonb check (jsonb_typeof(content) = 'object' and octet_length(content::text) <= 4096),
   version    integer not null default 1,
   updated_at timestamptz not null default now(),
   primary key (user_id, doc)
 );
-alter table memory_docs enable row level security;
-create policy "own docs" on memory_docs for all
-  using (user_id = auth.uid()) with check (user_id = auth.uid());
-grant select, insert, update, delete on memory_docs to authenticated;
+-- RLS con una política por operación `to authenticated` y `(select auth.uid())`; grants solo a authenticated.
 
+-- signup_attempts: ip_hmac (HMAC de la IP con RATE_LIMIT_SECRET, nunca la IP), ventana de 1 h y conteo.
+--   RLS sin políticas ni grants: solo el servidor (db-js) la usa. Lo de más de 24 h se borra al escribir.
 -- archive_docs: registros de más de 30 días, fuera del prompt
 -- meal_photos: user_id, s3_key (uuid), created_at; misma política "own rows"
 -- app_settings: llave/valor solo para admin (p. ej. photo_retention_days, mostrado en la UI)
@@ -56,14 +56,14 @@ grant select, insert, update, delete on memory_docs to authenticated;
 --          breakdown_first_step_only | meal_logged | followup_replied | push_opened | learned_accepted | learned_rejected
 --   Retención 30 días (borrado al calcular aprendizajes). Política "own rows".
 -- app_admins: user_id. La da de alta Jaime con SQL desde su terminal (nunca en una migración: no hay correos ni ids en el repo).
--- user_quota: user_id, fecha, turnos, fotos. Tope diario por cuenta (USER_DAILY_TURN_CAP, USER_DAILY_PHOTO_CAP).
--- account_flags: user_id, blocked_at, reason (solo admin).
+-- user_quota (H2, con /api/turn): user_id, fecha, turnos, fotos. Tope diario por cuenta (USER_DAILY_TURN_CAP, USER_DAILY_PHOTO_CAP).
+-- Bloqueo de cuentas: `banUser` / `unbanUser` del admin del backend (sin tabla propia).
 -- push_subscriptions: user_id, endpoint, keys (p256dh, auth), created_at; política "own rows".
 --   El envío diario lo hace el servidor con su propio rol, nunca el cliente.
 -- heartbeat: función `ping()` con execute para anon, la usa /api/health
 ```
 
-**Escritura atómica:** `update … set content = $1, version = version + 1 where user_id = auth.uid() and doc = $2 and version = $3`. Si afecta 0 filas: releer, volver a aplicar las operaciones y reintentar 1 vez; si vuelve a fallar, regresar 409.
+**Escritura atómica:** `update … set content = $1, version = version + 1 where user_id = (select auth.uid()) and doc = $2 and version = $3`. Si afecta 0 filas: releer, volver a aplicar las operaciones y reintentar 1 vez; si vuelve a fallar, regresar 409.
 
 ## 4. Rutas de servidor (`app/api/*`)
 
@@ -78,6 +78,7 @@ grant select, insert, update, delete on memory_docs to authenticated;
 | `POST /api/push/subscribe` · `DELETE /api/push/subscribe` | Sesión | Guarda o borra la suscripción Web Push (opt-in con un toque) |
 | `POST /api/push/daily` | Header `Authorization: Bearer $CRON_TOKEN` | Calcula la Now Card de cada usuario suscrito y manda 1 push. Lo llama solo el workflow diario |
 | `DELETE /api/account` | Sesión | Borra filas, fotos y la cuenta (pide reconfirmación en la UI) |
+| `POST /api/auth/sign-up` | Turnstile + tope por IP | Única vía para crear cuentas (el backend tiene el registro cerrado). Responde 201 también si el correo ya existe |
 | `POST /api/onboarding` | Sesión | Guarda las tarjetas B1–B6 en `profile_rules` (`adult_confirmed_at`, `sensitive_consent_at`, versión del aviso). Sin B2 y B6 no se puede capturar |
 | `POST /api/events` | Sesión | Registra eventos de interacción (lote, máx. 20; solo tipos de la lista blanca) |
 | `GET /api/learned` · `POST /api/learned/:id/accept` · `DELETE /api/learned/:id` | Sesión | "Lo que aprendí de ti": ver, aceptar u olvidar |
@@ -134,8 +135,9 @@ Cliente: canvas → JPEG 800 px, calidad 0.75 (quita metadatos) → URL firmada 
 | `CRON_TOKEN` | Jaime (Amplify y GitHub Secrets) | No |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Cloudflare | Sí |
 | `TURNSTILE_SECRET_KEY` | Cloudflare → Amplify | No |
+| `RATE_LIMIT_SECRET` | Jaime (Amplify, secreto; 32+ bytes). Llave del HMAC de las IPs de registro | No |
 | `USER_DAILY_TURN_CAP`, `USER_DAILY_PHOTO_CAP` | Configuración (60 y 20) | No |
-| URL y publishable key del backend | Las da Amplify | Sí (solo rol `anon`) |
+| `AMPLIFY_BACKEND_URL`, `AMPLIFY_BACKEND_PUBLISHABLE_KEY` | Las inyectan `local run` y cada deploy; `next.config.ts` las pasa al navegador | Sí (solo rol `anon`) |
 
 ## 10. Costos para el artículo (medir los reales, no copiar esto)
 
@@ -147,8 +149,8 @@ Cliente: canvas → JPEG 800 px, calidad 0.75 (quita metadatos) → URL firmada 
 ## 11. Cuentas, acceso y admin
 
 - **Multiusuario:** cuenta por persona (Better Auth administrado por Amplify) y aislamiento por RLS en cada tabla.
-- **Registro protegido:** Cloudflare Turnstile en registro, inicio de sesión y recuperación de contraseña, más los límites por IP de Better Auth. Better Auth tiene un plugin de captcha compatible con Turnstile; **verificar en H1** si el Better Auth administrado de Amplify lo deja configurar. Si no, `/api/auth/guard` valida el token de Turnstile (siteverify) antes de llamar al registro.
-- **Verificación de correo:** solo si el backend administrado puede enviar correos (verificar en H1). Si no, para el MVP basta con Turnstile y los topes por cuenta.
+- **Registro protegido:** el Better Auth administrado no tiene plugin de captcha, así que el backend tiene el registro **cerrado** (`disableSignUp` en `amplify.jsonc`) y la única forma de crear una cuenta es `POST /api/auth/sign-up`: zod → Turnstile (siteverify) → tope de 5 por hora por IP (`signup_attempts`) → `createServerAdmin().createUser`. Un correo ya registrado recibe la misma respuesta (201) que uno nuevo. Después, el navegador inicia sesión directo contra el backend, con sus propios límites por IP, y sin Turnstile: el inicio de sesión no crea nada.
+- **Verificación de correo:** apagada en el MVP (decisión de H1a). El backend manda solo correos de auth desde un remitente compartido, con un tope de 100 al día por cuenta de AWS; se reservan para recuperar la contraseña.
 - **Topes por cuenta** (`user_quota`): `USER_DAILY_TURN_CAP` (60) y `USER_DAILY_PHOTO_CAP` (20). Al llegar al tope: *"Por hoy llegamos al límite de kooki. Mañana seguimos."* (sin culpa).
 - **Jueces:** demo sandbox sin cuenta (§6). **No hay cuentas demo compartidas ni credenciales en el envío.**
 - **Admin:** `app_admins` + funciones `security definer` que devuelven solo conteos. El admin no tiene `select` sobre `memory_docs`, `nutrition_log`, `interaction_events` individuales ni fotos. Las acciones de admin quedan en `admin_audit` (quién, qué, cuándo).
