@@ -1,6 +1,7 @@
-# Esquemas de memoria (fuente de verdad: `lib/memory/schema.ts` y `lib/memory/profile.ts`)
+# Esquemas de memoria (fuente de verdad: `DOC_SCHEMAS` en `lib/memory/schema.ts`, más `lib/memory/profile.ts` y `lib/memory/docs.ts`)
 
-Fechas: ISO 8601 con zona del usuario (`profile_rules.tz`). Los ids son UUID.
+Fechas: ISO 8601 con zona del usuario (`profile_rules.tz`). Los ids son UUID. Todos los esquemas son estrictos: un campo desconocido se rechaza.
+Dónde vive cada lista de items y qué campos puede corregir el usuario en "Mi memoria" (`EDITABLE`): `lib/memory/docs.ts`. Si agregas un campo aquí, agrégalo también en `DOC_SCHEMAS`.
 
 ## profile_rules
 ```json

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hasConsented, PRIVACY_VERSION } from "./profile";
-import { onboardingInput, profileFromOnboarding } from "./schema";
+import { DOC_SCHEMAS, itemPatch, onboardingInput, profileFromOnboarding, profilePatch } from "./schema";
 
 const VALID = {
   display_name: "Lucía",
@@ -76,5 +76,64 @@ describe("hasConsented", () => {
     ["no 18+ confirmation", { ...current, adult_confirmed_at: null }],
   ])("is false for %s", (_case, consent) => {
     expect(hasConsented(consent)).toBe(false);
+  });
+});
+
+describe("DOC_SCHEMAS", () => {
+  const ID = "6f1c1b7e-0000-4000-8000-000000000001";
+
+  it("accepts the profile onboarding writes", () => {
+    const profile = profileFromOnboarding(onboardingInput.parse(VALID), null);
+    expect(DOC_SCHEMAS.profile_rules.safeParse(profile).success).toBe(true);
+  });
+
+  it("accepts each example document from kooki-memoria", () => {
+    const at = "2026-12-08T09:10:00-06:00";
+    const examples = {
+      groceries: { items: [{ id: ID, name: "Café", purchases: ["2026-11-08"], avg_cycle_days: 14, status: "due_soon" }] },
+      household: { chores: [{ id: ID, name: "Ropa", history: [], avg_cycle_days: null, status: "ok" }] },
+      family: { members: [{ id: ID, nickname: "Sofi" }] },
+      followups: { items: [{ id: ID, topic: "Cotización", contact: null, status: "waiting_reply", created_at: at, next_check_at: at }] },
+      nutrition_log: { days: { "2026-12-08": { meals: [{ id: ID, time: "14:10", label: "Chilaquiles", source: "text" }] } } },
+      calendar_context: {
+        events: [{ id: ID, date: "2026-12-13", start: "09:00", title: "Festival", kind: "school", source: "flyer" }],
+        recurring: [{ id: ID, title: "Natación", days: [2, 4], start: "17:00", kind: "activity", leave_minutes: 15, bring: [] }],
+      },
+      parking_lot: { ideas: [{ id: ID, text: "Una app", created_at: at, review_on: "2026-12-13" }] },
+      learned: { items: [{ id: ID, key: "push_hour", value: 21, status: "proposed", evidence: { events: 11 } }] },
+    } as const;
+    for (const [doc, content] of Object.entries(examples)) {
+      expect(DOC_SCHEMAS[doc as keyof typeof examples].safeParse(content).success, doc).toBe(true);
+    }
+  });
+
+  it.each([
+    ["an age in family", "family", { members: [{ id: ID, nickname: "Sofi", age: 7 }] }],
+    ["an id that isn't a UUID", "parking_lot", { ideas: [{ id: "1", text: "x", created_at: "2026-12-08T09:10:00Z", review_on: "2026-12-13" }] }],
+    ["a blank name", "groceries", { items: [{ id: ID, name: " ", purchases: [], avg_cycle_days: null, status: "ok" }] }],
+    ["a time that isn't HH:MM", "nutrition_log", { days: { "2026-12-08": { meals: [{ id: ID, time: "2pm", label: "x", source: "text" }] } } }],
+  ] as const)("refuses %s", (_case, doc, content) => {
+    expect(DOC_SCHEMAS[doc].safeParse(content).success).toBe(false);
+  });
+});
+
+describe("itemPatch", () => {
+  it("takes only the fields that document lets a person correct", () => {
+    const patch = itemPatch("followups")!;
+    expect(patch.safeParse({ changes: { topic: "Otra" } }).success).toBe(true);
+    expect(patch.safeParse({ changes: { status: "done" } }).success).toBe(false);
+    expect(patch.safeParse({ changes: {} }).success).toBe(false);
+  });
+
+  it("has nothing to edit in learned (it can only be deleted)", () => {
+    expect(itemPatch("learned")).toBeNull();
+  });
+});
+
+describe("profilePatch", () => {
+  it("takes some of the onboarding answers and nothing else", () => {
+    expect(profilePatch.safeParse({ display_name: "Lu" }).success).toBe(true);
+    expect(profilePatch.safeParse({}).success).toBe(false);
+    expect(profilePatch.safeParse({ push_enabled: true }).success).toBe(false);
   });
 });

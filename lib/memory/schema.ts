@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { routing } from "@/i18n/routing";
+import { EDITABLE, type ItemDoc, type MemoryDoc } from "./docs";
 import { DAY_START_HOURS, FOCUS, OVERWHELM } from "./profile";
 
-// Source of truth for the memory documents (the kooki-memoria skill mirrors it). H1b: profile_rules.
-// Server-side: the browser reads profile values through ./profile.
+// Source of truth for the memory documents (the kooki-memoria skill mirrors it).
+// Server-side: the browser reads profile values through ./profile and document layouts through ./docs.
 
 function isTimeZone(value: string): boolean {
   try {
@@ -14,29 +15,30 @@ function isTimeZone(value: string): boolean {
   }
 }
 
+const timeZone = z.string().min(1).max(64).refine(isTimeZone);
+const NO_CONTROL = /^[^\p{C}]+$/u;
+const text = (max: number) => z.string().trim().min(1).max(max).regex(NO_CONTROL);
+const displayName = text(30).nullable();
+const focusList = z
+  .array(z.enum(FOCUS))
+  .max(FOCUS.length)
+  .transform((list) => [...new Set(list)]);
+const dayStartHour = z
+  .number()
+  .int()
+  .refine((hour) => (DAY_START_HOURS as readonly number[]).includes(hour))
+  .nullable();
+
 // Cards B1–B6 (USER-FLOWS §4). A skipped card arrives as null (B3: an empty list).
 // B2 and B6 can't be skipped: both must be literally true. Their timestamps are never input.
 export const onboardingInput = z.strictObject({
-  display_name: z
-    .string()
-    .trim()
-    .min(1)
-    .max(30)
-    .regex(/^[^\p{C}]+$/u)
-    .nullable(),
+  display_name: displayName,
   adult_confirmed: z.literal(true),
-  focus: z
-    .array(z.enum(FOCUS))
-    .max(FOCUS.length)
-    .transform((list) => [...new Set(list)]),
-  day_start_hour: z
-    .number()
-    .int()
-    .refine((hour) => (DAY_START_HOURS as readonly number[]).includes(hour))
-    .nullable(),
+  focus: focusList,
+  day_start_hour: dayStartHour,
   overwhelm: z.enum(OVERWHELM).nullable(),
   sensitive_consent: z.literal(true),
-  tz: z.string().min(1).max(64).refine(isTimeZone),
+  tz: timeZone,
   locale: z.enum(routing.locales),
 });
 export type OnboardingInput = z.infer<typeof onboardingInput>;
@@ -63,4 +65,175 @@ export function profileFromOnboarding(input: OnboardingInput, current: Json | nu
     locale: input.locale,
     tz: input.tz,
   };
+}
+
+// The answers a person can change later from settings (the same cards; consents stay in public.consents).
+export const profilePatch = z
+  .strictObject({
+    display_name: displayName,
+    focus: focusList,
+    day_start_hour: dayStartHour,
+    overwhelm: z.enum(OVERWHELM).nullable(),
+  })
+  .partial()
+  .refine((patch) => Object.keys(patch).length > 0);
+
+// ---- Documents (kooki-memoria references/schemas.md). Strict: an unknown field is refused, so the
+// model, or anyone, can't slip extra data in (family keeps nicknames only).
+
+const id = z.uuid();
+const day = z.iso.date();
+const clock = z.iso.time({ precision: -1 });
+const instant = z.iso.datetime({ offset: true });
+const cycleDays = z.number().int().min(1).max(365).nullable();
+const MAX_ITEMS = 50;
+const list = <T extends z.ZodType>(item: T) => z.array(item).max(MAX_ITEMS);
+
+const profileRules = z.strictObject({
+  display_name: displayName,
+  focus: focusList,
+  day_start_hour: dayStartHour,
+  overwhelm: z.enum(OVERWHELM).nullable(),
+  nutrition_mode: z.enum(["meals", "calories"]),
+  kcal_goal: z.number().int().min(800).max(5000).nullable(),
+  meal_gap_hours: z.number().int().min(2).max(12),
+  followup_hours: z.number().int().min(1).max(336),
+  locale: z.enum(routing.locales),
+  tz: timeZone,
+  push_enabled: z.boolean(),
+  push_hour: z.number().int().min(0).max(23),
+  low_energy: z.boolean(),
+  last_seen_at: instant.optional(),
+});
+
+const groceries = z.strictObject({
+  items: list(
+    z.strictObject({
+      id,
+      name: text(60),
+      purchases: z.array(day).max(20),
+      avg_cycle_days: cycleDays,
+      status: z.enum(["ok", "due_soon", "on_list"]),
+    }),
+  ),
+});
+
+const household = z.strictObject({
+  chores: list(
+    z.strictObject({
+      id,
+      name: text(60),
+      history: z.array(day).max(20),
+      avg_cycle_days: cycleDays,
+      status: z.enum(["ok", "due_soon"]),
+    }),
+  ),
+});
+
+const family = z.strictObject({
+  members: z.array(z.strictObject({ id, nickname: text(30) })).max(10),
+});
+
+const followups = z.strictObject({
+  items: list(
+    z.strictObject({
+      id,
+      topic: text(80),
+      contact: text(60).nullable(),
+      status: z.enum(["pending_send", "waiting_reply", "done"]),
+      created_at: instant,
+      next_check_at: instant,
+    }),
+  ),
+});
+
+const meal = z.strictObject({
+  id,
+  time: clock,
+  label: text(60),
+  source: z.enum(["text", "voice", "photo", "shared"]),
+  photo_key: z.string().regex(/^meal-photos\/[0-9a-f-]{36}\.jpg$/).optional(),
+  kcal_est: z.number().int().min(0).max(5000).optional(),
+});
+
+const nutritionLog = z.strictObject({
+  days: z
+    .record(day, z.strictObject({ meals: z.array(meal).max(10) }))
+    .refine((days) => Object.keys(days).length <= 7),
+});
+
+const KIND = z.enum(["meal", "meeting", "social", "school", "activity", "other"]);
+const bring = z.array(text(40)).max(10);
+
+const calendarContext = z.strictObject({
+  events: list(
+    z.strictObject({
+      id,
+      date: day,
+      start: clock.nullable(),
+      title: text(80),
+      kind: KIND,
+      member_id: id.optional(),
+      bring: bring.optional(),
+      payment: z
+        .strictObject({ amount: z.number().min(0).max(100_000), due: day, paid: z.boolean() })
+        .optional(),
+      source: z.enum(["text", "voice", "flyer", "shared"]),
+    }),
+  ),
+  recurring: list(
+    z.strictObject({
+      id,
+      title: text(80),
+      days: z.array(z.number().int().min(1).max(7)).min(1).max(7),
+      start: clock,
+      kind: KIND,
+      member_id: id.optional(),
+      leave_minutes: z.number().int().min(0).max(180),
+      bring,
+      status: z.enum(["proposed", "active"]).optional(),
+    }),
+  ),
+});
+
+const parkingLot = z.strictObject({
+  ideas: list(z.strictObject({ id, text: text(280), created_at: instant, review_on: day })),
+});
+
+const learned = z.strictObject({
+  items: z
+    .array(
+      z.strictObject({
+        id,
+        key: z.enum(["push_hour", "hint_weights", "step_minutes", "meal_times", "followup_hours"]),
+        value: z.json(),
+        status: z.enum(["proposed", "active", "forgotten"]),
+        evidence: z.record(z.string().max(30), z.number()),
+        updated_at: instant.optional(),
+      }),
+    )
+    .max(10),
+});
+
+export const DOC_SCHEMAS = {
+  profile_rules: profileRules,
+  groceries,
+  household,
+  family,
+  followups,
+  nutrition_log: nutritionLog,
+  calendar_context: calendarContext,
+  parking_lot: parkingLot,
+  learned,
+} satisfies Record<MemoryDoc, z.ZodType>;
+
+// "Mi memoria" → Editar: only the text fields EDITABLE allows for that document; the whole document
+// is validated again before it's written.
+export function itemPatch(doc: ItemDoc) {
+  const fields = EDITABLE[doc];
+  if (fields.length === 0) return null;
+  const shape = Object.fromEntries(fields.map((field) => [field, z.string().max(280).optional()]));
+  return z
+    .strictObject({ changes: z.strictObject(shape) })
+    .refine(({ changes }) => Object.values(changes).some((value) => value !== undefined));
 }
