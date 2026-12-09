@@ -22,6 +22,12 @@
 - H1c: `lib/http/json-request.ts` (same-origin JSON, tope en bytes, sesión, respuesta de escritura); e2e F de Lucía; prueba RLS del camino de escritura.
 - H1d: demo de Alex en `/demo` sin backend (IndexedDB, seed es/en con fechas relativas, re-siembra diaria, "Empezar de nuevo"); "Probar la demo" en la landing; e2e A2a con el backend cortado.
 - H1e: panel `/admin` (solo conteos por `admin_metrics()`, buscar por correo, bloquear, desbloquear y borrar con auditoría previa en `admin_audit`); migraciones `app_admins` y `admin_audit`; RLS, unitarias y e2e H.
+- H2a: `POST /api/turn`: captura de texto → Bedrock (Nova 2 Lite, herramienta `apply_turn` forzada) → memoria → respuesta; si el modelo falla, la captura se estaciona en `parking_lot`.
+- H2a: caja de captura y Now Card en `/app` (1 acción, 1 pregunta) con "¿Por qué me preguntas esto?" armado desde la evidencia, en/es.
+- H2a: pistas proactivas en código (`restock`, `followup_due`, `meal_gap`, `idea_review`, `chore_due`) con `evidence`; `lib/time`, `lib/cycles`, `lib/schedule`.
+- H2a: `lib/memory/apply.ts`: salida del modelo validada por operación (lista blanca, ≤ 8 updates, ≤ 2 archive, solo apodos en `family`).
+- H2a: migración `user_quota` (RLS sin grants) y tope diario por cuenta (`USER_DAILY_TURN_CAP`, fecha UTC); integración Bedrock `kooki-ai`.
+- H2a: pruebas unitarias del orquestador y de Bedrock simulado, RLS de `user_quota` y e2e C (captura con el modelo caído).
 
 ### Changed
 - Revisión del producto: Mi memoria, ¿Por qué?, nutrición sin calorías por defecto, desglose con contexto, push diario (extra) y nuevo pitch.
@@ -36,3 +42,4 @@
 
 ### Fixed
 - Tope de registros por IP: usa la dirección del visitante (entrada `len − 4` de X-Forwarded-For) y no la salida de Amplify que todos comparten.
+- Cierre de H1: `POST /api/auth/sign-up` exige JSON same-origin con tope de tamaño; los logs de errores guardan solo nombre y código; el consentimiento no se vuelve a sellar si la versión no cambió.
