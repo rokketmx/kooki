@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Admin: set how many days meal photos live in S3 (default 30).
+# Admin: set how many days photos (meals and school flyers) live in S3 (default 30). The rule covers
+# the whole bucket: kooki keeps nothing else there.
 # Usage: scripts/set-photo-retention.sh <bucket-name> [days]   (DRY_RUN=1 prints the rule only)
 # Runs with Jaime's own AWS CLI credentials; never commit those.
 set -euo pipefail
@@ -16,9 +17,9 @@ RULES=$(cat <<JSON
 {
   "Rules": [
     {
-      "ID": "kooki-meal-photos-retention",
+      "ID": "kooki-photos-retention",
       "Status": "Enabled",
-      "Filter": { "Prefix": "meal-photos/" },
+      "Filter": {},
       "Expiration": { "Days": ${DAYS} },
       "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 1 }
     }
@@ -33,5 +34,5 @@ if [[ "${DRY_RUN:-0}" == "1" ]]; then
 fi
 
 aws s3api put-bucket-lifecycle-configuration --bucket "$BUCKET" --lifecycle-configuration "$RULES"
-echo "Meal photos in s3://${BUCKET}/meal-photos/ now expire after ${DAYS} day(s)."
+echo "Photos in s3://${BUCKET} now expire after ${DAYS} day(s)."
 echo "Remember to update app_settings.photo_retention_days so the UI shows the same value."

@@ -28,7 +28,7 @@ Service Worker: caché de la última vista, share target y recepción de Web Pus
   aws amplifygen3 integration connect s3 --name kooki-photos --env preview --env production
   aws amplifygen3 var download .env.local --env preview   # Jaime lo corre; Claude no lo lee
   ```
-  Bedrock inyecta `BEDROCK_MODEL_ID` y `BEDROCK_REGION`. Los nombres de las variables de S3 se ven con `aws amplifygen3 integration get --name kooki-photos`: anótalos en `.env.example` (solo nombres).
+  Bedrock inyecta `BEDROCK_MODEL_ID` y `BEDROCK_REGION`; S3 inyecta `BUCKET_NAME` y `BUCKET_REGION` (la integración registra un bucket que ya existe: se crea antes, ver §7).
 
 ## 3. Base de datos (migraciones en `migrations/`, SQL plano, solo hacia adelante)
 
@@ -127,7 +127,7 @@ Hoy (H1d) solo existe el paso 2; los pasos 1, 3 y 4 llegan en H2.
 
 ## 7. Fotos
 
-Cliente: canvas → JPEG 800 px, calidad 0.75 (quita metadatos) → URL firmada → S3 `meal-photos/{uuid}.jpg`. Servidor: lee los bytes para Bedrock y guarda solo la llave en `meal_photos`. Retención: lifecycle del bucket (`scripts/set-photo-retention.sh`, por defecto 30 días). Bucket privado, con bloqueo de acceso público y cifrado SSE-S3.
+Cliente: canvas → JPEG 800 px, calidad 0.75 (quita metadatos) → URL firmada → S3 `meal-photos/{uuid}.jpg`. Servidor: lee los bytes para Bedrock y guarda solo la llave en `meal_photos`. Retención: lifecycle del bucket completo (`scripts/set-photo-retention.sh`, por defecto 30 días; cubre comidas y circulares). Bucket `kooki-photos-<sufijo>` en us-east-2: privado, con bloqueo de acceso público, dueño forzado (sin ACL), cifrado SSE-S3, sin versionado (así la expiración borra de verdad) y una política que rechaza peticiones sin TLS. Lo usa la integración `kooki-photos` (`BUCKET_NAME`, `BUCKET_REGION`; solo servidor).
 
 ## 8. Mantener la app viva durante la evaluación
 
