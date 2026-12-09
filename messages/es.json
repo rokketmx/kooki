@@ -255,5 +255,48 @@
     "resetDone": "Listo: la demo volvió al inicio.",
     "resetFailed": "No pude reiniciar la demo. Intenta en un momento.",
     "createAccount": "Crear mi propia cuenta"
+  },
+  "Admin": {
+    "title": "Admin",
+    "back": "Volver a inicio",
+    "retry": "Reintentar",
+    "newTab": "(se abre en otra pestaña)",
+    "notAvailable": "Esta página no está disponible para tu cuenta.",
+    "metrics": {
+      "title": "Números",
+      "users_total": "Cuentas en total",
+      "onboarded": "Con onboarding",
+      "active_7d": "Con cambios en su memoria en 7 días",
+      "signups": "Altas por día (14 días)",
+      "signupDay": "{day}: {count}",
+      "noSignups": "Sin altas en 14 días.",
+      "later": "Turnos de IA, turnos de demo y fotos aparecerán aquí más adelante.",
+      "planUsage": "Uso del plan en la consola de Amplify"
+    },
+    "accounts": {
+      "title": "Cuentas",
+      "email": "Correo de la cuenta",
+      "find": "Buscar",
+      "statusActive": "Estado: activa",
+      "statusBlocked": "Estado: bloqueada",
+      "block": "Bloquear",
+      "unblock": "Desbloquear",
+      "delete": "Borrar esta cuenta",
+      "confirmLabel": "Escribe el correo otra vez para borrarla",
+      "confirmDelete": "Borrar la cuenta y todo su contenido",
+      "cancel": "Cancelar",
+      "blocked": "Cuenta bloqueada. Su sesión se cerró.",
+      "unblocked": "Cuenta desbloqueada.",
+      "deleted": "Cuenta borrada.",
+      "errors": {
+        "notFound": "No hay una cuenta con ese correo.",
+        "self": "No puedes hacerle eso a tu propia cuenta desde aquí.",
+        "invalid": "Revisa el correo; para borrar, escríbelo igual dos veces.",
+        "unavailable": "El backend no responde. Intenta en un momento.",
+        "admin": "Esa cuenta también es de admin. Eso se cambia a mano, con SQL.",
+        "session": "Tu sesión terminó o ya no tienes acceso. Vuelve a entrar."
+      },
+      "deleteWarning": "Esto no se puede deshacer: se borra la cuenta con todo lo que kooki recuerda."
+    }
   }
 }
