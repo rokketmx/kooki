@@ -1,8 +1,8 @@
 import { answer, requireUser } from "@/lib/http/json-request";
 import { log } from "@/lib/log";
 
-// "Mi memoria" → Exportar (USER-FLOWS F): every memory document and the consent record of the
-// signed-in person, as a JSON download. Read as that person, so row level security applies.
+// "Mi memoria" → Exportar (USER-FLOWS F): every memory document, the archived items and the consent
+// record of the signed-in person, as a JSON download. Read as that person, so row level security applies.
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request): Promise<Response> {
@@ -15,14 +15,15 @@ export async function GET(request: Request): Promise<Response> {
   if (user instanceof Response) return user;
 
   try {
-    const [docs, consent] = await Promise.all([
+    const [docs, archive, consent] = await Promise.all([
       user.db.from("memory_docs").select("doc, content, version, updated_at").order("doc"),
+      user.db.from("archive_docs").select("doc, item, reason, archived_at").order("archived_at", { ascending: false }),
       user.db.from("consents").select("adult_confirmed_at, sensitive_consent_at, privacy_version").maybeSingle(),
     ]);
-    if (docs.error || consent.error) throw new Error(docs.error?.code ?? consent.error?.code);
+    if (docs.error || archive.error || consent.error) throw new Error(docs.error?.code ?? archive.error?.code ?? consent.error?.code);
 
     const exportedAt = new Date().toISOString();
-    const body = JSON.stringify({ app: "kooki", exported_at: exportedAt, consent: consent.data, memory: docs.data }, null, 2);
+    const body = JSON.stringify({ app: "kooki", exported_at: exportedAt, consent: consent.data, memory: docs.data, archive: archive.data }, null, 2);
     return new Response(body, {
       headers: {
         "content-type": "application/json; charset=utf-8",

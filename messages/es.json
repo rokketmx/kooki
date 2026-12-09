@@ -224,6 +224,22 @@
       "time": "HH:MM",
       "start": "HH:MM",
       "date": "AAAA-MM-DD"
+    },
+    "archive": {
+      "title": "Archivado ({count})",
+      "intro": "Lo que kooki quitó de tus listas. Puedes traerlo de vuelta o borrarlo para siempre.",
+      "empty": "Aquí aparecerá lo que kooki quite de tus listas, por si lo quieres de vuelta.",
+      "from": "Estaba en {doc} · se archivó el {date}",
+      "restore": "Recuperar",
+      "restoreItem": "Recuperar: {item}",
+      "restored": "Listo: «{item}» volvió a {doc}.",
+      "delete": "Borrar para siempre",
+      "deleteItem": "Borrar para siempre: {item}",
+      "confirmQuestion": "¿Borrar «{item}» para siempre? Ya no se podrá recuperar.",
+      "confirmDelete": "Sí, borrar para siempre",
+      "confirmDeleteItem": "Sí, borrar para siempre: {item}",
+      "deleted": "Listo: «{item}» se borró.",
+      "full": "Ya no cabe en {doc}. Si borras algo de esa lista, puedes intentarlo otra vez."
     }
   },
   "Settings": {
@@ -318,6 +334,7 @@
     "why": "¿Por qué me preguntas esto?",
     "parked": "Lo guardé en tus ideas estacionadas. Lo ordenamos después, sin prisa.",
     "partlySaved": "Una parte no se guardó. Puedes revisarlo en Mi memoria.",
+    "archived": "{count, plural, one {Archivé 1 cosa. La encuentras en <link>Mi memoria</link>, en Archivado.} other {Archivé # cosas. Las encuentras en <link>Mi memoria</link>, en Archivado.}}",
     "evidence": {
       "restock": {
         "groceries": "{name}: lo compraste hace {last_purchase_days_ago, plural, one {# día} other {# días}} y sueles comprarlo cada {avg_cycle_days, plural, one {# día} other {# días}}."

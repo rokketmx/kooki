@@ -4,12 +4,14 @@ import { createServerAdmin } from "@aws-amplifygen3/auth-js/server";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
 import { expect, test } from "@playwright/test";
 
-// Lucía's phone (iPhone SE). USER-FLOWS F: see, correct, delete, export, then delete the account.
+// Lucía's phone (iPhone SE). USER-FLOWS F: see, correct, delete, restore what the assistant archived,
+// export, then delete the account.
 const BACKEND = "http://localhost:3001";
 const admin = createServerAdmin({ baseUrl: `${BACKEND}/auth` });
 const email = `e2e-lucia-f-${randomUUID()}@kooki.invalid`;
 const password = "e2e-lucia-password";
 const IDEA = randomUUID();
+const ARCHIVED = { id: randomUUID(), text: "Rifa de la kermés", created_at: "2026-12-07T20:00:00-06:00", review_on: "2026-12-11" };
 
 async function findUser() {
   const { data } = await admin.listUsers({ search: { field: "email", value: email } });
@@ -21,7 +23,7 @@ test.afterAll(async () => {
   if (user) await admin.deleteUser({ userId: user.id });
 });
 
-test("F: Lucía corrects and deletes what kooki remembers, exports it and deletes her account", async ({ page }) => {
+test("F: Lucía corrects and deletes what kooki remembers, restores an archived idea, exports it and deletes her account", async ({ page }) => {
   // The whole flow F in one test: longer than the default 30 s when other files run alongside it.
   test.setTimeout(90_000);
   await admin.createUser({ email, password, name: "kooki" });
@@ -55,6 +57,9 @@ test("F: Lucía corrects and deletes what kooki remembers, exports it and delete
     content: { ideas: [{ id: IDEA, text: "Club de tareas", created_at: "2026-12-08T09:10:00-06:00", review_on: "2026-12-12" }] },
   });
   expect(seeded.error).toBeNull();
+  // An idea the assistant archived in an earlier turn (soft delete).
+  const archived = await lucia.from("archive_docs").insert({ doc: "parking_lot", place: "ideas", item: ARCHIVED });
+  expect(archived.error).toBeNull();
 
   await page.goto("/es/app");
   await page.getByRole("link", { name: "Mi memoria" }).click();
@@ -76,7 +81,15 @@ test("F: Lucía corrects and deletes what kooki remembers, exports it and delete
   await expect(page.getByText("Aquí aparecerá lo que kooki recuerde de tus capturas.")).toBeVisible();
   await expect(page.getByText("Club de tareas los martes", { exact: true })).toHaveCount(0);
 
-  // Export: a JSON file with her documents and her consent record.
+  // Restore what the assistant archived: it goes back to her parked ideas.
+  await page.getByText("Archivado (1)").click();
+  await expect(page.getByText(/^Estaba en Ideas estacionadas · se archivó el \d+ de \p{L}+$/u)).toBeVisible();
+  await page.getByRole("button", { name: "Recuperar: Rifa de la kermés" }).click();
+  await expect(page.getByText("Listo: «Rifa de la kermés» volvió a Ideas estacionadas.")).toBeVisible();
+  await expect(page.getByText("Archivado (0)")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Borrar: Rifa de la kermés" })).toBeVisible();
+
+  // Export: a JSON file with her documents, her archive and her consent record.
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     page.getByRole("button", { name: "Exportar (JSON)" }).click(),
@@ -85,7 +98,8 @@ test("F: Lucía corrects and deletes what kooki remembers, exports it and delete
   const exported = JSON.parse(await readFile((await download.path())!, "utf8"));
   expect(exported.consent.privacy_version).toBeTruthy();
   expect(exported.memory.map((row: { doc: string }) => row.doc).sort()).toEqual(["parking_lot", "profile_rules"]);
-  expect(exported.memory.find((row: { doc: string }) => row.doc === "parking_lot").content).toEqual({ ideas: [] });
+  expect(exported.memory.find((row: { doc: string }) => row.doc === "parking_lot").content).toEqual({ ideas: [ARCHIVED] });
+  expect(exported.archive).toEqual([]);
 
   // Settings: change her name.
   await page.getByRole("link", { name: "Cambiar en Ajustes" }).click();

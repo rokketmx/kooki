@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useId, useState, type FormEvent } from "react";
-import { useRouter } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { MAX_INPUT } from "@/lib/capture";
 import type { Focus } from "@/lib/memory/profile";
 import type { Reply } from "@/lib/turn";
@@ -11,7 +11,7 @@ import { NowCard } from "./NowCard";
 type Result =
   | { status: "idle" }
   | { status: "sending" }
-  | { status: "answered"; reply: Reply; freeMinutes: number; unsaved: number }
+  | { status: "answered"; reply: Reply; freeMinutes: number; unsaved: number; archived: number }
   | { status: "parked" }
   | { status: "error"; key: "dailyCap" | "unavailable" | "invalid" };
 
@@ -47,13 +47,19 @@ export function Capture({ focus }: { focus: readonly Focus[] }) {
       if (response.status === 400) return setResult({ status: "error", key: "invalid" });
       if (!response.ok) return setResult({ status: "error", key: "unavailable" });
       const body = (await response.json()) as
-        | { mode: "ai"; reply: Reply; free_minutes: number; unsaved: number }
+        | { mode: "ai"; reply: Reply; free_minutes: number; unsaved: number; archived: number }
         | { mode: "parked"; parked: boolean };
       if (body.mode === "parked") {
         if (!body.parked) return setResult({ status: "error", key: "unavailable" });
         setResult({ status: "parked" });
       } else {
-        setResult({ status: "answered", reply: body.reply, freeMinutes: body.free_minutes, unsaved: body.unsaved });
+        setResult({
+          status: "answered",
+          reply: body.reply,
+          freeMinutes: body.free_minutes,
+          unsaved: body.unsaved,
+          archived: body.archived,
+        });
       }
       setText("");
     } catch {
@@ -97,6 +103,18 @@ export function Capture({ focus }: { focus: readonly Focus[] }) {
           <>
             <NowCard reply={result.reply} freeMinutes={result.freeMinutes} />
             {result.unsaved > 0 && <p className="mt-3 text-base">{t("partlySaved")}</p>}
+            {result.archived > 0 && (
+              <p className="mt-3 text-base">
+                {t.rich("archived", {
+                  count: result.archived,
+                  link: (chunks) => (
+                    <Link href="/app/memory" className="underline">
+                      {chunks}
+                    </Link>
+                  ),
+                })}
+              </p>
+            )}
           </>
         )}
         {result.status === "parked" && <p className="text-lg">{t("parked")}</p>}

@@ -23,12 +23,29 @@ const GROCERIES = { items: [{ id: ID, name: "Café", purchases: ["2026-11-08", "
 
 let consent: unknown;
 let rows: { doc: string; content: unknown }[];
+// archive_docs as the Data API would keep it; archiveError makes the insert fail.
+let archive: { id: string; doc: string; place: string; item: { id: string } }[];
+let archiveError: { code: string } | null;
 const db = {
   from: (table: string) => ({
     select: () =>
       table === "consents"
         ? { maybeSingle: async () => ({ data: consent, error: null }) }
         : Promise.resolve({ data: rows, error: null }),
+    insert: (items: { doc: string; place: string; item: { id: string } }[]) => ({
+      select: async () => {
+        if (archiveError) return { data: null, error: archiveError };
+        const added = items.map((item, n) => ({ id: `a${archive.length + n}`, ...item }));
+        archive.push(...added);
+        return { data: added, error: null };
+      },
+    }),
+    delete: () => ({
+      in: async (_column: string, ids: string[]) => {
+        archive = archive.filter((row) => !ids.includes(row.id));
+        return { error: null };
+      },
+    }),
   }),
 };
 
@@ -50,6 +67,8 @@ describe("POST /api/turn", () => {
       { doc: "groceries", content: GROCERIES },
       { doc: "learned", content: { items: [], extra: true } },
     ];
+    archive = [];
+    archiveError = null;
     signedInUser.mockReset().mockResolvedValue({ userId: "u1", db });
     takeTurn.mockReset().mockResolvedValue(true);
     runTurn.mockReset();
@@ -121,6 +140,64 @@ describe("POST /api/turn", () => {
     await turn({ text: "hola" });
     expect(takeTurn).toHaveBeenCalledWith("u1", "2026-12-10");
     expect(runTurn.mock.calls[0][0]).not.toContain("America/Mexico_City");
+  });
+
+  it("moves what the model archives to archive_docs, with the list it came from", async () => {
+    runTurn.mockResolvedValue({
+      ok: true,
+      output: { intent: "groceries", state_updates: [{ doc: "groceries", op: "archive", id: ID }], assistant_reply: { text: "Listo." } },
+    });
+    const body = await (await turn({ text: "ya no compro café" })).json();
+    expect(body).toMatchObject({ saved: ["groceries"], archived: 1 });
+    expect(written.groceries).toEqual({ items: [] });
+    expect(archive).toEqual([{ id: "a0", doc: "groceries", place: "items", item: GROCERIES.items[0] }]);
+  });
+
+  it("takes the copy back when the document write is refused", async () => {
+    writeDoc.mockResolvedValue("conflict");
+    runTurn.mockResolvedValue({
+      ok: true,
+      output: { intent: "groceries", state_updates: [{ doc: "groceries", op: "archive", id: ID }], assistant_reply: { text: "Listo." } },
+    });
+    const body = await (await turn({ text: "ya no compro café" })).json();
+    expect(body).toMatchObject({ unsaved: 1, archived: 0 });
+    expect(archive).toEqual([]);
+  });
+
+  it("keeps the copy when nobody knows if the write landed, and copies a repeated id once", async () => {
+    writeDoc.mockResolvedValue("failed");
+    runTurn.mockResolvedValue({
+      ok: true,
+      output: {
+        intent: "groceries",
+        state_updates: [
+          { doc: "groceries", op: "archive", id: ID },
+          { doc: "groceries", op: "archive", id: ID },
+        ],
+        assistant_reply: { text: "Listo." },
+      },
+    });
+    const body = await (await turn({ text: "ya no compro café" })).json();
+    expect(body).toMatchObject({ unsaved: 1, archived: 0 });
+    expect(archive).toHaveLength(1);
+  });
+
+  it("doesn't archive anything when the copy can't be kept", async () => {
+    archiveError = { code: "42501" };
+    runTurn.mockResolvedValue({
+      ok: true,
+      output: {
+        intent: "groceries",
+        state_updates: [
+          { doc: "groceries", op: "archive", id: ID },
+          { doc: "groceries", op: "add", data: { name: "Leche" } },
+        ],
+        assistant_reply: { text: "Listo." },
+      },
+    });
+    const body = await (await turn({ text: "leche, y ya no café" })).json();
+    expect(body).toMatchObject({ saved: ["groceries"], archived: 0 });
+    expect(written.groceries).toMatchObject({ items: [{ id: ID, name: "Café" }, { name: "Leche" }] });
   });
 
   it("parks the capture when the model is unavailable", async () => {
