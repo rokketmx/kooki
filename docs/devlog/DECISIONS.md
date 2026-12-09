@@ -94,3 +94,13 @@
 - **Motivo:** el SDK de auth no expone la antigüedad de la sesión ni una verificación de contraseña sin crear otra sesión. Un paso más en una acción que ya pide escribir una palabra es fricción para el público TDAH.
 - **Riesgo aceptado** (hallazgo medio de `seguridad`, H1c): con una sesión ajena abierta (equipo compartido, cookie robada) se puede borrar todo, y el plan Basic no restaura backups. Se revisa en H4; si el backend expone `freshAge` o una verificación de contraseña, se agrega.
 - **Descartado:** pedir contraseña con un inicio de sesión desde el servidor (crea una sesión de más y duplica la lógica de login).
+
+## 2026-12-09 · Demo de H1 solo de cliente, re-sembrada cada día
+- **Decisión:** `/demo` guarda la memoria de Alex en IndexedDB y no llama al backend. Las fechas del seed son tokens relativos y se resuelven al sembrar; cada día nuevo se vuelve a sembrar y se pierde lo editado el día anterior.
+- **Motivo:** el demo tiene que funcionar con el backend pausado y verse fresco cualquier día de la evaluación; las ediciones de un juez no necesitan durar más de un día.
+- **Descartado:** tokens como objetos (`{ "daysAgo": 16 }`), porque las llaves de `nutrition_log.days` no pueden serlo; guardar el demo en el backend (gasta BCU-h y se cae con la pausa).
+
+## 2026-12-09 · Admin: auditoría antes de la acción y sin acciones entre admins
+- **Decisión:** `POST /api/admin/users` escribe `admin_audit` antes de bloquear, desbloquear o borrar; si no puede, no actúa. Un admin no puede actuar sobre sí ni sobre otro admin desde el panel (eso queda como SQL deliberado). Las métricas salen de `admin_metrics()` (`security definer`, solo conteos).
+- **Motivo:** un borrado no se puede deshacer (el plan Basic no restaura backups) y no debe quedar sin registro.
+- **Riesgo aceptado:** una fila de auditoría puede registrar un intento cuya acción falló (el log lo dice). `signups_by_day` con conteos de 1 es un agregado mínimo; se acepta mientras solo Jaime ve el panel.
