@@ -10,6 +10,12 @@
 - H1a: registro protegido (`POST /api/auth/sign-up` con Turnstile y tope por IP; registro del backend cerrado), inicio y cierre de sesión.
 - H1a: migraciones `memory_docs` (RLS) y `signup_attempts`; suite de RLS (`npm run test:rls`) y e2e con Playwright (`npm run test:e2e`, flujo A2b de Lucía).
 - H1a: i18n en/es static-first con next-intl (`app/[locale]`), headers de seguridad básicos.
+- H1b: onboarding de 6 tarjetas (`/app/onboarding`); B2 (18+) y B6 (consentimiento) obligatorias; `/app` saluda por nombre y reintenta si falla la red.
+- H1b: `POST /api/onboarding` (JSON same-origin, ≤ 2 KB, zod estricto); escribe `profile_rules` como el usuario con versión (`lib/memory/write.ts`).
+- H1b: tabla `consents` (solo lectura para el dueño; la escribe el servidor con `now()`); se vuelve a pedir si cambia `PRIVACY_VERSION`.
+- H1b: `lib/auth/server.ts` (`createServerAuth` + Data API con el JWT del usuario, sin `service_role`).
+- H1b: aviso `/privacy` en/es (`2026-12-v1`, borrador en revisión legal, contacto hola@axxis4.dev) y link en el pie.
+- H1b: pruebas de schema, escritura y ruta; RLS de `consents`; e2e A2b + B de Lucía.
 
 ### Changed
 - Revisión del producto: Mi memoria, ¿Por qué?, nutrición sin calorías por defecto, desglose con contexto, push diario (extra) y nuevo pitch.
@@ -17,6 +23,7 @@
 - Persona prioritaria Lucía y flujo F5: casa, hijos y escuela.
 - Licencia cambiada de MIT a AGPL-3.0-only.
 - ARCHITECTURE: ids de usuario `text`, bloqueo con `banUser` (sin `account_flags`), `user_quota` pasa a H2.
+- Esquema `profile_rules`: `focus` con las 6 opciones de B3; los consentimientos salen del documento y van a `consents`.
 
 ### Fixed
 - Tope de registros por IP: usa la dirección del visitante (entrada `len − 4` de X-Forwarded-For) y no la salida de Amplify que todos comparten.
