@@ -82,7 +82,7 @@ grant select, insert, update, delete on memory_docs to authenticated;
 | `POST /api/events` | Sesión | Registra eventos de interacción (lote, máx. 20; solo tipos de la lista blanca) |
 | `GET /api/learned` · `POST /api/learned/:id/accept` · `DELETE /api/learned/:id` | Sesión | "Lo que aprendí de ti": ver, aceptar u olvidar |
 | `GET /api/admin/metrics` · `POST /api/admin/users/:id/block` · `DELETE /api/admin/users/:id` · `PATCH /api/admin/settings` | Sesión + fila en `app_admins` | Panel admin: solo agregados y gestión de cuentas (§11) |
-| `GET /api/health` | Público | `ping()` a Postgres → 200 / 503. Sin datos de usuario |
+| `GET /api/health` | Público | `select 1` a Postgres con `@aws-amplifygen3/db-js` (relay, sin Data API) → 200 / 503. Sin datos de usuario |
 
 Todas validan con zod, responden sin trazas internas y registran con `lib/log.ts` sin contenido del usuario.
 
@@ -118,7 +118,7 @@ Cliente: canvas → JPEG 800 px, calidad 0.75 (quita metadatos) → URL firmada 
 
 **Push diario (extra de H3):** el mismo workflow, después del health check, llama `POST /api/push/daily` con `CRON_TOKEN` (secreto de GitHub y variable de Amplify). Corre una vez al día a las 8:00 de Ciudad de México: una sola hora para todos en el MVP. Así se despierta el backend una sola vez al día. GitHub puede retrasar los cron cuando hay carga, y para un resumen diario eso es aceptable. La tarjeta del push se arma en código (sin Bedrock), así que no cuesta tokens.
 
-**Por verificar en H0–H1** (registrar el resultado en `DECISIONS.md`): que el ping por la Data API cuente como "uso" para la pausa por inactividad; el SDK y adaptador recomendados por el skill para Next.js en Gen 3; el ID exacto del modelo que acepta la integración; que el Web Share Target funcione en el hosting de Gen 3; si el Better Auth administrado permite el plugin de captcha y el envío de correos.
+**Por verificar en H0–H1** (registrar el resultado en `DECISIONS.md`; lo resuelto en H0 está en la entrada "H0: esqueleto"): que el ping por la Data API cuente como "uso" para la pausa por inactividad; el SDK y adaptador recomendados por el skill para Next.js en Gen 3; el ID exacto del modelo que acepta la integración; que el Web Share Target funcione en el hosting de Gen 3; si el Better Auth administrado permite el plugin de captcha y el envío de correos.
 
 ## 9. Variables de entorno (solo nombres; los valores nunca van al repo)
 
