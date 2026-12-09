@@ -18,3 +18,7 @@
 | 2026-12-08 | H0 · `/api/health` | Postgres desde el servidor con `@aws-amplifygen3/db-js` (`pgConfig()` + `pg`): relay con token de AWS, sin `DATABASE_URL` | — |
 | 2026-12-08 | H0 · Presupuesto | `backend.database.maxBackendCapacityUnits: 1` en `amplify.jsonc`; `app get` muestra BCU-h y `Last used` | — |
 | 2026-12-08 | H0 · Keep-alive | Regla de pausa: "ninguna rama usada en 7 días" pausa todo el backend; `backend resume` lo trae de vuelta | — |
+| 2026-12-08 | H1a · Registro protegido | El auth administrado no tiene captcha → `disableSignUp` + `createServerAdmin().createUser` desde una ruta con Turnstile; comprobado que `/auth/sign-up/email` responde `EMAIL_PASSWORD_SIGN_UP_DISABLED` | — |
+| 2026-12-08 | H1a · Esquema | `local migration create`; el id de usuario es `text` (no `uuid`); grant + RLS + una política por operación con `(select auth.uid())`; `local db lint --level error` sin hallazgos | — |
+| 2026-12-08 | H1a · Prueba de RLS | Probar como usuarios por la Data API (A, B y anon), no por SQL: `amplify_admin` se salta RLS. Limpieza con `deleteUser` | — |
+| 2026-12-08 | H1a · Sesión en el servidor | `sessionStore: 'cookie'` en el cliente del navegador para que `createServerAuth` lea la sesión en `/api/*`; URL y publishable key inlineadas en `next.config.ts` | — |

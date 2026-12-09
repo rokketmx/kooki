@@ -10,6 +10,16 @@
     "output_directory": ".amplify"
   },
   "backend": {
+    // Sign-up is closed on the backend: accounts are created only by POST /api/auth/sign-up,
+    // which checks Turnstile and a per-IP cap first (the managed auth has no captcha plugin).
+    "auth": {
+      "appName": "kooki",
+      "emailAndPassword": {
+        "enabled": true,
+        "disableSignUp": true,
+        "minPasswordLength": 10
+      }
+    },
     "database": {
       "maxBackendCapacityUnits": 1
     }

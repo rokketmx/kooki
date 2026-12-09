@@ -57,3 +57,16 @@
 - **Deploys por CLI (`/deploy`), sin conectar el repo de git todavía.** **Motivo:** conectado, cada push a `main` despliega a producción y cada rama a preview, y todo eso gasta builds del tope de cómputo.
 - **Producción y `KOOKI_APP_URL` se posponen (decisión de Jaime).** **Motivo:** todavía no hay producto que publicar. **Riesgo aceptado:** el backend ya existe por el deploy de preview; si pasa 7 días sin uso se pausa, y se recupera con `aws amplifygen3 backend resume --app kooki`. Los topes del plan Basic son mensuales (se reinician el día 1), así que empezar antes no los adelanta.
 - **Pendiente para H1–H3:** captcha y correo de Better Auth (H1: por defecto el correo sale de un no-reply compartido; un remitente propio va por `platform.customEmail.smtp`); id del modelo (H2: la integración pide el id del *inference profile* `us.…`, se confirma con `integration get`); Web Share Target en el hosting (H3).
+
+## 2026-12-08 · H1a: registro cerrado en el backend + ruta propia con Turnstile
+- **Hallazgo:** el Better Auth administrado de Gen 3 no tiene plugin de captcha. Con el registro abierto, un bot llama `/auth/sign-up/email` con la publishable key (es pública) y se salta Turnstile.
+- **Decisión (Jaime):** `disableSignUp: true` en `amplify.jsonc`. La única forma de crear una cuenta es `POST /api/auth/sign-up`: zod → Turnstile → 5 por hora por IP (HMAC, sin guardar la IP) → `createServerAdmin().createUser`. Un correo ya registrado recibe la misma respuesta (201), así que no se puede sondear quién tiene cuenta. El navegador inicia sesión después, directo contra el backend.
+- **Inicio de sesión sin Turnstile:** va directo al backend (no se puede interceptar sin hacer proxy de cada login con cómputo) y ya trae límites por IP. No crea nada.
+- **Verificación de correo apagada (Jaime):** el remitente compartido da 100 correos al día por cuenta de AWS; se guardan para recuperar la contraseña.
+- **Ids de usuario `text`, no `uuid`** (así son en el backend). ARCHITECTURE §3 corregido.
+- **Bloqueo de cuentas con `banUser`** del backend: no hace falta la tabla `account_flags`. `user_quota` se mueve a H2, junto con `/api/turn`, que es quien la usa.
+- **i18n static-first:** `app/[locale]` (en, es) prerenderizado y sin middleware; `/` elige el idioma en el navegador. **Motivo:** el middleware corre en cada petición y gasta cómputo.
+- **Riesgo aceptado (revisión de `seguridad`):** sin verificación de correo, registrar un correo y luego iniciar sesión revela si ya existía, y alguien puede registrar un correo ajeno. Lo limitan Turnstile y el tope de 5 por hora por IP. Se cierra del todo solo con verificación de correo (posible después del MVP, con SMTP propio).
+- **Por verificar en preview:** cuántas entradas trae `X-Forwarded-For` (lo registra `signup.forwarded_entries`, sin la IP). Si la última es la del borde y no la del visitante, todos caen en una sola cubeta y hay que cambiar `clientIp`.
+- **Headers básicos** (`nosniff`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`) desde `next.config.ts`; la CSP completa en H4.
+- **Descartado:** Turnstile solo en la UI (se salta); proxy de todo el auth por `/api` (cómputo en cada login).
