@@ -10,13 +10,13 @@ export type Outcome = "ok" | "conflict" | "gone" | "invalid" | "signed_out" | "u
 type ExportFile = { blob: Blob; name: string };
 
 // Where "Mi memoria" reads and writes. The account keeps it in the backend; the demo keeps it in
-// the browser (lib/demo/store.ts) behind the same shape.
+// the browser (app/components/demo/source.ts) behind the same shape.
 export type MemorySource = {
   load(): Promise<DocRow[]>;
   editItem(doc: MemoryDoc, id: string, changes: Record<string, string>): Promise<Outcome>;
   deleteItem(doc: MemoryDoc, id: string): Promise<Outcome>;
   exportFile(): Promise<ExportFile | Outcome>;
-  // What the assistant archived (soft delete): restore it or delete it for good. The demo has none yet.
+  // What the assistant archived (soft delete): restore it or delete it for good.
   archive?: {
     load(): Promise<ArchiveRow[]>;
     restore(id: string): Promise<Outcome>;

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { backend } from "@/lib/backend/browser";
 import { displayName, focusOf, hasConsented, type Focus } from "@/lib/memory/profile";
+import { useAccountTurn } from "../capture/account-turn";
 import { Capture } from "../capture/Capture";
 import { useSignedIn } from "./useSignedIn";
 
@@ -21,6 +22,7 @@ export function SignedInHome() {
   const router = useRouter();
   const signedIn = useSignedIn();
   const [profile, setProfile] = useState<Profile>({ status: "loading" });
+  const send = useAccountTurn();
 
   // Read as the signed-in user: row level security returns only their own row.
   const loadProfile = useCallback(
@@ -76,7 +78,7 @@ export function SignedInHome() {
   return (
     <div className="flex flex-col gap-6">
       <p className="text-lg">{profile.name ? t("greeting", { name: profile.name }) : t("signedIn")}</p>
-      <Capture focus={profile.focus} />
+      <Capture focus={profile.focus} send={send} />
       <nav aria-label={t("navLabel")} className="flex flex-col gap-3">
         <Link href="/app/memory" className="self-start rounded-xl border px-6 py-3 text-lg">
           {t("memory")}

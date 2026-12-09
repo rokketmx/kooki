@@ -32,7 +32,7 @@ const MAX_UPDATES = 8;
 const MAX_REPLY = 400;
 
 // Over MAX_UPDATES is cut down, not refused (kooki-memoria: "más de 8 operaciones → recortado").
-const stateUpdate = z.object({
+export const stateUpdate = z.object({
   doc: z.string(),
   op: z.string(),
   id: z.string().max(64).optional(),
