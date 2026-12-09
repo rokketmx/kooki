@@ -3,15 +3,19 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { Link } from "@/i18n/navigation";
+import { Capture } from "../capture/Capture";
 import { MemoryView } from "../memory/MemoryView";
 import { demoSource } from "./source";
+import { demoTurn } from "./turn";
 
-// USER-FLOWS A2a: the sandbox of Alex, a made-up person. No account, no captcha, no backend:
-// everything lives in this browser and "Start over" brings the original back.
+// USER-FLOWS A2a: the sandbox of Alex, a made-up person. No account, no captcha: Alex's memory lives
+// in this browser, each capture goes through /api/demo/turn (or a scripted reply), and "Start over"
+// brings the original back.
 export function DemoHome() {
   const t = useTranslations("Demo");
   const locale = useLocale();
   const source = useMemo(() => demoSource(locale), [locale]);
+  const send = useMemo(() => demoTurn(source, locale), [source, locale]);
   // A new key makes "Mi memoria" read again after a reset.
   const [round, setRound] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -48,6 +52,19 @@ export function DemoHome() {
           {notice}
         </p>
       </div>
+      <Capture
+        focus={["kids_school"]}
+        send={send}
+        samples={[
+          { sample: "flyer", label: t("samples.flyer"), src: `/demo/flyer.${locale}.jpg` },
+          { sample: "meal", label: t("samples.meal"), src: "/demo/meal.jpg" },
+        ]}
+        archiveAnchor="doc-archive"
+        onAnswered={() => {
+          setNotice(null);
+          setRound((n) => n + 1);
+        }}
+      />
       <MemoryView key={round} source={source} />
     </div>
   );

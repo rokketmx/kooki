@@ -1,12 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
-// USER-FLOWS A2a and G: a judge tries the demo on a phone, with no account and the backend down.
-test.beforeEach(async ({ page }) => {
-  await page.route("http://localhost:3001/**", (route) => route.abort());
-});
+// USER-FLOWS A2a, G and I4: a judge tries the demo on a phone, with no account. In e2e the model id
+// doesn't exist, so every turn ends in a scripted reply: through the server (session, cap, fallback)
+// or, with the demo API out of reach, straight from the browser.
 
 test("A2a: the demo of Alex works without the backend, keeps changes and starts over", async ({ page }) => {
+  await page.route("http://localhost:3001/**", (route) => route.abort());
   const backendCalls: string[] = [];
   page.on("request", (request) => {
     if (request.url().startsWith("http://localhost:3001")) backendCalls.push(request.url());
@@ -24,8 +24,10 @@ test("A2a: the demo of Alex works without the backend, keeps changes and starts 
   await expect(page.getByRole("link", { name: "Cambiar en Ajustes" })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Editar: Café en grano" }).click();
-  await page.getByRole("textbox", { name: "Nombre", exact: true }).fill("Café molido");
-  await page.getByRole("button", { name: "Guardar" }).click();
+  const name = page.getByRole("textbox", { name: "Nombre", exact: true });
+  await name.fill("Café molido");
+  // The capture box has its own "Guardar": use the one of the item being edited.
+  await page.locator("form", { has: name }).getByRole("button", { name: "Guardar" }).click();
   await expect(page.getByText("Café molido", { exact: true })).toBeVisible();
 
   const mole = "Probar la receta de mole de la abuela";
@@ -59,4 +61,50 @@ test("A2a: the demo speaks English too", async ({ page }) => {
   await page.getByRole("link", { name: "Try the demo" }).click();
   await expect(page.getByRole("heading", { name: "Alex's memory" })).toBeVisible();
   await expect(page.getByText("Coffee beans", { exact: true })).toBeVisible();
+});
+
+test("I4: the sample flyer becomes the school play, with its fee and costume, in Alex's memory", async ({ page }) => {
+  await page.goto("/es/demo");
+  await page.getByRole("button", { name: "Usar la circular de ejemplo" }).click();
+  await expect(page.getByRole("img", { name: "La foto que vas a guardar" })).toBeVisible();
+
+  const session = page.waitForResponse("**/api/demo/session");
+  const turn = page.waitForResponse("**/api/demo/turn");
+  await page.getByRole("button", { name: "Guardar" }).click();
+  expect((await session).status()).toBe(200);
+  expect(await (await turn).json()).toEqual({ mode: "scripted" });
+
+  await expect(page.getByText("Leí la circular: obra de teatro el viernes a las 12:00.", { exact: false })).toBeVisible();
+  await expect(page.getByText("Siguiente: Apartar los $100 de la cuota · 2 min")).toBeVisible();
+  const dated = page.getByRole("list", { name: "Lo que anoté con fecha" });
+  await expect(dated.getByText(/^Anotado: el pago de Obra de teatro \(\$100\) vence /)).toBeVisible();
+  await expect(dated.getByText(/hay que llevar Disfraz de pirata\.$/)).toBeVisible();
+  await expect(page.getByRole("img", { name: "La foto que vas a guardar" })).toHaveCount(0);
+
+  const agenda = page.locator("section", { has: page.getByRole("heading", { name: "Agenda", exact: true }) });
+  await expect(agenda.getByText("Obra de teatro", { exact: true })).toBeVisible();
+  // It stays in this browser.
+  await page.reload();
+  await expect(agenda.getByText("Obra de teatro", { exact: true })).toBeVisible();
+});
+
+test("A2a: a text capture gets one action and a question, and \"Why?\" shows the evidence", async ({ page }) => {
+  await page.goto("/es/demo");
+  await page.getByRole("textbox", { name: "¿Qué traes en la cabeza?" }).fill("Se acabó la leche");
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByText("Anoté la leche en la lista del súper.")).toBeVisible();
+  await expect(page.getByText("¿Agrego también Café en grano a la lista?")).toBeVisible();
+  await page.getByRole("button", { name: "¿Por qué me preguntas esto?" }).click();
+  await expect(page.getByText("Café en grano: lo compraste hace 16 días y sueles comprarlo cada 14 días.")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "¿Qué traes en la cabeza?" })).toHaveValue("");
+});
+
+test("G: with the demo API out of reach, a capture still gets its answer and lands in memory", async ({ page }) => {
+  await page.route("**/api/demo/**", (route) => route.abort());
+  await page.goto("/en/demo");
+  const idea = "Idea: a lemonade stand for the school fair";
+  await page.getByRole("textbox", { name: "What's on your mind?" }).fill(idea);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("I parked your idea.", { exact: false })).toBeVisible();
+  await expect(page.getByText(idea, { exact: true })).toBeVisible();
 });

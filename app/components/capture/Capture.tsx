@@ -1,30 +1,42 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { Link, useRouter } from "@/i18n/navigation";
+import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
+import { Link } from "@/i18n/navigation";
 import { MAX_INPUT } from "@/lib/capture";
+import type { DemoSample } from "@/lib/demo/scripted";
 import type { Focus } from "@/lib/memory/profile";
 import { recodePhoto } from "@/lib/photos/recode";
-import type { Deadline, Reply } from "@/lib/turn";
+import type { Deadline, Reply } from "@/lib/turn-result";
 import { NowCard } from "./NowCard";
 
 type ErrorKey = "dailyCap" | "photoCap" | "unavailable" | "invalid" | "invalidPhoto" | "unreadable" | "unreadableKept";
-type Result =
-  | { status: "idle" }
-  | { status: "sending" }
+// What a turn ends in, wherever it was sent (the account's /api/turn or the demo). "left": the page is
+// going somewhere else (sign in again, finish onboarding).
+export type TurnOutcome =
   | { status: "answered"; reply: Reply; deadlines: Deadline[]; freeMinutes: number; unsaved: number; archived: number }
   | { status: "parked"; parked: boolean; photoUnread: boolean }
-  | { status: "error"; key: ErrorKey };
-type Photo = { base64: string; url: string };
+  | { status: "error"; key: ErrorKey }
+  | { status: "left" };
+export type SendTurn = (input: { text: string; photo?: string; sample?: DemoSample }) => Promise<TurnOutcome>;
+type Result = { status: "idle" } | { status: "sending" } | Exclude<TurnOutcome, { status: "left" }>;
+type Photo = { base64: string; url: string; sample?: DemoSample };
+type Props = {
+  focus: readonly Focus[];
+  send: SendTurn;
+  // The demo's sample photos, so nobody needs a camera to try it.
+  samples?: readonly { sample: DemoSample; label: string; src: string }[];
+  // Where "Archived" is: the account's "Mi memoria" page, or a section of the same page (the demo).
+  archiveAnchor?: string;
+  onAnswered?: () => void;
+};
 
 // One box for whatever is on the person's mind (flow C): text, a photo or both. What they typed or
 // chose stays in the box until kooki has it, so nothing is lost to a failed request. Focus stays in
 // the box (the keyboard stays open for the next thought); the answer is announced through the live
 // region.
-export function Capture({ focus }: { focus: readonly Focus[] }) {
+export function Capture({ focus, send, samples = [], archiveAnchor, onAnswered }: Props) {
   const t = useTranslations("Capture");
-  const router = useRouter();
   const [text, setText] = useState("");
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [preparing, setPreparing] = useState(false);
@@ -32,6 +44,10 @@ export function Capture({ focus }: { focus: readonly Focus[] }) {
   const inputId = useId();
   const fileInput = useRef<HTMLInputElement>(null);
   const photoButton = useRef<HTMLButtonElement>(null);
+  const removeButton = useRef<HTMLButtonElement>(null);
+  // A sample button goes away once its photo is in the box: focus moves to "Remove photo" instead of
+  // getting lost.
+  const focusRemove = useRef(false);
   const sending = result.status === "sending";
 
   // The preview is a blob URL: let it go when it's replaced or the screen closes.
@@ -39,13 +55,12 @@ export function Capture({ focus }: { focus: readonly Focus[] }) {
     if (photo) URL.revokeObjectURL(photo.url);
   }, [photo]);
 
-  async function choose(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file || sending || preparing) return;
+  async function prepare(read: () => Promise<File>, sample?: DemoSample) {
+    if (sending || preparing) return;
     setPreparing(true);
     let recoded: Photo | null = null;
     try {
+      const file = await read();
       recoded = await recodePhoto(file);
     } catch {
       recoded = null;
@@ -54,9 +69,31 @@ export function Capture({ focus }: { focus: readonly Focus[] }) {
     }
     // A photo that can't be opened leaves the previous one (if any) where it was, and says so.
     if (!recoded) return setResult({ status: "error", key: photo ? "unreadableKept" : "unreadable" });
-    setPhoto(recoded);
+    setPhoto({ ...recoded, sample });
     setResult({ status: "idle" });
+    focusRemove.current = sample !== undefined;
   }
+
+  function choose(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) void prepare(async () => file);
+  }
+
+  // A sample goes through the same canvas as any photo, so the server gets what a camera would send.
+  function pickSample(sample: DemoSample, src: string) {
+    void prepare(async () => {
+      const response = await fetch(src);
+      if (!response.ok) throw new Error(`sample ${response.status}`);
+      return new File([await response.blob()], `${sample}.jpg`, { type: "image/jpeg" });
+    }, sample);
+  }
+
+  useEffect(() => {
+    if (!photo || !focusRemove.current) return;
+    focusRemove.current = false;
+    removeButton.current?.focus();
+  }, [photo]);
 
   function removePhoto() {
     if (sending) return;
@@ -69,41 +106,16 @@ export function Capture({ focus }: { focus: readonly Focus[] }) {
     const capture = text.trim();
     if ((!capture && !photo) || sending || preparing) return;
     setResult({ status: "sending" });
-    try {
-      const response = await fetch("/api/turn", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ text: capture, ...(photo && { photo: photo.base64 }) }),
-      });
-      const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-      if (response.status === 403 && body.error === "consent_required") return router.replace("/app/onboarding");
-      // Session expired: sign in again (the text is lost only if they leave; the box keeps it until then).
-      if (response.status === 401) return router.replace("/login");
-      if (response.status === 429) return setResult({ status: "error", key: body.error === "photo_cap" ? "photoCap" : "dailyCap" });
-      if (response.status === 400) return setResult({ status: "error", key: body.error === "invalid_photo" ? "invalidPhoto" : "invalid" });
-      if (!response.ok) return setResult({ status: "error", key: "unavailable" });
-      if (body.mode === "parked") {
-        const parked = body.parked === true;
-        const photoUnread = body.photo_unread === true;
-        // Nothing kept anywhere: leave the box as it is.
-        if (!parked && !photoUnread) return setResult({ status: "error", key: "unavailable" });
-        if (parked) setText("");
-        // A photo the model couldn't read stays in the box, ready to try again.
-        return setResult({ status: "parked", parked, photoUnread });
-      }
-      setResult({
-        status: "answered",
-        reply: body.reply as Reply,
-        deadlines: (body.deadlines as Deadline[] | undefined) ?? [],
-        freeMinutes: body.free_minutes as number,
-        unsaved: body.unsaved as number,
-        archived: body.archived as number,
-      });
+    const outcome = await send({ text: capture, ...(photo && { photo: photo.base64, sample: photo.sample }) });
+    if (outcome.status === "left") return;
+    setResult(outcome);
+    // Whatever kooki kept leaves the box; a photo it couldn't read stays, ready to try again.
+    if (outcome.status === "answered") {
       setText("");
       setPhoto(null);
-    } catch {
-      setResult({ status: "error", key: "unavailable" });
+      onAnswered?.();
     }
+    if (outcome.status === "parked" && outcome.parked) setText("");
   }
 
   // The example in the box follows the first thing the person asked help with in onboarding (B3).
@@ -132,9 +144,24 @@ export function Capture({ focus }: { focus: readonly Focus[] }) {
             {/* A blob preview of the re-encoded photo: next/image can't optimize it. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={photo.url} alt={t("photo.alt")} className="h-20 w-20 rounded-lg border object-cover" />
-            <button type="button" onClick={removePhoto} aria-disabled={sending} className="min-h-11 py-2 text-lg underline">
+            <button ref={removeButton} type="button" onClick={removePhoto} aria-disabled={sending} className="min-h-11 py-2 text-lg underline">
               {t("photo.remove")}
             </button>
+          </div>
+        )}
+        {samples.length > 0 && !photo && (
+          <div className="flex flex-wrap gap-3">
+            {samples.map(({ sample, label, src }) => (
+              <button
+                key={sample}
+                type="button"
+                onClick={() => pickSample(sample, src)}
+                aria-disabled={sending || preparing}
+                className="min-h-11 py-2 text-lg underline"
+              >
+                {label}
+              </button>
+            ))}
           </div>
         )}
         <input
@@ -178,11 +205,16 @@ export function Capture({ focus }: { focus: readonly Focus[] }) {
               <p className="mt-3 text-base">
                 {t.rich("archived", {
                   count: result.archived,
-                  link: (chunks) => (
-                    <Link href="/app/memory" className="underline">
-                      {chunks}
-                    </Link>
-                  ),
+                  link: (chunks: ReactNode) =>
+                    archiveAnchor ? (
+                      <a href={`#${archiveAnchor}`} className="underline">
+                        {chunks}
+                      </a>
+                    ) : (
+                      <Link href="/app/memory" className="underline">
+                        {chunks}
+                      </Link>
+                    ),
                 })}
               </p>
             )}

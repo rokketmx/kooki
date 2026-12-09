@@ -272,7 +272,11 @@
     "reset": "Empezar de nuevo",
     "resetDone": "Listo: la demo volvió al inicio.",
     "resetFailed": "No pude reiniciar la demo. Intenta en un momento.",
-    "createAccount": "Crear mi propia cuenta"
+    "createAccount": "Crear mi propia cuenta",
+    "samples": {
+      "flyer": "Usar la circular de ejemplo",
+      "meal": "Usar el plato de ejemplo"
+    }
   },
   "Admin": {
     "title": "Admin",

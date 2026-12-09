@@ -8,7 +8,8 @@ import { addDays, clockToMinutes, daysBetween, localNow, minutesToClock, type Lo
 // picks one hint_id and words the question. The UI builds "Why are you asking me this?" from
 // `evidence`, never from model text.
 
-type HintType = "restock" | "followup_due" | "meal_gap" | "idea_review" | "chore_due" | "school_prep" | "payment_due";
+export const HINT_TYPES = ["restock", "followup_due", "meal_gap", "idea_review", "chore_due", "school_prep", "payment_due"] as const;
+type HintType = (typeof HINT_TYPES)[number];
 export type Evidence = { doc: MemoryDoc; id?: string; fields: Record<string, string | number> };
 export type Hint = { id: string; type: HintType; evidence: Evidence[] };
 export type TurnContext = {

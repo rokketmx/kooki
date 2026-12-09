@@ -1,15 +1,22 @@
 "use client";
 
+import { MODEL_DOCS, type ModelDoc } from "@/lib/ai/apply-turn";
 import { localDate, resolveSeed } from "@/lib/demo/seed";
-import { applyChanges, changeItem, MEMORY_DOCS, type ItemDoc, type MemoryDoc } from "@/lib/memory/docs";
-import { DOC_SCHEMAS } from "@/lib/memory/schema";
-import type { DocRow, MemorySource, Outcome } from "../memory/source";
+import { EMPTY } from "@/lib/memory/apply";
+import { ARCHIVE_DOCS, restoreItem, type ArchivedItem } from "@/lib/memory/archive";
+import { applyChanges, changeItem, isItem, MEMORY_DOCS, type ItemDoc, type MemoryDoc } from "@/lib/memory/docs";
+import { DOC_SCHEMAS, type LoadedDocs } from "@/lib/memory/schema";
+import type { ArchiveRow, DocRow, MemorySource, Outcome } from "../memory/source";
 
 // The demo's memory lives only in this browser: IndexedDB when it can, plain memory when it can't
 // (some private modes). Nothing here talks to the backend, so the demo works with it paused.
 // It reseeds each new day, so the relative dates of the seed stay fresh during the judging.
 
-type State = { day: string; docs: DocRow[] };
+// What the assistant archived in the demo stays here too, like archive_docs for an account.
+type Archived = ArchiveRow & { place: string };
+type State = { day: string; docs: DocRow[]; archived: Archived[] };
+
+const MAX_ARCHIVED = 500;
 
 const DB_NAME = "kooki-demo";
 const STORE = "state";
@@ -42,22 +49,34 @@ async function run<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) 
 
 // Anyone using this browser can change what IndexedDB holds: anything that doesn't fit is treated as
 // missing, so the demo seeds itself again instead of breaking.
+function isArchived(row: Partial<Archived>): boolean {
+  return (
+    typeof row?.id === "string" &&
+    (ARCHIVE_DOCS as readonly unknown[]).includes(row.doc) &&
+    typeof row.place === "string" &&
+    isItem(row.item) &&
+    typeof row.archived_at === "string"
+  );
+}
+
 function isState(value: unknown): value is State {
   if (typeof value !== "object" || value === null) return false;
-  const { day, docs } = value as { day?: unknown; docs?: unknown };
+  const { day, docs, archived } = value as { day?: unknown; docs?: unknown; archived?: unknown };
   return (
     typeof day === "string" &&
     Array.isArray(docs) &&
     docs.every((row: Partial<DocRow>) => {
       const doc = row?.doc;
       return (MEMORY_DOCS as readonly unknown[]).includes(doc) && DOC_SCHEMAS[doc as MemoryDoc].safeParse(row.content).success;
-    })
+    }) &&
+    (archived === undefined || (Array.isArray(archived) && archived.every(isArchived)))
   );
 }
 
 async function read(locale: string): Promise<State | null> {
   const stored = (await run<unknown>("readonly", (store) => store.get(locale))) ?? fallback.get(locale);
-  return isState(stored) ? stored : null;
+  // A demo stored before the archive existed has none yet.
+  return isState(stored) ? { ...stored, archived: stored.archived ?? [] } : null;
 }
 
 async function write(locale: string, state: State): Promise<void> {
@@ -77,10 +96,17 @@ async function seed(locale: string): Promise<State> {
       const content = docs[doc];
       return content ? [{ doc, content, version: 1, updated_at: updatedAt }] : [];
     }),
+    archived: [],
   };
 }
 
-export type DemoSource = MemorySource & { reset(): Promise<void> };
+export type DemoSource = MemorySource & {
+  reset(): Promise<void>;
+  // The documents a turn reads, and where its result lands: the documents as the server (or the scripted
+  // reply) left them, and the items it archived.
+  turnDocs(): Promise<LoadedDocs>;
+  saveTurn(written: Partial<Record<ModelDoc, unknown>>, archived: readonly ArchivedItem[]): Promise<void>;
+};
 
 export function demoSource(locale: string): DemoSource {
   async function current(): Promise<State> {
@@ -111,8 +137,65 @@ export function demoSource(locale: string): DemoSource {
     return "ok";
   }
 
+  // Same rules as POST /api/memory/archive/[id]/restore: put the item back, then drop it from the archive.
+  async function restore(id: string): Promise<Outcome> {
+    const state = await current();
+    const row = state.archived.find((r) => r.id === id);
+    if (!row) return "gone";
+    const docRow = state.docs.find((r) => r.doc === row.doc);
+    const next = restoreItem(row.doc, docRow?.content ?? (EMPTY[row.doc] as Record<string, unknown>), row.place, row.item);
+    if (next === null) return "invalid";
+    const archived = state.archived.filter((r) => r.id !== id);
+    if (next === "present") {
+      await write(locale, { ...state, archived });
+      return "ok";
+    }
+    const valid = DOC_SCHEMAS[row.doc].safeParse(next);
+    if (!valid.success) return "invalid";
+    const content = valid.data as Record<string, unknown>;
+    const updatedAt = new Date().toISOString();
+    const docs = docRow
+      ? state.docs.map((r) => (r.doc === row.doc ? { ...r, content, version: r.version + 1, updated_at: updatedAt } : r))
+      : [...state.docs, { doc: row.doc, content, version: 1, updated_at: updatedAt }];
+    await write(locale, { ...state, docs, archived });
+    return "ok";
+  }
+
   return {
     load: async () => (await current()).docs,
+    archive: {
+      load: async () => [...(await current()).archived].reverse(),
+      restore,
+      async remove(id) {
+        const state = await current();
+        if (!state.archived.some((r) => r.id === id)) return "gone";
+        await write(locale, { ...state, archived: state.archived.filter((r) => r.id !== id) });
+        return "ok";
+      },
+    },
+    async turnDocs() {
+      const { docs } = await current();
+      return Object.fromEntries(docs.map((r) => [r.doc, r.content])) as LoadedDocs;
+    },
+    async saveTurn(written, archived) {
+      const state = await current();
+      const updatedAt = new Date().toISOString();
+      const docs = [...state.docs];
+      for (const [doc, content] of Object.entries(written) as [ModelDoc, unknown][]) {
+        // The server's answer is checked like anything else read into the demo.
+        if (!MODEL_DOCS.includes(doc)) continue;
+        const valid = DOC_SCHEMAS[doc].safeParse(content);
+        if (!valid.success) continue;
+        const index = docs.findIndex((r) => r.doc === doc);
+        const row = { doc, content: valid.data as Record<string, unknown>, version: (docs[index]?.version ?? 0) + 1, updated_at: updatedAt };
+        if (index === -1) docs.push(row);
+        else docs[index] = row;
+      }
+      const copies = archived
+        .map((a) => ({ id: crypto.randomUUID(), doc: a.doc, place: a.place, item: a.item, archived_at: updatedAt }))
+        .filter(isArchived);
+      await write(locale, { ...state, docs, archived: [...state.archived, ...copies].slice(-MAX_ARCHIVED) });
+    },
     editItem: (doc, id, changes) => change(doc, id, (item) => applyChanges(doc as ItemDoc, item, changes)),
     deleteItem: (doc, id) => change(doc, id, () => null),
     async exportFile() {

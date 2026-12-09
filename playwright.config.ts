@@ -33,6 +33,7 @@ export default defineConfig({
       NEXT_PUBLIC_TURNSTILE_SITE_KEY: TURNSTILE_TEST_SITE_KEY,
       TURNSTILE_SECRET_KEY: TURNSTILE_TEST_SECRET_KEY,
       RATE_LIMIT_SECRET: randomBytes(32).toString("hex"),
+      DEMO_SESSION_SECRET: randomBytes(32).toString("hex"),
       // No real model in e2e: a model id that doesn't exist sends every turn down the fallback path.
       BEDROCK_REGION: "us-east-2",
       BEDROCK_MODEL_ID: "e2e-no-model",

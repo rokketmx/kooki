@@ -272,7 +272,11 @@
     "reset": "Start over",
     "resetDone": "Done: the demo is back to the start.",
     "resetFailed": "I couldn't restart the demo. Try again in a moment.",
-    "createAccount": "Create my own account"
+    "createAccount": "Create my own account",
+    "samples": {
+      "flyer": "Use the sample flyer",
+      "meal": "Use the sample plate"
+    }
   },
   "Admin": {
     "title": "Admin",

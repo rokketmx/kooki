@@ -4,7 +4,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import type { Evidence, Hint } from "@/lib/proactive";
 import { MAX_FREE_MINUTES } from "@/lib/schedule";
-import type { Deadline, Reply } from "@/lib/turn";
+import type { Deadline, Reply } from "@/lib/turn-result";
 
 const WEEK = 6;
 

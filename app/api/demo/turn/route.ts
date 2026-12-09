@@ -11,7 +11,7 @@ import { DOC_SCHEMAS, type LoadedDocs } from "@/lib/memory/schema";
 import { cleanJpeg, decodePhoto, MAX_PHOTO_BASE64 } from "@/lib/photos/jpeg";
 import { turnContext } from "@/lib/proactive";
 import { takeDemoTurn } from "@/lib/quota";
-import { applyUpdates, cleanReply, deadlinesFor } from "@/lib/turn";
+import { applyUpdates, cleanReply, deadlinesFor } from "@/lib/turn-result";
 
 // A demo turn (ARCHITECTURE §6): the same model call and checks as POST /api/turn, on the documents of
 // Alex that the browser keeps. Nothing is written anywhere and no photo is kept: the answer carries the

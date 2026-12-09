@@ -27,6 +27,7 @@
 - Integración S3 `kooki-photos` (bucket privado en us-east-2, lifecycle de 30 días) conectada a preview y production.
 - H2b·3: circulares por foto: evento escolar con qué llevar y pago (fecha límite relativa resuelta por código); la foto se guarda 30 días con su evento ("Ver foto"); pistas `payment_due` y `school_prep` con su "¿Por qué?"; la Now Card confirma lo anotado y para cuándo (`deadlines`) (PR #16).
 - H2c·1: tope global de turnos de cuentas (`GLOBAL_DAILY_TURN_CAP` = 400, tabla `daily_usage`); `POST /api/demo/session` (cookie firmada, 24 h, tope por IP en `demo_sessions`) y `POST /api/demo/turn` (docs del navegador revalidados, mismas reglas en memoria, sin escribir en la base; `mode: "scripted"` ante cualquier falla).
+- H2c·2: captura en el demo con Now Card, "¿Por qué?" y Archivado en IndexedDB; botones de circular (es/en) y plato de ejemplo; respuestas guionizadas (`public/demo/scripted.json`) aplicadas en el navegador con las mismas reglas cuando la IA o el backend no responden; e2e I4 (PR #18).
 
 ### Changed
 - Tarjeta de consentimiento: menciona la agenda y que las fotos de comidas y circulares se borran a los 30 días. Prompt `2026-12-09.4`.
@@ -41,6 +42,7 @@
 - `writeDoc` acepta cualquier doc y reporta `missing`/`invalid`; `/api/onboarding` usa los helpers compartidos.
 - Landing: "Probar la demo" es el botón principal; "Iniciar sesión" pasa a enlace.
 - Playwright corre con 2 workers (el auth local responde 502 con más inicios de sesión en paralelo).
+- `Capture` recibe su forma de enviar (`send`); las funciones puras del turno pasan a `lib/turn-result.ts`.
 
 ### Fixed
 - Tope de registros por IP: usa la dirección del visitante (entrada `len − 4` de X-Forwarded-For) y no la salida de Amplify que todos comparten.

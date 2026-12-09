@@ -1,0 +1,198 @@
+{
+  "es": [
+    {
+      "id": "flyer",
+      "sample": "flyer",
+      "intent": "school",
+      "state_updates": [
+        {
+          "doc": "calendar_context",
+          "op": "add",
+          "data": {
+            "title": "Obra de teatro",
+            "kind": "school",
+            "weekday": 5,
+            "start": "12:00",
+            "member_id": "ebe1c56e-3209-4951-ae47-386ce99b7635",
+            "bring": ["Disfraz de pirata"],
+            "payment_amount": 100,
+            "payment_due_weekday": 3
+          }
+        }
+      ],
+      "assistant_reply": {
+        "text": "Leí la circular: obra de teatro el viernes a las 12:00. La anoté en la agenda de Sofi, con la cuota y el disfraz.",
+        "next_action": { "title": "Apartar los $100 de la cuota", "minutes": 2 }
+      }
+    },
+    {
+      "id": "meal",
+      "sample": "meal",
+      "intent": "nutrition",
+      "state_updates": [{ "doc": "nutrition_log", "op": "add", "data": { "label": "Chilaquiles verdes con huevo" } }],
+      "assistant_reply": { "text": "Anoté chilaquiles verdes con huevo en tus comidas de hoy." }
+    },
+    {
+      "id": "photo",
+      "photo": true,
+      "intent": "chat",
+      "state_updates": [],
+      "assistant_reply": {
+        "text": "Ahora no pude leer tu foto. Puedes probar con la circular o el plato de ejemplo, que esos los tengo listos."
+      }
+    },
+    {
+      "id": "groceries",
+      "match": ["leche"],
+      "intent": "groceries",
+      "state_updates": [{ "doc": "groceries", "op": "update", "id": "9f5aa45a-9373-4479-ba4c-006881196398", "data": { "on_list": true } }],
+      "assistant_reply": {
+        "text": "Anoté la leche en la lista del súper.",
+        "hint_type": "restock",
+        "question": "¿Agrego también {name} a la lista?"
+      }
+    },
+    {
+      "id": "followup",
+      "match": ["cotizacion", "clinica sol", "carlos"],
+      "intent": "followup",
+      "state_updates": [],
+      "assistant_reply": {
+        "text": "La cotización de Clínica Sol sigue sin respuesta.",
+        "next_action": { "title": "Mandar un mensaje corto a Clínica Sol para preguntar por la cotización", "minutes": 5 }
+      }
+    },
+    {
+      "id": "meal_text",
+      "match": ["comi ", "desayune", "almorce", "cene "],
+      "intent": "nutrition",
+      "state_updates": [{ "doc": "nutrition_log", "op": "add", "data": { "label": "Comida" } }],
+      "assistant_reply": { "text": "Anoté que ya comiste. Puedes cambiar el nombre en Mi memoria." }
+    },
+    {
+      "id": "breakdown",
+      "match": ["mas pequeno", "no puedo empezar", "no se por donde", "me abruma"],
+      "intent": "breakdown",
+      "state_updates": [],
+      "assistant_reply": {
+        "text": "Vamos en pasos chiquitos. Solo uno por ahora.",
+        "next_action": { "title": "Abrir el documento y escribir solo el título", "minutes": 2 }
+      }
+    },
+    {
+      "id": "idea",
+      "match": ["idea", "se me ocurrio"],
+      "park_input": true,
+      "intent": "idea",
+      "state_updates": [],
+      "assistant_reply": { "text": "Guardé tu idea en el estacionamiento. Ahí espera, sin prisa." }
+    },
+    {
+      "id": "generic",
+      "park_input": true,
+      "intent": "chat",
+      "state_updates": [],
+      "assistant_reply": {
+        "text": "Lo guardé en tus ideas estacionadas. Lo ordenamos después, sin prisa."
+      }
+    }
+  ],
+  "en": [
+    {
+      "id": "flyer",
+      "sample": "flyer",
+      "intent": "school",
+      "state_updates": [
+        {
+          "doc": "calendar_context",
+          "op": "add",
+          "data": {
+            "title": "School play",
+            "kind": "school",
+            "weekday": 5,
+            "start": "12:00",
+            "member_id": "ebe1c56e-3209-4951-ae47-386ce99b7635",
+            "bring": ["Pirate costume"],
+            "payment_amount": 100,
+            "payment_due_weekday": 3
+          }
+        }
+      ],
+      "assistant_reply": {
+        "text": "I read the flyer: a school play on Friday at 12:00. I added it to Sofi's schedule, with the fee and the costume.",
+        "next_action": { "title": "Set aside the $100 for the fee", "minutes": 2 }
+      }
+    },
+    {
+      "id": "meal",
+      "sample": "meal",
+      "intent": "nutrition",
+      "state_updates": [{ "doc": "nutrition_log", "op": "add", "data": { "label": "Green chilaquiles with egg" } }],
+      "assistant_reply": { "text": "I noted green chilaquiles with egg in today's meals." }
+    },
+    {
+      "id": "photo",
+      "photo": true,
+      "intent": "chat",
+      "state_updates": [],
+      "assistant_reply": {
+        "text": "I couldn't read your photo right now. You can try the sample flyer or the sample plate: those are ready."
+      }
+    },
+    {
+      "id": "groceries",
+      "match": ["milk"],
+      "intent": "groceries",
+      "state_updates": [{ "doc": "groceries", "op": "update", "id": "9f5aa45a-9373-4479-ba4c-006881196398", "data": { "on_list": true } }],
+      "assistant_reply": {
+        "text": "I put milk on the grocery list.",
+        "hint_type": "restock",
+        "question": "Should I add {name} to the list too?"
+      }
+    },
+    {
+      "id": "followup",
+      "match": ["quote", "sol clinic", "carlos"],
+      "intent": "followup",
+      "state_updates": [],
+      "assistant_reply": {
+        "text": "Sol Clinic hasn't replied to the quote yet.",
+        "next_action": { "title": "Send Sol Clinic a short message about the quote", "minutes": 5 }
+      }
+    },
+    {
+      "id": "meal_text",
+      "match": ["i ate", "i had lunch", "i had breakfast", "i had dinner"],
+      "intent": "nutrition",
+      "state_updates": [{ "doc": "nutrition_log", "op": "add", "data": { "label": "A meal" } }],
+      "assistant_reply": { "text": "I noted that you ate. You can change its name in My memory." }
+    },
+    {
+      "id": "breakdown",
+      "match": ["smaller", "can't start", "cant start", "where to start", "overwhelmed"],
+      "intent": "breakdown",
+      "state_updates": [],
+      "assistant_reply": {
+        "text": "Let's go tiny. Just one step for now.",
+        "next_action": { "title": "Open the document and write only the title", "minutes": 2 }
+      }
+    },
+    {
+      "id": "idea",
+      "match": ["idea", "what if"],
+      "park_input": true,
+      "intent": "idea",
+      "state_updates": [],
+      "assistant_reply": { "text": "I parked your idea. It waits there, no rush." }
+    },
+    {
+      "id": "generic",
+      "park_input": true,
+      "intent": "chat",
+      "state_updates": [],
+      "assistant_reply": {
+        "text": "I saved it in your parked ideas. We can sort it out later, no rush."
+      }
+    }
+  ]
+}
