@@ -16,7 +16,7 @@ export default defineConfig({
   use: { baseURL: "http://localhost:3000", trace: "retain-on-failure" },
   projects: [
     // Lucía: iPhone SE viewport. Chromium stands in for WebKit until H3's mobile pass.
-    { name: "lucia", testMatch: /lucia(-memory)?\.spec\.ts/, use: { ...devices["iPhone SE"], defaultBrowserType: "chromium" } },
+    { name: "lucia", testMatch: /(lucia|lucia-memory|demo)\.spec\.ts/, use: { ...devices["iPhone SE"], defaultBrowserType: "chromium" } },
   ],
   webServer: {
     command: "aws amplifygen3 local run",
