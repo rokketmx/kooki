@@ -17,6 +17,26 @@ const signUpInput = z.object({
   turnstileToken: z.string().min(1).max(2048),
 });
 
+const PRIVATE_V4: ReadonlyArray<readonly [number, number, number]> = [
+  // [first octet, second octet low, second octet high]
+  [10, 0, 255],
+  [127, 0, 255],
+  [172, 16, 31],
+  [192, 168, 168],
+  [100, 64, 127],
+];
+
+function addressKind(address: string): "public" | "private" | "invalid" {
+  const v4 = address.match(/^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/);
+  if (v4) {
+    const [a, b] = [Number(v4[1]), Number(v4[2])];
+    return PRIVATE_V4.some(([first, low, high]) => a === first && b >= low && b <= high) ? "private" : "public";
+  }
+  if (!address.includes(":")) return "invalid";
+  const v6 = address.toLowerCase();
+  return v6 === "::1" || /^f[cd]/.test(v6) || /^fe[89ab]/.test(v6) ? "private" : "public";
+}
+
 function answer(status: number, body: Record<string, unknown>): Response {
   return Response.json(body, { status, headers: NO_STORE });
 }
@@ -28,10 +48,10 @@ export async function POST(request: Request): Promise<Response> {
 
   if (!(await verifyTurnstile(turnstileToken))) return answer(403, { error: "verification_failed" });
 
-  // How many X-Forwarded-For entries Amplify's edge sends, to confirm clientIp's choice on a deployment.
-  // Only the count is logged, never an address.
-  const forwardedEntries = request.headers.get("x-forwarded-for")?.split(",").length ?? 0;
-  log.info("signup.forwarded_entries", { count: forwardedEntries });
+  // Temporary, to confirm on preview that clientIp's entry is the caller's public address. Only whether
+  // each position is public or private is logged, never an address. Removed before PR #5 merges.
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",").map((entry) => entry.trim()) ?? [];
+  log.info("signup.forwarded_shape", { count: forwarded.length, kinds: forwarded.map(addressKind) });
 
   try {
     if (!(await takeSignupSlot(clientIp(request.headers)))) {

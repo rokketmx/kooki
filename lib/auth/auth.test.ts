@@ -7,8 +7,16 @@ import { verifyTurnstile } from "./turnstile";
 vi.mock("@/lib/log", () => ({ log: { warn: vi.fn(), error: vi.fn() } }));
 
 describe("clientIp", () => {
-  it("takes the last X-Forwarded-For entry, which the edge appended", () => {
-    expect(clientIp(new Headers({ "x-forwarded-for": "1.1.1.1, 2.2.2.2" }))).toBe("2.2.2.2");
+  it("takes the entry the first of Amplify's 4 proxies wrote", () => {
+    const fromAmplify = "203.0.113.7, 10.0.0.1, 10.0.0.2, 10.0.0.3";
+    expect(clientIp(new Headers({ "x-forwarded-for": fromAmplify }))).toBe("203.0.113.7");
+  });
+  it("ignores entries the client forged to the left", () => {
+    const forged = "1.1.1.1, 2.2.2.2, 203.0.113.7, 10.0.0.1, 10.0.0.2, 10.0.0.3";
+    expect(clientIp(new Headers({ "x-forwarded-for": forged }))).toBe("203.0.113.7");
+  });
+  it("takes the first entry when there are fewer than 4 (no Amplify proxies)", () => {
+    expect(clientIp(new Headers({ "x-forwarded-for": "198.51.100.4" }))).toBe("198.51.100.4");
   });
   it("falls back to x-real-ip, then to a constant", () => {
     expect(clientIp(new Headers({ "x-real-ip": "3.3.3.3" }))).toBe("3.3.3.3");

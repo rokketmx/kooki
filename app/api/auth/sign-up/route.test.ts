@@ -59,9 +59,9 @@ describe("POST /api/auth/sign-up", () => {
     expect(createUser).not.toHaveBeenCalled();
   });
 
-  it("answers 429 past the per-IP cap, counting the edge-appended address", async () => {
+  it("answers 429 past the per-IP cap, counting the address the first proxy saw", async () => {
     takeSignupSlot.mockResolvedValue(false);
-    const res = await signUp(VALID, { "x-forwarded-for": "6.6.6.6, 203.0.113.7" });
+    const res = await signUp(VALID, { "x-forwarded-for": "6.6.6.6, 203.0.113.7, 10.0.0.1, 10.0.0.2, 10.0.0.3" });
     expect(res.status).toBe(429);
     expect(takeSignupSlot).toHaveBeenCalledWith("203.0.113.7");
     expect(createUser).not.toHaveBeenCalled();
