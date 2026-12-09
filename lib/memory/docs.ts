@@ -88,3 +88,13 @@ export function changeItem(
   }
   return null;
 }
+
+// A correction from "Mi memoria": only the fields EDITABLE allows, and only ones the item already has
+// (a recurring event has no date). The caller validates the whole document afterwards.
+export function applyChanges(doc: ItemDoc, item: Item, changes: Record<string, string | undefined>): Item {
+  const next = { ...item };
+  for (const [field, value] of Object.entries(changes)) {
+    if (value !== undefined && EDITABLE[doc].includes(field) && field in item) next[field] = value;
+  }
+  return next;
+}

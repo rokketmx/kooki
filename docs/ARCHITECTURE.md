@@ -105,7 +105,7 @@ Todas validan con zod, responden sin trazas internas y registran con `lib/log.ts
 ## 6. Modo demo (tiene que sobrevivir a todo)
 
 1. "Try the demo" → `POST /api/demo/session` emite una cookie firmada (HMAC con `DEMO_SESSION_SECRET`) con id de sesión y cupo.
-2. El cliente carga `public/demo/seed.json` en IndexedDB. Las fechas del seed son **relativas a hoy** y se calculan al cargar.
+2. El cliente carga `public/demo/seed.<locale>.json` en IndexedDB (`app/components/demo/source.ts`; sin IndexedDB, en memoria). Las fechas del seed son **relativas a hoy** (tokens `@days`, `@weekday`, `@hours`, `@minutes` de `lib/demo/seed.ts`) y se resuelven al sembrar; cada día nuevo se vuelve a sembrar. "Mi memoria" del demo usa el mismo `MemoryView` que la cuenta, con las mismas reglas de edición (`applyChanges` + `DOC_SCHEMAS`). Sin backend (H1d).
 3. Cada turno manda los docs del cliente a `/api/demo/turn`. Topes: `DEMO_SESSION_TURN_CAP` por sesión y `DEMO_DAILY_TURN_CAP` global (`demo_usage`).
 4. **Respaldo:** si se llega al tope, falla Bedrock o el backend está pausado, se usan las respuestas guionizadas de `public/demo/scripted.json` para los 4 flujos. La demo nunca muestra un error.
 

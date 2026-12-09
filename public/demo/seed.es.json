@@ -1,0 +1,312 @@
+{
+  "version": 1,
+  "docs": {
+    "profile_rules": {
+      "display_name": "Alex",
+      "focus": [
+        "kids_school",
+        "work",
+        "groceries",
+        "meals"
+      ],
+      "day_start_hour": 7,
+      "overwhelm": "forgetting",
+      "nutrition_mode": "meals",
+      "kcal_goal": null,
+      "meal_gap_hours": 5,
+      "followup_hours": 24,
+      "locale": "es",
+      "tz": "America/Mexico_City",
+      "push_enabled": false,
+      "push_hour": 7,
+      "low_energy": false
+    },
+    "family": {
+      "members": [
+        {
+          "id": "ebe1c56e-3209-4951-ae47-386ce99b7635",
+          "nickname": "Sofi"
+        },
+        {
+          "id": "805028eb-642b-4007-8762-7129937c2b9e",
+          "nickname": "Mateo"
+        }
+      ]
+    },
+    "groceries": {
+      "items": [
+        {
+          "id": "160d8941-1a9b-46a8-a213-482e82b681e6",
+          "name": "Café en grano",
+          "purchases": [
+            "@days:-44",
+            "@days:-30",
+            "@days:-16"
+          ],
+          "avg_cycle_days": 14,
+          "status": "due_soon"
+        },
+        {
+          "id": "9f5aa45a-9373-4479-ba4c-006881196398",
+          "name": "Leche",
+          "purchases": [
+            "@days:-9",
+            "@days:-6",
+            "@days:-3"
+          ],
+          "avg_cycle_days": 3,
+          "status": "due_soon"
+        },
+        {
+          "id": "1fec4d7a-43c4-48b6-ad65-21df1676c3b9",
+          "name": "Huevo",
+          "purchases": [
+            "@days:-14",
+            "@days:-7"
+          ],
+          "avg_cycle_days": 7,
+          "status": "ok"
+        },
+        {
+          "id": "8c131979-0361-4051-8b3f-62a6fdb75b67",
+          "name": "Tortillas",
+          "purchases": [
+            "@days:-4",
+            "@days:-2"
+          ],
+          "avg_cycle_days": 2,
+          "status": "ok"
+        },
+        {
+          "id": "526bcb83-54a9-4594-8868-c7aa05bc0e72",
+          "name": "Detergente",
+          "purchases": [
+            "@days:-40",
+            "@days:-10"
+          ],
+          "avg_cycle_days": 30,
+          "status": "ok"
+        }
+      ]
+    },
+    "followups": {
+      "items": [
+        {
+          "id": "fe7f9918-819a-41b5-a452-24820ec42953",
+          "topic": "Cotización de redes",
+          "contact": "Clínica Sol",
+          "status": "waiting_reply",
+          "created_at": "@hours:-26",
+          "next_check_at": "@hours:-2"
+        },
+        {
+          "id": "3c47057a-1b82-4bdc-abf4-acb498b51143",
+          "topic": "Reporte mensual",
+          "contact": null,
+          "status": "pending_send",
+          "created_at": "@hours:-3",
+          "next_check_at": "@hours:21"
+        }
+      ]
+    },
+    "nutrition_log": {
+      "days": {
+        "@days:-1": {
+          "meals": [
+            {
+              "id": "8f6b2364-8453-48c0-91bc-dd225a2c6178",
+              "time": "08:10",
+              "label": "Huevos con frijoles",
+              "source": "text"
+            },
+            {
+              "id": "6bbb0877-4132-4cce-88c6-2cf81cb663c0",
+              "time": "14:30",
+              "label": "Sopa y arroz",
+              "source": "voice"
+            },
+            {
+              "id": "d806a9a6-0132-4002-b737-fa8734d4861b",
+              "time": "20:15",
+              "label": "Quesadillas",
+              "source": "text"
+            }
+          ]
+        },
+        "@days:0": {
+          "meals": [
+            {
+              "id": "af32cbab-c3ed-4b44-ada4-23bbab050deb",
+              "time": "@minutes:-300",
+              "label": "Café con pan",
+              "source": "text"
+            }
+          ]
+        }
+      }
+    },
+    "calendar_context": {
+      "events": [
+        {
+          "id": "66c93617-7e9d-47a2-9199-26ad7de6a45f",
+          "date": "@days:0",
+          "start": "@minutes:25",
+          "title": "Junta con proveedores",
+          "kind": "meeting",
+          "source": "text"
+        },
+        {
+          "id": "56be0b61-70e1-4073-a294-96ab58a0d6d3",
+          "date": "@days:0",
+          "start": "20:00",
+          "title": "Cena con amistades",
+          "kind": "social",
+          "source": "voice"
+        },
+        {
+          "id": "1b427d6f-d7c9-4299-9831-6340c5c52ce3",
+          "date": "@days:4",
+          "start": "09:00",
+          "title": "Festival de invierno",
+          "kind": "school",
+          "member_id": "ebe1c56e-3209-4951-ae47-386ce99b7635",
+          "bring": [
+            "Disfraz de animal"
+          ],
+          "payment": {
+            "amount": 150,
+            "due": "@days:1",
+            "paid": false
+          },
+          "source": "flyer"
+        },
+        {
+          "id": "9b72b79d-f391-4a6d-89ae-cb2a613da44a",
+          "date": "@weekday:5",
+          "start": "13:30",
+          "title": "Junta de planeación",
+          "kind": "meeting",
+          "source": "shared"
+        }
+      ],
+      "recurring": [
+        {
+          "id": "303beb8d-d252-48d1-9a4e-e860d963532b",
+          "title": "Salida de la escuela",
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "start": "14:00",
+          "kind": "school",
+          "member_id": "ebe1c56e-3209-4951-ae47-386ce99b7635",
+          "leave_minutes": 20,
+          "bring": [],
+          "status": "active"
+        },
+        {
+          "id": "57eb951d-3a30-4347-89e5-304605bb70ad",
+          "title": "Natación",
+          "days": [
+            2,
+            4
+          ],
+          "start": "17:00",
+          "kind": "activity",
+          "member_id": "805028eb-642b-4007-8762-7129937c2b9e",
+          "leave_minutes": 15,
+          "bring": [
+            "Goggles",
+            "Toalla"
+          ],
+          "status": "active"
+        }
+      ]
+    },
+    "household": {
+      "chores": [
+        {
+          "id": "de5e9dd3-88e2-49a7-b604-b2a61c828c79",
+          "name": "Ropa de color",
+          "history": [
+            "@days:-9",
+            "@days:-6",
+            "@days:-3"
+          ],
+          "avg_cycle_days": 3,
+          "status": "due_soon"
+        },
+        {
+          "id": "24c16c7c-b497-400f-a9af-bb9ab8d0cd27",
+          "name": "Cambiar sábanas",
+          "history": [
+            "@days:-21",
+            "@days:-7"
+          ],
+          "avg_cycle_days": 14,
+          "status": "ok"
+        },
+        {
+          "id": "7ded6ca9-e19b-44a8-9cf0-58f7982e912f",
+          "name": "Regar plantas",
+          "history": [
+            "@days:-8",
+            "@days:-4"
+          ],
+          "avg_cycle_days": 4,
+          "status": "due_soon"
+        }
+      ]
+    },
+    "parking_lot": {
+      "ideas": [
+        {
+          "id": "ec20a941-c5a9-47f2-9b83-7245eb98aa02",
+          "text": "App para turnarnos el carpool de la escuela",
+          "created_at": "@hours:-50",
+          "review_on": "@weekday:6"
+        },
+        {
+          "id": "2be8147b-0ed9-4e8e-958b-6412f4e92d9a",
+          "text": "Probar la receta de mole de la abuela",
+          "created_at": "@hours:-20",
+          "review_on": "@weekday:6"
+        }
+      ]
+    },
+    "learned": {
+      "items": [
+        {
+          "id": "3a1f6c2e-8b4d-4e7a-9c15-2f6d8e0b4a71",
+          "key": "push_hour",
+          "value": 21,
+          "status": "proposed",
+          "evidence": {
+            "events": 11,
+            "days": 9,
+            "median_hour": 21
+          },
+          "updated_at": "@hours:-12"
+        },
+        {
+          "id": "7c9e2d14-5f3a-4b86-a1d0-6e8f3c2b9d05",
+          "key": "hint_weights",
+          "value": {
+            "restock": 0.8,
+            "followup_due": 0.6,
+            "meal_gap": 0.3
+          },
+          "status": "active",
+          "evidence": {
+            "shown": 23,
+            "accepted": 14
+          },
+          "updated_at": "@hours:-12"
+        }
+      ]
+    }
+  }
+}

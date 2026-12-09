@@ -10,7 +10,8 @@
     "pitch": "Dump one messy thought. Get back one next action.",
     "notMedical": "kooki is not a medical device.",
     "createAccount": "Create account",
-    "logIn": "Log in"
+    "logIn": "Log in",
+    "tryDemo": "Try the demo"
   },
   "Auth": {
     "email": "Email",
@@ -245,5 +246,14 @@
       "confirm": "Delete my account and everything",
       "cancel": "Not now"
     }
+  },
+  "Demo": {
+    "title": "Alex's memory",
+    "back": "Back to home",
+    "notice": "Demo with made-up data about Alex, who looks after Sofi and Mateo and works. What you change stays only in this browser.",
+    "reset": "Start over",
+    "resetDone": "Done: the demo is back to the start.",
+    "resetFailed": "I couldn't restart the demo. Try again in a moment.",
+    "createAccount": "Create my own account"
   }
 }

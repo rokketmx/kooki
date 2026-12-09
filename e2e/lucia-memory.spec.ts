@@ -22,6 +22,8 @@ test.afterAll(async () => {
 });
 
 test("F: Lucía corrects and deletes what kooki remembers, exports it and deletes her account", async ({ page }) => {
+  // The whole flow F in one test: longer than the default 30 s when other files run alongside it.
+  test.setTimeout(90_000);
   await admin.createUser({ email, password, name: "kooki" });
 
   await page.goto("/es/login");
