@@ -77,3 +77,9 @@
 - **Decisión (Jaime):** región **us-east-2**. Ahí `create`, el deploy, las migraciones y el backend funcionan, y Bedrock tiene Nova 2 Lite por el perfil de inferencia `us.amazon.nova-2-lite-v1:0`.
 - **Riesgo aceptado:** la SCP la controla la organización. Si cambia durante la evaluación, la app podría dejar de desplegarse; `ship-gate` debe revisarlo cada semana.
 - **Descartado:** pedir que se quite el deny en us-east-1 (depende de terceros); otra cuenta fuera de la organización.
+
+## 2026-12-09 · IP del tope de registros: la entrada `len − 4` de X-Forwarded-For
+- **Medido en preview:** con un navegador normal, XFF trae 4 entradas. Por posición: `public, public, private, public` (log temporal sin direcciones, ya quitado). La última es una salida pública de Amplify que comparten todos los visitantes, así que el tope de 5/h por IP era en la práctica un tope global.
+- **Decisión:** `clientIp` toma la entrada a 4 posiciones del final (`AMPLIFY_PROXY_HOPS = 4`). La escribe el primer proxy de Amplify, así que lo que el cliente agregue a la izquierda no la mueve. Con menos de 4 entradas (local) se toma la primera.
+- **Riesgo aceptado:** si Amplify cambia el número de saltos, la cubeta vuelve a ser equivocada. Si hay más saltos, se toma la IP de un proxy y todos vuelven a compartir la cubeta (síntoma: 429 para todos). Si hay menos, la entrada elegida es una que el cliente puede escribir, así que el tope se puede saltar (no se ve como síntoma). Para volver a medir basta con un log temporal del conteo, sin direcciones.
+- **Descartado:** la primera entrada (el cliente la puede falsificar). `x-real-ip` no se midió en Amplify y solo queda como respaldo cuando no hay XFF.

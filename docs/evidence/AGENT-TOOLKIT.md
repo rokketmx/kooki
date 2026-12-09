@@ -23,3 +23,4 @@
 | 2026-12-08 | H1a · Prueba de RLS | Probar como usuarios por la Data API (A, B y anon), no por SQL: `amplify_admin` se salta RLS. Limpieza con `deleteUser` | — |
 | 2026-12-08 | H1a · Sesión en el servidor | `sessionStore: 'cookie'` en el cliente del navegador para que `createServerAuth` lea la sesión en `/api/*`; URL y publishable key inlineadas en `next.config.ts` | — |
 | 2026-12-08 | H1a · Migración de cuenta | `app delete` (con confirmación explícita) en la cuenta vieja; en la nueva, un deny de SCP diagnosticado región por región con `app list --region`; `create` + `deploy` en us-east-2 y lectura de `AMPLIFY_BACKEND_URL` con `deployment get --query` para probar el backend desplegado | — |
+| 2026-12-09 | H1a · IP del visitante | `deploy` a preview (subida del árbol de trabajo, 29 s) y `logs get -d <id> --filter` para leer un log estructurado de runtime del deployment y medir los saltos de X-Forwarded-For | — |
