@@ -2,7 +2,8 @@ import { withDatabase } from "@/lib/db/client";
 import { PRIVACY_VERSION } from "@/lib/memory/profile";
 
 // Records B2 (18+) and B6 (consent for data that can reveal health) with the database's clock.
-// Owner connection: public.consents has no write grant for users, so nobody can stamp their own.
+// Onboarding again on the same notice keeps the first timestamps; a new notice version records a
+// fresh consent. Owner connection: public.consents has no write grant for users, so nobody can stamp their own.
 // userId must come from the server's session read (lib/auth/server.ts), never from the request body.
 export async function recordConsent(userId: string): Promise<void> {
   await withDatabase((client) =>
@@ -11,7 +12,8 @@ export async function recordConsent(userId: string): Promise<void> {
        values ($1, now(), now(), $2)
        on conflict (user_id) do update
          set adult_confirmed_at = now(), sensitive_consent_at = now(),
-             privacy_version = excluded.privacy_version, updated_at = now()`,
+             privacy_version = excluded.privacy_version, updated_at = now()
+         where public.consents.privacy_version <> excluded.privacy_version`,
       [userId, PRIVACY_VERSION],
     ),
   );

@@ -15,12 +15,16 @@ describe("clientIp", () => {
     const forged = "1.1.1.1, 2.2.2.2, 203.0.113.7, 10.0.0.1, 10.0.0.2, 10.0.0.3";
     expect(clientIp(new Headers({ "x-forwarded-for": forged }))).toBe("203.0.113.7");
   });
-  it("takes the first entry when there are fewer than 4 (no Amplify proxies)", () => {
-    expect(clientIp(new Headers({ "x-forwarded-for": "198.51.100.4" }))).toBe("198.51.100.4");
+  it("locally, takes the first entry when there are fewer than 4 (no Amplify proxies)", () => {
+    expect(clientIp(new Headers({ "x-forwarded-for": "198.51.100.4" }), false)).toBe("198.51.100.4");
   });
-  it("falls back to x-real-ip, then to a constant", () => {
-    expect(clientIp(new Headers({ "x-real-ip": "3.3.3.3" }))).toBe("3.3.3.3");
-    expect(clientIp(new Headers())).toBe("unknown");
+  it("locally, falls back to x-real-ip, then to a constant", () => {
+    expect(clientIp(new Headers({ "x-real-ip": "3.3.3.3" }), false)).toBe("3.3.3.3");
+    expect(clientIp(new Headers(), false)).toBe("unknown");
+  });
+  it("behind Amplify, counts a header too short to be real as one shared bucket", () => {
+    expect(clientIp(new Headers({ "x-forwarded-for": "198.51.100.4, 10.0.0.1" }), true)).toBe("unknown");
+    expect(clientIp(new Headers({ "x-real-ip": "3.3.3.3" }), true)).toBe("unknown");
   });
 });
 

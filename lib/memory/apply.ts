@@ -1,0 +1,324 @@
+import { z } from "zod";
+import type { ModelDoc, StateUpdate } from "@/lib/ai/apply-turn";
+import { MODEL_DOCS } from "@/lib/ai/apply-turn";
+import { choreStatus, cycleOf, groceryStatus } from "@/lib/cycles";
+import { addDays, clockToMinutes, minutesToClock, nextWeekday, type LocalNow } from "@/lib/time";
+import { DOC_SCHEMAS, text, type DocData } from "./schema";
+
+// Applies the model's state_updates to one document (kooki-memoria, "Límites duros"). The model's
+// output is untrusted: each update is checked on its own and dropped if anything is off (unknown doc
+// or op, id that isn't in the document, data that doesn't fit). The server sets ids, dates, cycles
+// and statuses; the result is validated with DOC_SCHEMAS after every update.
+
+export type ApplyContext = {
+  at: Date;
+  now: LocalNow;
+  source: "text" | "voice";
+  profile: DocData["profile_rules"];
+  familyIds: ReadonlySet<string>;
+};
+
+type Docs = DocData;
+type Op = { op: "add" | "update" | "archive"; id?: string; data: Record<string, unknown> };
+
+const OPS = ["add", "update", "archive"] as const;
+const clock = z.iso.time({ precision: -1 });
+const day = z.iso.date();
+
+// ---- What the model may send in `data`, per document. Unknown fields are stripped, never stored.
+const groceryData = z.object({ name: text(60).optional(), on_list: z.boolean().optional(), bought_today: z.boolean().optional() });
+const choreData = z.object({ name: text(60).optional(), done_today: z.boolean().optional() });
+// Nickname only (kooki-memoria): one or two words, no digits, nothing that reads like an age.
+const AGE = /\b(años|anos|year|years|yo|meses|months)\b/i;
+const familyData = z.object({
+  nickname: text(30).refine((value) => value.split(/\s+/).length <= 2 && !/\d/.test(value) && !AGE.test(value)),
+});
+const followupData = z.object({
+  topic: text(80).optional(),
+  contact: text(60).nullish(),
+  status: z.enum(["pending_send", "waiting_reply", "done"]).optional(),
+});
+const mealData = z.object({
+  label: text(60).optional(),
+  time: clock.optional(),
+  kcal_est: z.number().int().min(0).max(5000).optional(),
+});
+const KIND = z.enum(["meal", "meeting", "social", "school", "activity", "other"]);
+const eventData = z.object({
+  title: text(80).optional(),
+  kind: KIND.optional(),
+  date: day.optional(),
+  in_days: z.number().int().min(0).max(60).optional(),
+  weekday: z.number().int().min(1).max(7).optional(),
+  start: clock.optional(),
+  repeat_days: z.array(z.number().int().min(1).max(7)).min(1).max(7).optional(),
+  leave_minutes: z.number().int().min(0).max(180).optional(),
+  bring: z.array(text(40)).max(10).optional(),
+  member_id: z.string().optional(),
+});
+const ideaData = z.object({ text: text(280) });
+const profileData = z.object({ low_energy: z.boolean() });
+
+const EMPTY: { [K in Exclude<ModelDoc, "profile_rules">]: Docs[K] } = {
+  groceries: { items: [] },
+  household: { chores: [] },
+  family: { members: [] },
+  followups: { items: [] },
+  nutrition_log: { days: {} },
+  calendar_context: { events: [], recurring: [] },
+  parking_lot: { ideas: [] },
+};
+
+const uuid = () => crypto.randomUUID();
+const appendDay = (days: readonly string[], today: string) => [...new Set([...days, today])].sort().slice(-20);
+const sameText = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
+
+// Each handler returns the new document, or null to drop the update.
+type Handler<D> = (doc: D, op: Op, ctx: ApplyContext) => D | null;
+
+const groceries: Handler<Docs["groceries"]> = (doc, op, { now }) => {
+  if (op.op === "archive") return removeById(doc, "items", op.id);
+  const data = groceryData.safeParse(op.data);
+  if (!data.success) return null;
+  const { name, on_list, bought_today } = data.data;
+  // "Add milk" when milk is already tracked updates it instead of duplicating it.
+  const existing = op.op === "update" ? doc.items.find((item) => item.id === op.id) : doc.items.find((item) => name && sameText(item.name, name));
+  if (op.op === "update" && !existing) return null;
+  const base = existing ?? (name ? { id: uuid(), name, purchases: [], avg_cycle_days: null, status: "ok" as const } : null);
+  if (!base) return null;
+  const purchases = bought_today ? appendDay(base.purchases, now.date) : base.purchases;
+  const cycle = cycleOf(purchases, now.date);
+  const status = bought_today || on_list === false ? groceryStatus(cycle, "ok") : on_list ? "on_list" : base.status;
+  const item = { ...base, name: op.op === "update" ? (name ?? base.name) : base.name, purchases, avg_cycle_days: cycle.avg_cycle_days, status };
+  return { items: existing ? doc.items.map((i) => (i.id === item.id ? item : i)) : [...doc.items, item] };
+};
+
+const household: Handler<Docs["household"]> = (doc, op, { now }) => {
+  if (op.op === "archive") return removeById(doc, "chores", op.id);
+  const data = choreData.safeParse(op.data);
+  if (!data.success) return null;
+  const { name, done_today } = data.data;
+  const existing = op.op === "update" ? doc.chores.find((c) => c.id === op.id) : doc.chores.find((c) => name && sameText(c.name, name));
+  if (op.op === "update" && !existing) return null;
+  const base = existing ?? (name ? { id: uuid(), name, history: [], avg_cycle_days: null, status: "ok" as const } : null);
+  if (!base) return null;
+  const history = done_today ? appendDay(base.history, now.date) : base.history;
+  const cycle = cycleOf(history, now.date);
+  const chore = { ...base, name: op.op === "update" ? (name ?? base.name) : base.name, history, avg_cycle_days: cycle.avg_cycle_days, status: choreStatus(cycle) };
+  return { chores: existing ? doc.chores.map((c) => (c.id === chore.id ? chore : c)) : [...doc.chores, chore] };
+};
+
+const family: Handler<Docs["family"]> = (doc, op) => {
+  if (op.op === "archive") return removeById(doc, "members", op.id);
+  const data = familyData.safeParse(op.data);
+  if (!data.success) return null;
+  const { nickname } = data.data;
+  if (op.op === "add") {
+    if (doc.members.some((m) => sameText(m.nickname, nickname))) return null;
+    return { members: [...doc.members, { id: uuid(), nickname }] };
+  }
+  if (!doc.members.some((m) => m.id === op.id)) return null;
+  return { members: doc.members.map((m) => (m.id === op.id ? { ...m, nickname } : m)) };
+};
+
+const followups: Handler<Docs["followups"]> = (doc, op, { at, profile }) => {
+  if (op.op === "archive") return removeById(doc, "items", op.id);
+  const data = followupData.safeParse(op.data);
+  if (!data.success) return null;
+  const { topic, contact, status } = data.data;
+  const checkAt = new Date(at.getTime() + profile.followup_hours * 3_600_000).toISOString();
+  if (op.op === "add") {
+    if (!topic) return null;
+    const item = { id: uuid(), topic, contact: contact ?? null, status: status ?? "pending_send", created_at: at.toISOString(), next_check_at: checkAt };
+    return { items: [...doc.items, item] };
+  }
+  const current = doc.items.find((item) => item.id === op.id);
+  if (!current) return null;
+  // Once it's sent, the wait for a reply starts now.
+  const restart = status === "waiting_reply" && current.status !== "waiting_reply";
+  const item = {
+    ...current,
+    topic: topic ?? current.topic,
+    contact: contact === undefined ? current.contact : contact,
+    status: status ?? current.status,
+    next_check_at: restart ? checkAt : current.next_check_at,
+  };
+  return { items: doc.items.map((i) => (i.id === item.id ? item : i)) };
+};
+
+const KEEP_DAYS = 7;
+
+const nutritionLog: Handler<Docs["nutrition_log"]> = (doc, op, { now, source, profile }) => {
+  const oldest = addDays(now.date, -(KEEP_DAYS - 1));
+  const kept = Object.fromEntries(Object.entries(doc.days).filter(([date]) => date >= oldest));
+  if (op.op === "archive") {
+    const days = Object.fromEntries(Object.entries(kept).map(([date, d]) => [date, { meals: d.meals.filter((m) => m.id !== op.id) }]));
+    return Object.values(days).flatMap((d) => d.meals).length < Object.values(kept).flatMap((d) => d.meals).length ? { days } : null;
+  }
+  const data = mealData.safeParse(op.data);
+  if (!data.success) return null;
+  const { label, time, kcal_est } = data.data;
+  // kcal only exist in calories mode, as an estimate rounded to tens.
+  const kcal = profile.nutrition_mode === "calories" && kcal_est !== undefined ? { kcal_est: Math.round(kcal_est / 10) * 10 } : {};
+  if (op.op === "add") {
+    if (!label) return null;
+    const at = time && clockToMinutes(time) <= now.minutes ? time : minutesToClock(now.minutes);
+    const meals = [...(kept[now.date]?.meals ?? []), { id: uuid(), time: at, label, source, ...kcal }];
+    return { days: { ...kept, [now.date]: { meals } } };
+  }
+  let found = false;
+  const days = Object.fromEntries(
+    Object.entries(kept).map(([date, d]) => [
+      date,
+      {
+        meals: d.meals.map((m) => {
+          if (m.id !== op.id) return m;
+          found = true;
+          return { ...m, label: label ?? m.label, time: time ?? m.time, ...kcal };
+        }),
+      },
+    ]),
+  );
+  return found ? { days } : null;
+};
+
+function eventDate(data: z.infer<typeof eventData>, today: string): string {
+  if (data.in_days !== undefined) return addDays(today, data.in_days);
+  if (data.weekday !== undefined) return nextWeekday(today, data.weekday);
+  return data.date ?? today;
+}
+
+const calendarContext: Handler<Docs["calendar_context"]> = (doc, op, { now, source, familyIds }) => {
+  if (op.op === "archive") {
+    const events = doc.events.filter((e) => e.id !== op.id);
+    const recurring = doc.recurring.filter((e) => e.id !== op.id);
+    return events.length + recurring.length < doc.events.length + doc.recurring.length ? { events, recurring } : null;
+  }
+  const parsed = eventData.safeParse(op.data);
+  if (!parsed.success) return null;
+  const data = parsed.data;
+  const member = data.member_id && familyIds.has(data.member_id) ? { member_id: data.member_id } : {};
+  const start = data.start;
+
+  if (op.op === "add") {
+    if (!data.title) return null;
+    const kind = data.kind ?? "other";
+    if (data.repeat_days) {
+      if (!start) return null;
+      // A new weekly event waits for the person's tap before it counts (status "proposed").
+      const days = [...new Set(data.repeat_days)].sort();
+      const event = { id: uuid(), title: data.title, days, start, kind, ...member, leave_minutes: data.leave_minutes ?? 0, bring: data.bring ?? [], status: "proposed" as const };
+      return { ...doc, recurring: [...doc.recurring, event] };
+    }
+    const event = { id: uuid(), date: eventDate(data, now.date), start: start ?? null, title: data.title, kind, ...member, ...(data.bring && { bring: data.bring }), source };
+    return { ...doc, events: [...doc.events, event] };
+  }
+
+  const event = doc.events.find((e) => e.id === op.id);
+  if (event) {
+    const moved = data.in_days !== undefined || data.weekday !== undefined || data.date !== undefined;
+    const next = {
+      ...event,
+      title: data.title ?? event.title,
+      kind: data.kind ?? event.kind,
+      date: moved ? eventDate(data, now.date) : event.date,
+      start: start ?? event.start,
+      ...member,
+      ...(data.bring && { bring: data.bring }),
+    };
+    return { ...doc, events: doc.events.map((e) => (e.id === next.id ? next : e)) };
+  }
+  const weekly = doc.recurring.find((e) => e.id === op.id);
+  if (!weekly) return null;
+  const next = {
+    ...weekly,
+    title: data.title ?? weekly.title,
+    kind: data.kind ?? weekly.kind,
+    days: data.repeat_days ? [...new Set(data.repeat_days)].sort() : weekly.days,
+    start: start ?? weekly.start,
+    leave_minutes: data.leave_minutes ?? weekly.leave_minutes,
+    bring: data.bring ?? weekly.bring,
+    ...member,
+  };
+  return { ...doc, recurring: doc.recurring.map((e) => (e.id === next.id ? next : e)) };
+};
+
+const SATURDAY = 6;
+
+const parkingLot: Handler<Docs["parking_lot"]> = (doc, op, { at, now }) => {
+  if (op.op === "archive") return removeById(doc, "ideas", op.id);
+  const data = ideaData.safeParse(op.data);
+  if (!data.success) return null;
+  if (op.op === "add") {
+    const idea = { id: uuid(), text: data.data.text, created_at: at.toISOString(), review_on: nextWeekday(addDays(now.date, 1), SATURDAY) };
+    return { ideas: [...doc.ideas, idea] };
+  }
+  if (!doc.ideas.some((idea) => idea.id === op.id)) return null;
+  return { ideas: doc.ideas.map((idea) => (idea.id === op.id ? { ...idea, text: data.data.text } : idea)) };
+};
+
+// Only low_energy; identity, consent, push and kcal fields never change from a turn.
+const profileRules: Handler<Docs["profile_rules"]> = (doc, op) => {
+  if (op.op !== "update") return null;
+  const data = profileData.safeParse(op.data);
+  return data.success ? { ...doc, low_energy: data.data.low_energy } : null;
+};
+
+function removeById<K extends string, T extends { id: string }>(doc: Record<K, T[]>, key: K, id: string | undefined) {
+  const list = doc[key];
+  const rest = list.filter((item) => item.id !== id);
+  return rest.length < list.length ? ({ ...doc, [key]: rest } as Record<K, T[]>) : null;
+}
+
+const HANDLERS: { [K in ModelDoc]: Handler<Docs[K]> } = {
+  groceries,
+  household,
+  family,
+  followups,
+  nutrition_log: nutritionLog,
+  calendar_context: calendarContext,
+  parking_lot: parkingLot,
+  profile_rules: profileRules,
+};
+
+export type Planned = { doc: ModelDoc; ops: Op[] };
+
+// archive deletes an item; a turn may delete at most 2, so a bad or injected answer can't wipe a list.
+const MAX_ARCHIVES = 2;
+
+// Groups the updates by document and drops the ones that can't apply anywhere (unknown doc or op).
+export function planUpdates(updates: readonly StateUpdate[]): { planned: Planned[]; dropped: number } {
+  const byDoc = new Map<ModelDoc, Op[]>();
+  let dropped = 0;
+  let archives = 0;
+  for (const update of updates) {
+    const doc = (MODEL_DOCS as readonly string[]).includes(update.doc) ? (update.doc as ModelDoc) : null;
+    const op = (OPS as readonly string[]).includes(update.op) ? (update.op as Op["op"]) : null;
+    if (!doc || !op || (op !== "add" && doc !== "profile_rules" && !update.id) || (op === "archive" && ++archives > MAX_ARCHIVES)) {
+      dropped++;
+      continue;
+    }
+    byDoc.set(doc, [...(byDoc.get(doc) ?? []), { op, id: op === "add" ? undefined : update.id, data: update.data ?? {} }]);
+  }
+  return { planned: [...byDoc].map(([doc, ops]) => ({ doc, ops })), dropped };
+}
+
+// Applies one document's updates to its current content (as read inside writeDoc). Returns the new
+// content and how many updates applied; an update that would break the schema is skipped.
+export function applyToDoc(doc: ModelDoc, current: unknown, ops: readonly Op[], ctx: ApplyContext): { content: unknown; applied: number } | "invalid" {
+  const schema = DOC_SCHEMAS[doc];
+  const start = current ?? (doc === "profile_rules" ? null : EMPTY[doc]);
+  const valid = schema.safeParse(start);
+  if (!valid.success) return "invalid";
+  const handler = HANDLERS[doc] as Handler<unknown>;
+  let content: unknown = valid.data;
+  let applied = 0;
+  for (const op of ops) {
+    const next = handler(content, op, ctx);
+    if (next !== null && schema.safeParse(next).success) {
+      content = next;
+      applied++;
+    }
+  }
+  return { content, applied };
+}

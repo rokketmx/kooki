@@ -104,3 +104,13 @@
 - **Decisión:** `POST /api/admin/users` escribe `admin_audit` antes de bloquear, desbloquear o borrar; si no puede, no actúa. Un admin no puede actuar sobre sí ni sobre otro admin desde el panel (eso queda como SQL deliberado). Las métricas salen de `admin_metrics()` (`security definer`, solo conteos).
 - **Motivo:** un borrado no se puede deshacer (el plan Basic no restaura backups) y no debe quedar sin registro.
 - **Riesgo aceptado:** una fila de auditoría puede registrar un intento cuya acción falló (el log lo dice). `signups_by_day` con conteos de 1 es un agregado mínimo; se acepta mientras solo Jaime ve el panel.
+
+## 2026-12-09 · Cierre de H1: buscar una cuenta no se audita; la memoria leída se revalida
+- **Decisión:** `find` del admin no deja fila en `admin_audit` (solo ve el estado: activa o bloqueada, y la fecha de alta); bloquear, desbloquear y borrar sí. Como `authenticated` puede escribir sus propios `memory_docs` directo por la Data API, todo lo que lee el servidor (orquestador de H2 incluido) se revalida con `DOC_SCHEMAS` antes de usarse y lo que no pase se ignora.
+- **Motivo:** la búsqueda no cambia nada ni expone contenido; quitar la escritura directa obligaría a pasar toda edición por el servidor sin ganar aislamiento (la RLS ya lo da).
+- **Descartado:** trigger de validación en Postgres (duplicaría el esquema zod en SQL).
+
+## 2026-12-09 · H2a: topes del orquestador y borrado blando
+- **Decisión:** tope global de `/api/turn` de **400 turnos al día** (`GLOBAL_DAILY_TURN_CAP`, llega en H2c junto con los topes del demo), además del tope por cuenta (60, fecha UTC) y la alerta de AWS Budgets de 5 USD. Al llegar a cualquiera de los dos topes, la captura se estaciona con un mensaje tranquilo, sin error. Antes de H2b, lo que el modelo archive se mueve a `archive_docs` (borrado blando, recuperable desde Mi memoria); mientras tanto, máximo 2 `archive` por turno. Las filas viejas de `user_quota` se purgan en H3 con el archivado de 30 días.
+- **Motivo:** el tope global solo debe frenar un abuso, no a los jueces ni el uso diario de Jaime (≈ USD 1/día en el peor caso). Con H2b entra texto ajeno (circulares por foto o WhatsApp) que podría pedir borrar cosas.
+- **Descartado:** tope global de 100 al día (3 o 4 jueces el mismo día lo agotan); borrado duro sin límite.

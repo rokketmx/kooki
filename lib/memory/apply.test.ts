@@ -1,0 +1,193 @@
+import { describe, expect, it } from "vitest";
+import { applyTurnOutput, type StateUpdate } from "@/lib/ai/apply-turn";
+import { applyToDoc, planUpdates, type ApplyContext } from "./apply";
+import type { DocData } from "./schema";
+
+const ID = (n: number) => `00000000-0000-4000-8000-0000000000${String(n).padStart(2, "0")}`;
+const UUID = /^[0-9a-f-]{36}$/;
+
+const profile: DocData["profile_rules"] = {
+  display_name: "Lucía",
+  focus: [],
+  day_start_hour: 7,
+  overwhelm: null,
+  nutrition_mode: "meals",
+  kcal_goal: null,
+  meal_gap_hours: 5,
+  followup_hours: 36,
+  locale: "es",
+  tz: "America/Mexico_City",
+  push_enabled: false,
+  push_hour: 8,
+  low_energy: false,
+};
+
+// Wednesday 9 Dec 2026, 15:00 in Mexico City.
+const ctx = (over: Partial<ApplyContext> = {}): ApplyContext => ({
+  at: new Date("2026-12-09T21:00:00Z"),
+  now: { date: "2026-12-09", minutes: 15 * 60, weekday: 3 },
+  source: "text",
+  profile,
+  familyIds: new Set([ID(30)]),
+  ...over,
+});
+
+type Applied = { content: Record<string, never>; applied: number };
+
+function apply(doc: StateUpdate["doc"], current: unknown, updates: Omit<StateUpdate, "doc">[], c = ctx()): Applied {
+  const { planned } = planUpdates(updates.map((u) => ({ doc, ...u })));
+  if (planned.length === 0) return { content: current as Applied["content"], applied: 0 };
+  const result = applyToDoc(planned[0].doc, current, planned[0].ops, c);
+  if (result === "invalid") throw new Error("invalid");
+  return result as Applied;
+}
+
+describe("planUpdates", () => {
+  it("rejects documents off the whitelist, like learned, and unknown ops", () => {
+    const { planned, dropped } = planUpdates([
+      { doc: "learned", op: "add", data: { key: "push_hour" } },
+      { doc: "consents", op: "update", id: ID(1) },
+      { doc: "groceries", op: "delete", id: ID(1) },
+      { doc: "groceries", op: "update" },
+      { doc: "groceries", op: "add", id: ID(9), data: { name: "Café" } },
+    ]);
+    expect(dropped).toBe(4);
+    expect(planned).toEqual([{ doc: "groceries", ops: [{ op: "add", id: undefined, data: { name: "Café" } }] }]);
+  });
+
+  it("allows at most 2 deletions per turn", () => {
+    const { planned, dropped } = planUpdates([1, 2, 3, 4].map((n) => ({ doc: "groceries", op: "archive", id: ID(n) })));
+    expect(planned[0].ops).toHaveLength(2);
+    expect(dropped).toBe(2);
+  });
+
+  it("cuts a turn down to 8 updates", () => {
+    const updates = Array.from({ length: 12 }, (_, i) => ({ doc: "parking_lot", op: "add", data: { text: `Idea ${i}` } }));
+    const output = applyTurnOutput.parse({ intent: "idea", state_updates: updates, assistant_reply: { text: "Listo." } });
+    expect(output.state_updates).toHaveLength(8);
+  });
+});
+
+describe("profile_rules", () => {
+  it("only lets low_energy change, never the name or other fields", () => {
+    const { content, applied } = apply("profile_rules", profile, [
+      { op: "update", data: { display_name: "Otro", push_enabled: true, kcal_goal: 1200, low_energy: true } },
+      { op: "update", data: { display_name: "Otro" } },
+    ]);
+    expect(applied).toBe(1);
+    expect(content).toEqual({ ...profile, low_energy: true });
+  });
+});
+
+describe("groceries", () => {
+  const groceries: DocData["groceries"] = {
+    items: [{ id: ID(1), name: "Café", purchases: ["2026-11-08", "2026-11-22"], avg_cycle_days: 14, status: "due_soon" }],
+  };
+
+  it("adds a new item with a server id, ignoring the model's id and extra fields", () => {
+    const { content } = apply("groceries", null, [{ op: "add", id: ID(9), data: { name: "Leche", on_list: true, price: 30 } }]);
+    expect(content.items).toEqual([{ id: expect.stringMatching(UUID), name: "Leche", purchases: [], avg_cycle_days: null, status: "on_list" }]);
+    expect((content.items as { id: string }[])[0].id).not.toBe(ID(9));
+  });
+
+  it("records a purchase and recomputes the cycle; adding a known name updates it", () => {
+    const { content } = apply("groceries", groceries, [{ op: "add", data: { name: "café", bought_today: true } }]);
+    expect(content.items).toEqual([
+      { id: ID(1), name: "Café", purchases: ["2026-11-08", "2026-11-22", "2026-12-09"], avg_cycle_days: 16, status: "ok" },
+    ]);
+  });
+
+  it("drops an update or archive on an id that isn't there", () => {
+    const { applied } = apply("groceries", groceries, [
+      { op: "update", id: ID(99), data: { on_list: true } },
+      { op: "archive", id: ID(98) },
+    ]);
+    expect(applied).toBe(0);
+    expect(apply("groceries", groceries, [{ op: "archive", id: ID(1) }]).content).toEqual({ items: [] });
+  });
+});
+
+describe("family", () => {
+  it("refuses a nickname that carries a full name or an age", () => {
+    const { applied } = apply("family", null, [
+      { op: "add", data: { nickname: "María García López" } },
+      { op: "add", data: { nickname: "Ana 7" } },
+      { op: "add", data: { nickname: "Ana, siete años" } },
+    ]);
+    expect(applied).toBe(0);
+  });
+
+  it("keeps the nickname only: age, surname or school never get stored", () => {
+    const { content } = apply("family", null, [{ op: "add", data: { nickname: "Sofi", age: 7, surname: "Pérez", school: "Colegio X" } }]);
+    expect(content.members).toEqual([{ id: expect.stringMatching(UUID), nickname: "Sofi" }]);
+  });
+});
+
+describe("followups", () => {
+  it("sets the dates from the clock and followup_hours, and restarts the wait once sent", () => {
+    const { content } = apply("followups", null, [{ op: "add", data: { topic: "Cotización", contact: "Clínica Norte" } }]);
+    const [item] = content.items as DocData["followups"]["items"];
+    expect(item).toMatchObject({ status: "pending_send", created_at: "2026-12-09T21:00:00.000Z", next_check_at: "2026-12-11T09:00:00.000Z" });
+
+    const later = ctx({ at: new Date("2026-12-10T15:00:00Z") });
+    const sent = apply("followups", content, [{ op: "update", id: item.id, data: { status: "waiting_reply" } }], later);
+    expect((sent.content.items as DocData["followups"]["items"])[0].next_check_at).toBe("2026-12-12T03:00:00.000Z");
+  });
+});
+
+describe("nutrition_log", () => {
+  it("logs today's meal at the current time and drops kcal in meals mode", () => {
+    const { content } = apply("nutrition_log", null, [{ op: "add", data: { label: "Chilaquiles", kcal_est: 640 } }]);
+    expect(content.days).toEqual({ "2026-12-09": { meals: [{ id: expect.stringMatching(UUID), time: "15:00", label: "Chilaquiles", source: "text" }] } });
+  });
+
+  it("keeps kcal as a rounded estimate in calories mode, and a past time the person gave", () => {
+    const c = ctx({ profile: { ...profile, nutrition_mode: "calories", kcal_goal: 2000 } });
+    const { content } = apply("nutrition_log", null, [{ op: "add", data: { label: "Torta", time: "13:30", kcal_est: 644 } }], c);
+    expect((content.days as DocData["nutrition_log"]["days"])["2026-12-09"].meals[0]).toMatchObject({ time: "13:30", kcal_est: 640 });
+  });
+
+  it("keeps only the last 7 days", () => {
+    const old: DocData["nutrition_log"] = { days: { "2026-12-01": { meals: [] }, "2026-12-03": { meals: [] } } };
+    const { content } = apply("nutrition_log", old, [{ op: "add", data: { label: "Café" } }]);
+    expect(Object.keys(content.days as object).sort()).toEqual(["2026-12-03", "2026-12-09"]);
+  });
+});
+
+describe("calendar_context", () => {
+  it("resolves relative dates in code: 'tomorrow' and 'on Friday'", () => {
+    const { content } = apply("calendar_context", null, [
+      { op: "add", data: { title: "Dentista", in_days: 1, start: "10:00", kind: "other" } },
+      { op: "add", data: { title: "Festival", weekday: 5, kind: "school", bring: ["Disfraz"], member_id: ID(30) } },
+      { op: "add", data: { title: "Junta", date: "2026-12-15", kind: "meeting", member_id: ID(77) } },
+    ]);
+    const events = content.events as DocData["calendar_context"]["events"];
+    expect(events.map((e) => [e.title, e.date, e.start, e.member_id])).toEqual([
+      ["Dentista", "2026-12-10", "10:00", undefined],
+      ["Festival", "2026-12-11", null, ID(30)],
+      ["Junta", "2026-12-15", null, undefined],
+    ]);
+  });
+
+  it("proposes a weekly event instead of activating it", () => {
+    const { content } = apply("calendar_context", null, [{ op: "add", data: { title: "Natación", repeat_days: [4, 2, 2], start: "17:00", kind: "activity" } }]);
+    expect(content.recurring).toEqual([
+      { id: expect.stringMatching(UUID), title: "Natación", days: [2, 4], start: "17:00", kind: "activity", leave_minutes: 0, bring: [], status: "proposed" },
+    ]);
+  });
+});
+
+describe("parking_lot", () => {
+  it("schedules the review for the next Saturday", () => {
+    const { content } = apply("parking_lot", null, [{ op: "add", data: { text: "App para recetas" } }]);
+    expect((content.ideas as DocData["parking_lot"]["ideas"])[0]).toMatchObject({ review_on: "2026-12-12", created_at: "2026-12-09T21:00:00.000Z" });
+    const saturday = ctx({ now: { date: "2026-12-12", minutes: 600, weekday: 6 } });
+    const next = apply("parking_lot", null, [{ op: "add", data: { text: "Otra" } }], saturday);
+    expect((next.content.ideas as DocData["parking_lot"]["ideas"])[0].review_on).toBe("2026-12-19");
+  });
+
+  it("skips an update that would break the schema", () => {
+    const { applied } = apply("parking_lot", null, [{ op: "add", data: { text: "x".repeat(300) } }]);
+    expect(applied).toBe(0);
+  });
+});

@@ -2,8 +2,13 @@
 type Level = "info" | "warn" | "error";
 type Fields = Record<string, unknown>;
 
+// An error's message can quote data (a pg error may carry a row's values), so only its name and code
+// go to the log. The routes throw errors whose message is a short code when the reason matters.
 function serialize(value: unknown): unknown {
-  if (value instanceof Error) return { name: value.name, message: value.message };
+  if (value instanceof Error) {
+    const code = (value as { code?: unknown }).code;
+    return { name: value.name, code: typeof code === "string" ? code : value.message.slice(0, 64) };
+  }
   return value;
 }
 

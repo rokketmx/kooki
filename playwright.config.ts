@@ -18,7 +18,7 @@ export default defineConfig({
   use: { baseURL: "http://localhost:3000", trace: "retain-on-failure" },
   projects: [
     // Lucía: iPhone SE viewport. Chromium stands in for WebKit until H3's mobile pass.
-    { name: "lucia", testMatch: /(lucia|lucia-memory|demo)\.spec\.ts/, use: { ...devices["iPhone SE"], defaultBrowserType: "chromium" } },
+    { name: "lucia", testMatch: /(lucia|lucia-memory|lucia-capture|demo)\.spec\.ts/, use: { ...devices["iPhone SE"], defaultBrowserType: "chromium" } },
     // Jaime as admin, on a laptop.
     { name: "admin", testMatch: "admin.spec.ts", use: { ...devices["Desktop Chrome"] } },
   ],
@@ -33,6 +33,9 @@ export default defineConfig({
       NEXT_PUBLIC_TURNSTILE_SITE_KEY: TURNSTILE_TEST_SITE_KEY,
       TURNSTILE_SECRET_KEY: TURNSTILE_TEST_SECRET_KEY,
       RATE_LIMIT_SECRET: randomBytes(32).toString("hex"),
+      // No real model in e2e: a model id that doesn't exist sends every turn down the fallback path.
+      BEDROCK_REGION: "us-east-2",
+      BEDROCK_MODEL_ID: "e2e-no-model",
     },
   },
 });

@@ -26,7 +26,8 @@ description: Contrato de la memoria de kooki - documentos JSON por usuario, oper
 - `add`: el servidor asigna `id` (UUID) y las marcas de tiempo; ignora cualquier `id` que mande el modelo.
 - `update` y `archive`: el `id` debe existir en el doc cargado; si no, se descarta la operación.
 - `data` se valida con el esquema parcial del doc; se descartan los campos desconocidos.
-- `assistant_reply.text` ≤ 400 caracteres; como máximo 1 `question` y 1 `next_action`.
+- `assistant_reply.text` ≤ 400 caracteres; como máximo 1 `question` y 1 `next_action`. La `question` solo se muestra con un `hint_id` válido (así "¿Por qué?" siempre tiene respuesta); se quitan `¡` y `!`.
+- Máximo 2 `archive` por turno. `family.nickname`: 1–2 palabras, sin dígitos ni edades.
 - Cada doc ≤ 4 KB; lo que pase de 30 días se mueve a `archive_docs`.
 
 Esquemas completos y ejemplo: [references/schemas.md](references/schemas.md).

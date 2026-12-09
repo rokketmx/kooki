@@ -65,7 +65,9 @@ create table public.memory_docs (
 --   RLS sin grants ni políticas: la escribe el servidor (db-js) tras cada acción.
 -- admin_metrics(): security definer, search_path vacío; exige fila en app_admins y devuelve solo conteos (cuentas, altas
 --   por día en 14 d, con onboarding, con memoria tocada en 7 d). Turnos, demo y fotos se agregan en H2.
--- user_quota (H2, con /api/turn): user_id, fecha, turnos, fotos. Tope diario por cuenta (USER_DAILY_TURN_CAP, USER_DAILY_PHOTO_CAP).
+-- user_quota (20261209185206): user_id (cascade), day (fecha UTC: cambiar de zona en ajustes no abre otro día), turns, photos; pk (user_id, day).
+--   RLS sin grants ni políticas: solo el servidor (db-js, `lib/quota.ts`) toma un turno con un único
+--   `insert … on conflict … where turns < tope returning`, así dos turnos simultáneos no pasan el tope.
 -- Bloqueo de cuentas: `banUser` / `unbanUser` del admin del backend (sin tabla propia).
 -- push_subscriptions: user_id, endpoint, keys (p256dh, auth), created_at; política "own rows".
 --   El envío diario lo hace el servidor con su propio rol, nunca el cliente.
@@ -76,24 +78,26 @@ create table public.memory_docs (
 
 ## 4. Rutas de servidor (`app/api/*`)
 
-| Ruta | Auth | Qué hace |
-|---|---|---|
-| `POST /api/turn` | Sesión | Pipeline de 1 llamada: lee docs, llama a Bedrock, valida y escribe |
-| `POST /api/demo/turn` | Token de sesión demo (cookie firmada) | Recibe los docs del cliente y devuelve `state_updates` sin escribir en la base. Topes en §6 |
-| `POST /api/photo/upload-url` | Sesión | URL firmada PUT (≤ 1 MB, `image/jpeg`, 5 min) |
-| `POST /api/breakdown` | Sesión o demo | "Hazlo más pequeño": 3 micro-pasos |
-| `GET /api/export` | Sesión | Descarga JSON con todos los docs del usuario y su fila de `consents` (lectura como el usuario, RLS) |
-| `PATCH /api/memory/:doc/:id` · `DELETE /api/memory/:doc/:id` | Sesión + JSON same-origin (`Sec-Fetch-Site`) | "Mi memoria": corregir o borrar un item. Solo los campos de `EDITABLE` (`lib/memory/docs.ts`); valida el doc completo con `DOC_SCHEMAS` y escribe con `writeDoc` (versión, 1 reintento, 409). `learned` solo se borra. La lectura la hace el navegador directo con la Data API (RLS), sin ruta de servidor |
-| `PATCH /api/memory/profile_rules` | Sesión + JSON same-origin | Ajustes: cambiar las respuestas B1 y B3–B5 del onboarding (no toca `consents`) |
-| `POST /api/push/subscribe` · `DELETE /api/push/subscribe` | Sesión | Guarda o borra la suscripción Web Push (opt-in con un toque) |
-| `POST /api/push/daily` | Header `Authorization: Bearer $CRON_TOKEN` | Calcula la Now Card de cada usuario suscrito y manda 1 push. Lo llama solo el workflow diario |
-| `DELETE /api/account` | Sesión + JSON same-origin + `{"confirm":"delete-my-account"}` | Borra la cuenta con `deleteUser` del admin del backend; las filas se van por `on delete cascade` (toda tabla nueva con `user_id` debe declararlo). La UI pide escribir BORRAR/DELETE. Fotos y push se agregan aquí cuando existan (H2/H3) |
-| `POST /api/auth/sign-up` | Turnstile + tope por IP | Única vía para crear cuentas (el backend tiene el registro cerrado). Responde 201 también si el correo ya existe |
-| `POST /api/onboarding` | Sesión + JSON same-origin (`Sec-Fetch-Site`) | B1 y B3–B5 en `profile_rules` (como el usuario, con versión); después B2 y B6 en `consents` (servidor, con `now()`). Sin una fila en `consents` con la versión vigente del aviso no se puede capturar |
-| `POST /api/events` | Sesión | Registra eventos de interacción (lote, máx. 20; solo tipos de la lista blanca) |
-| `GET /api/learned` · `POST /api/learned/:id/accept` · `DELETE /api/learned/:id` | Sesión | "Lo que aprendí de ti": ver, aceptar u olvidar |
-| `POST /api/admin/users` | Sesión + fila en `app_admins` + JSON same-origin | Buscar una cuenta por correo exacto (solo estado: activa o bloqueada, y fecha de alta) y bloquearla, desbloquearla o borrarla (borrar pide el correo dos veces). No actúa sobre la propia cuenta. Cada cambio queda en `admin_audit`. Las métricas las lee el navegador con `rpc('admin_metrics')`, sin ruta de servidor (§11). `PATCH /api/admin/settings` llega con los topes de H2 |
-| `GET /api/health` | Público | `select 1` a Postgres con `@aws-amplifygen3/db-js` (relay, sin Data API) → 200 / 503. Sin datos de usuario |
+La columna **Hito** dice cuándo existe cada ruta: las marcadas H2 o H3 son diseño, todavía no están en el código.
+
+| Ruta | Auth | Qué hace | Hito |
+|---|---|---|---|
+| `POST /api/turn` | Sesión + consentimiento vigente + JSON same-origin (`{text}` ≤ 2,000) | Pipeline de 1 llamada: tope diario → docs revalidados con `DOC_SCHEMAS` → pistas → Bedrock → `lib/memory/apply.ts` → `writeDoc` por doc. Responde `mode: "ai"` (texto, `next_action`, pregunta, pista con `evidence`, docs guardados) o `mode: "parked"` si el modelo no responde (la captura va a `parking_lot`). 429 al llegar al tope | H2 |
+| `POST /api/demo/turn` | Token de sesión demo (cookie firmada) | Recibe los docs del cliente y devuelve `state_updates` sin escribir en la base. Topes en §6 | H2 |
+| `POST /api/photo/upload-url` | Sesión | URL firmada PUT (≤ 1 MB, `image/jpeg`, 5 min) | H2 |
+| `POST /api/breakdown` | Sesión o demo | "Hazlo más pequeño": 3 micro-pasos | H2 |
+| `GET /api/export` | Sesión | Descarga JSON con todos los docs del usuario y su fila de `consents` (lectura como el usuario, RLS) | H1 |
+| `PATCH /api/memory/:doc/:id` · `DELETE /api/memory/:doc/:id` | Sesión + JSON same-origin (`Sec-Fetch-Site`) | "Mi memoria": corregir o borrar un item. Solo los campos de `EDITABLE` (`lib/memory/docs.ts`); valida el doc completo con `DOC_SCHEMAS` y escribe con `writeDoc` (versión, 1 reintento, 409). `learned` solo se borra. La lectura la hace el navegador directo con la Data API (RLS), sin ruta de servidor | H1 |
+| `PATCH /api/memory/profile_rules` | Sesión + JSON same-origin | Ajustes: cambiar las respuestas B1 y B3–B5 del onboarding (no toca `consents`) | H1 |
+| `POST /api/push/subscribe` · `DELETE /api/push/subscribe` | Sesión | Guarda o borra la suscripción Web Push (opt-in con un toque) | H3 |
+| `POST /api/push/daily` | Header `Authorization: Bearer $CRON_TOKEN` | Calcula la Now Card de cada usuario suscrito y manda 1 push. Lo llama solo el workflow diario | H3 |
+| `DELETE /api/account` | Sesión + JSON same-origin + `{"confirm":"delete-my-account"}` | Borra la cuenta con `deleteUser` del admin del backend; las filas se van por `on delete cascade` (toda tabla nueva con `user_id` debe declararlo). La UI pide escribir BORRAR/DELETE. Fotos y push se agregan aquí cuando existan (H2/H3) | H1 |
+| `POST /api/auth/sign-up` | Turnstile + tope por IP | Única vía para crear cuentas (el backend tiene el registro cerrado). Responde 201 también si el correo ya existe | H1 |
+| `POST /api/onboarding` | Sesión + JSON same-origin (`Sec-Fetch-Site`) | B1 y B3–B5 en `profile_rules` (como el usuario, con versión); después B2 y B6 en `consents` (servidor, con `now()`). Sin una fila en `consents` con la versión vigente del aviso no se puede capturar | H1 |
+| `POST /api/events` | Sesión | Registra eventos de interacción (lote, máx. 20; solo tipos de la lista blanca) | H2 |
+| `GET /api/learned` · `POST /api/learned/:id/accept` · `DELETE /api/learned/:id` | Sesión | "Lo que aprendí de ti": ver, aceptar u olvidar | H3 |
+| `POST /api/admin/users` | Sesión + fila en `app_admins` + JSON same-origin | Buscar una cuenta por correo exacto (solo estado: activa o bloqueada, y fecha de alta) y bloquearla, desbloquearla o borrarla (borrar pide el correo dos veces). No actúa sobre la propia cuenta. Cada cambio queda en `admin_audit`. Las métricas las lee el navegador con `rpc('admin_metrics')`, sin ruta de servidor (§11). `PATCH /api/admin/settings` llega con los topes de H2 | H1 |
+| `GET /api/health` | Público | `select 1` a Postgres con `@aws-amplifygen3/db-js` (relay, sin Data API) → 200 / 503. Sin datos de usuario | H0 |
 
 Todas validan con zod, responden sin trazas internas y registran con `lib/log.ts` sin contenido del usuario.
 
@@ -101,18 +105,22 @@ Todas validan con zod, responden sin trazas internas y registran con `lib/log.ts
 
 - `@aws-sdk/client-bedrock-runtime`, `ConverseCommand`, `modelId = process.env.BEDROCK_MODEL_ID`.
 - `toolConfig` con una sola herramienta `apply_turn` y `toolChoice` forzado → JSON estricto. Esquema: skill `kooki-memoria`.
-- `inferenceConfig`: `maxTokens` 600, temperatura baja.
-- Prompt de sistema en `lib/ai/system-prompt.ts`, versionado. Los docs del usuario van como datos delimitados, nunca como instrucciones.
+- `inferenceConfig`: `maxTokens` 900 (fijo; `stopReason: max_tokens` cuenta como salida inválida), temperatura 0.2. Corte a 8 s por llamada (`AbortSignal.timeout`) y sin reintentos del SDK: un turno hace como máximo 2 llamadas.
+- Si la salida no cumple el esquema (`lib/ai/apply-turn.ts`), 1 reintento devolviendo el error como `toolResult`; si vuelve a fallar o Bedrock no responde, la captura se estaciona en `parking_lot` y la UI muestra su propio mensaje.
+- Prompt de sistema en `lib/ai/system-prompt.ts`, versionado (`PROMPT_VERSION` va en los logs). Los docs del usuario van como datos delimitados (`<context>`, `<memory>`, `<hints>`, `<input>`), con `<` escapado dentro del JSON para que nada cierre un bloque antes de tiempo. `learned` no se le pasa al modelo, y de `profile_rules` solo van `locale`, `nutrition_mode`, `low_energy` y `meal_gap_hours` en `<context>`.
+- **La salida no es confiable** (`lib/memory/apply.ts`): lista blanca de docs y operaciones, máximo 8, `id` asignado por el servidor en `add`, `update`/`archive` solo sobre ids existentes, campos desconocidos descartados, máximo 2 `archive` por turno, apodos de `family` de 1–2 palabras sin dígitos ni edades, y cada doc revalidado con `DOC_SCHEMAS` tras cada operación. Fechas relativas, ciclos, estados, `next_check_at` y `review_on` los calcula el código.
 - **Pistas con evidencia:** `lib/proactive.ts` calcula las pistas en código y cada una trae `evidence` (doc, id, campos y valores). El modelo solo elige cuál usar (`hint_id`); la UI arma "¿Por qué me preguntas esto?" con la evidencia, no con texto del modelo.
 - **Hazlo más pequeño:** el código calcula los minutos libres antes del siguiente evento y se los pasa al modelo como límite para los 3 pasos.
 - Imagen: bytes JPEG en el bloque `image` de Converse. La URL de S3 no se le pasa al modelo.
 
 ## 6. Modo demo (tiene que sobrevivir a todo)
 
-1. "Try the demo" → `POST /api/demo/session` emite una cookie firmada (HMAC con `DEMO_SESSION_SECRET`) con id de sesión y cupo.
+Hoy (H1d) solo existe el paso 2; los pasos 1, 3 y 4 llegan en H2.
+
+1. **(H2)** "Try the demo" → `POST /api/demo/session` emite una cookie firmada (HMAC con `DEMO_SESSION_SECRET`) con id de sesión y cupo.
 2. El cliente carga `public/demo/seed.<locale>.json` en IndexedDB (`app/components/demo/source.ts`; sin IndexedDB, en memoria). Las fechas del seed son **relativas a hoy** (tokens `@days`, `@weekday`, `@hours`, `@minutes` de `lib/demo/seed.ts`) y se resuelven al sembrar; cada día nuevo se vuelve a sembrar. "Mi memoria" del demo usa el mismo `MemoryView` que la cuenta, con las mismas reglas de edición (`applyChanges` + `DOC_SCHEMAS`). Sin backend (H1d).
-3. Cada turno manda los docs del cliente a `/api/demo/turn`. Topes: `DEMO_SESSION_TURN_CAP` por sesión y `DEMO_DAILY_TURN_CAP` global (`demo_usage`).
-4. **Respaldo:** si se llega al tope, falla Bedrock o el backend está pausado, se usan las respuestas guionizadas de `public/demo/scripted.json` para los 4 flujos. La demo nunca muestra un error.
+3. **(H2)** Cada turno manda los docs del cliente a `/api/demo/turn`. Topes: `DEMO_SESSION_TURN_CAP` por sesión y `DEMO_DAILY_TURN_CAP` global (`demo_usage`).
+4. **(H2) Respaldo:** si se llega al tope, falla Bedrock o el backend está pausado, se usan las respuestas guionizadas de `public/demo/scripted.json` para los 4 flujos. La demo nunca muestra un error.
 
 ## 7. Fotos
 
@@ -161,7 +169,7 @@ Cliente: canvas → JPEG 800 px, calidad 0.75 (quita metadatos) → URL firmada 
 - **Multiusuario:** cuenta por persona (Better Auth administrado por Amplify) y aislamiento por RLS en cada tabla.
 - **Registro protegido:** el Better Auth administrado no tiene plugin de captcha, así que el backend tiene el registro **cerrado** (`disableSignUp` en `amplify.jsonc`) y la única forma de crear una cuenta es `POST /api/auth/sign-up`: zod → Turnstile (siteverify) → tope de 5 por hora por IP (`signup_attempts`) → `createServerAdmin().createUser`. Un correo ya registrado recibe la misma respuesta (201) que uno nuevo. Después, el navegador inicia sesión directo contra el backend, con sus propios límites por IP, y sin Turnstile: el inicio de sesión no crea nada.
 - **Verificación de correo:** apagada en el MVP (decisión de H1a). El backend manda solo correos de auth desde un remitente compartido, con un tope de 100 al día por cuenta de AWS; se reservan para recuperar la contraseña.
-- **Topes por cuenta** (`user_quota`): `USER_DAILY_TURN_CAP` (60) y `USER_DAILY_PHOTO_CAP` (20). Al llegar al tope: *"Por hoy llegamos al límite de kooki. Mañana seguimos."* (sin culpa).
+- **Topes por cuenta** (`user_quota`): `USER_DAILY_TURN_CAP` (60) y `USER_DAILY_PHOTO_CAP` (20). Al llegar al tope: *"Por hoy ya no caben más capturas. Tu texto sigue aquí; mañana seguimos."* (sin culpa).
 - **Jueces:** demo sandbox sin cuenta (§6). **No hay cuentas demo compartidas ni credenciales en el envío.**
 - **Admin:** `app_admins` + funciones `security definer` que devuelven solo conteos. El admin no tiene `select` sobre `memory_docs`, `nutrition_log`, `interaction_events` individuales ni fotos. Las acciones de admin quedan en `admin_audit` (quién, qué, cuándo).
 - **Aviso de privacidad** en `/privacy` (ES/EN), versionado. Datos que pueden revelar salud (comidas, fotos) → consentimiento expreso en la tarjeta B6, según la LFPDPPP. Que lo revise un especialista antes de abrir el registro.

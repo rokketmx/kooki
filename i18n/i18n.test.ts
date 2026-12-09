@@ -25,3 +25,22 @@ describe("messages", () => {
     expect(keys(es).sort()).toEqual(keys(en).sort());
   });
 });
+
+// Every (hint type, evidence doc) pair lib/proactive.ts produces needs a "Why?" line in both languages.
+const EVIDENCE = [
+  ["restock", "groceries"],
+  ["chore_due", "household"],
+  ["followup_due", "followups"],
+  ["meal_gap", "nutrition_log"],
+  ["meal_gap", "calendar_context"],
+  ["idea_review", "parking_lot"],
+] as const;
+
+describe("Why? evidence", () => {
+  it("has a template for every hint and document", () => {
+    for (const messages of [es, en]) {
+      const evidence = messages.Capture.evidence as Record<string, Record<string, string>>;
+      for (const [type, doc] of EVIDENCE) expect(evidence[type]?.[doc], `${type}.${doc}`).toEqual(expect.any(String));
+    }
+  });
+});

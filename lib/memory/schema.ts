@@ -17,7 +17,7 @@ function isTimeZone(value: string): boolean {
 
 const timeZone = z.string().min(1).max(64).refine(isTimeZone);
 const NO_CONTROL = /^[^\p{C}]+$/u;
-const text = (max: number) => z.string().trim().min(1).max(max).regex(NO_CONTROL);
+export const text = (max: number) => z.string().trim().min(1).max(max).regex(NO_CONTROL);
 const displayName = text(30).nullable();
 const focusList = z
   .array(z.enum(FOCUS))
@@ -237,3 +237,6 @@ export function itemPatch(doc: ItemDoc) {
     .strictObject({ changes: z.strictObject(shape) })
     .refine(({ changes }) => Object.values(changes).some((value) => value !== undefined));
 }
+
+export type DocData = { [K in MemoryDoc]: z.infer<(typeof DOC_SCHEMAS)[K]> };
+export type LoadedDocs = Partial<DocData>;

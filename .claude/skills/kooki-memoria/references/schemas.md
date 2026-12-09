@@ -88,7 +88,7 @@ Mismo motor que `groceries` (`lib/cycles.ts`).
                   { "doc": "calendar_context", "id": "…", "fields": { "title": "Cena del partido", "start": "20:00" } } ] }
 ], "free_minutes_until_next_event": 25 }
 ```
-Tipos: `restock | followup_due | meal_gap | idea_review | chore_due | school_prep | payment_due | schedule_conflict | leave_by | learned_proposal | kcal_budget`. `leave_by` solo se muestra en la app y en la tarjeta del día (este último solo en modo `calories`). La UI arma "¿Por qué me preguntas esto?" con `evidence`, no con texto del modelo.
+Tipos: `restock | followup_due | meal_gap | idea_review | chore_due | school_prep | payment_due | schedule_conflict | leave_by | learned_proposal | kcal_budget`. Hoy (H2a) existen los 5 primeros; el texto de cada pista lo arma la UI con i18n a partir de `evidence` (las pistas no llevan `text`). Orden: `meal_gap`, `followup_due`, `restock`, `chore_due`, `idea_review`; máximo 2 por tipo y 6 en total. `meal_gap` solo entre `day_start_hour` y las 22:00, con alguna comida anotada hoy o ayer, y también se activa si el próximo evento (≤ 2 h) estiraría el hueco. `leave_by` solo se muestra en la app y en la tarjeta del día (este último solo en modo `calories`). La UI arma "¿Por qué me preguntas esto?" con `evidence`, no con texto del modelo.
 
 ## Herramienta `apply_turn` (entrada que devuelve el modelo)
 ```json
@@ -107,6 +107,17 @@ Tipos: `restock | followup_due | meal_gap | idea_review | chore_due | school_pre
 }
 ```
 `hint_id` debe existir en las pistas del turno; si no existe, el servidor quita `question` y `hint_id`.
+
+**Campos de `data` por doc** (los demás se descartan; `lib/memory/apply.ts`):
+- `groceries`: `name`, `on_list`, `bought_today` (el servidor agrega hoy a `purchases` y recalcula ciclo y estado). Un `add` con un nombre que ya existe actualiza ese artículo.
+- `household`: `name`, `done_today` (agrega hoy a `history`).
+- `family`: `nickname`.
+- `followups`: `topic`, `contact`, `status`. El servidor pone `created_at` y `next_check_at` = ahora + `followup_hours`; al pasar a `waiting_reply` reinicia `next_check_at`.
+- `nutrition_log`: `label`, `time` (si falta o es futura, la hora actual), `kcal_est` (solo en modo `calories`, redondeado a decenas). Va al día de hoy; se guardan 7 días.
+- `calendar_context`: `title`, `kind`, `start`, `bring`, `member_id` (solo si existe en `family`), y la fecha como `in_days` o `weekday` (la resuelve el código) o `date` exacta. Con `repeat_days` + `start` es un recurrente nuevo con `status: "proposed"`.
+- `parking_lot`: `text`. `review_on` = el siguiente sábado (nunca hoy).
+- `profile_rules`: solo `low_energy`, con `op: update`.
+- `archive` quita el item del doc.
 
 **"Hazlo más pequeño":** `intent: breakdown`, y en `next_action` van 3 pasos (`steps: [{ title, minutes }]`). La suma de minutos debe ser ≤ `free_minutes_until_next_event`; si no cabe, el servidor recorta y la UI ofrece "hacer solo el primero".
 

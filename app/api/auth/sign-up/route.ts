@@ -3,13 +3,12 @@ import { authAdmin } from "@/lib/auth/admin";
 import { clientIp } from "@/lib/auth/client-ip";
 import { takeSignupSlot } from "@/lib/auth/signup-limit";
 import { verifyTurnstile } from "@/lib/auth/turnstile";
+import { answer, crossSite, readJson } from "@/lib/http/json-request";
 import { log } from "@/lib/log";
 
 // The only way to create an account: the backend has sign-up disabled (amplify.jsonc), so a bot can't
 // skip Turnstile by calling /auth/sign-up/email with the public key. The browser signs in afterwards.
 export const dynamic = "force-dynamic";
-
-const NO_STORE = { "cache-control": "no-store" };
 
 const signUpInput = z.object({
   email: z.email().max(254),
@@ -17,12 +16,10 @@ const signUpInput = z.object({
   turnstileToken: z.string().min(1).max(2048),
 });
 
-function answer(status: number, body: Record<string, unknown>): Response {
-  return Response.json(body, { status, headers: NO_STORE });
-}
-
 export async function POST(request: Request): Promise<Response> {
-  const parsed = signUpInput.safeParse(await request.json().catch(() => null));
+  // Same-origin JSON only, and a bounded body, before anything costs a Turnstile check.
+  if (crossSite(request)) return answer(403, { error: "forbidden" });
+  const parsed = signUpInput.safeParse(await readJson(request, 4_096));
   if (!parsed.success) return answer(400, { error: "invalid_input" });
   const { email, password, turnstileToken } = parsed.data;
 
