@@ -77,11 +77,12 @@ create table public.memory_docs (
 | `POST /api/demo/turn` | Token de sesión demo (cookie firmada) | Recibe los docs del cliente y devuelve `state_updates` sin escribir en la base. Topes en §6 |
 | `POST /api/photo/upload-url` | Sesión | URL firmada PUT (≤ 1 MB, `image/jpeg`, 5 min) |
 | `POST /api/breakdown` | Sesión o demo | "Hazlo más pequeño": 3 micro-pasos |
-| `GET /api/export` | Sesión | Todos los docs del usuario como JSON |
-| `GET /api/memory` · `PATCH /api/memory/:doc/:id` · `DELETE /api/memory/:doc/:id` | Sesión | Pantalla "Mi memoria": ver, corregir o borrar un dato. Valida con el mismo esquema de `kooki-memoria` y sube `version` |
+| `GET /api/export` | Sesión | Descarga JSON con todos los docs del usuario y su fila de `consents` (lectura como el usuario, RLS) |
+| `PATCH /api/memory/:doc/:id` · `DELETE /api/memory/:doc/:id` | Sesión + JSON same-origin (`Sec-Fetch-Site`) | "Mi memoria": corregir o borrar un item. Solo los campos de `EDITABLE` (`lib/memory/docs.ts`); valida el doc completo con `DOC_SCHEMAS` y escribe con `writeDoc` (versión, 1 reintento, 409). `learned` solo se borra. La lectura la hace el navegador directo con la Data API (RLS), sin ruta de servidor |
+| `PATCH /api/memory/profile_rules` | Sesión + JSON same-origin | Ajustes: cambiar las respuestas B1 y B3–B5 del onboarding (no toca `consents`) |
 | `POST /api/push/subscribe` · `DELETE /api/push/subscribe` | Sesión | Guarda o borra la suscripción Web Push (opt-in con un toque) |
 | `POST /api/push/daily` | Header `Authorization: Bearer $CRON_TOKEN` | Calcula la Now Card de cada usuario suscrito y manda 1 push. Lo llama solo el workflow diario |
-| `DELETE /api/account` | Sesión | Borra filas, fotos y la cuenta (pide reconfirmación en la UI) |
+| `DELETE /api/account` | Sesión + JSON same-origin + `{"confirm":"delete-my-account"}` | Borra la cuenta con `deleteUser` del admin del backend; las filas se van por `on delete cascade` (toda tabla nueva con `user_id` debe declararlo). La UI pide escribir BORRAR/DELETE. Fotos y push se agregan aquí cuando existan (H2/H3) |
 | `POST /api/auth/sign-up` | Turnstile + tope por IP | Única vía para crear cuentas (el backend tiene el registro cerrado). Responde 201 también si el correo ya existe |
 | `POST /api/onboarding` | Sesión + JSON same-origin (`Sec-Fetch-Site`) | B1 y B3–B5 en `profile_rules` (como el usuario, con versión); después B2 y B6 en `consents` (servidor, con `now()`). Sin una fila en `consents` con la versión vigente del aviso no se puede capturar |
 | `POST /api/events` | Sesión | Registra eventos de interacción (lote, máx. 20; solo tipos de la lista blanca) |

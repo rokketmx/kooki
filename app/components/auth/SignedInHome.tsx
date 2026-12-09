@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { backend } from "@/lib/backend/browser";
 import { displayName, hasConsented } from "@/lib/memory/profile";
 import { useSignedIn } from "./useSignedIn";
@@ -70,7 +70,15 @@ export function SignedInHome() {
   return (
     <div className="flex flex-col gap-6">
       <p className="text-lg">{profile.name ? t("greeting", { name: profile.name }) : t("signedIn")}</p>
-      <button type="button" onClick={logOut} className="self-start rounded-xl border px-6 py-3 text-lg">
+      <nav aria-label={t("navLabel")} className="flex flex-col gap-3">
+        <Link href="/app/memory" className="self-start rounded-xl border px-6 py-3 text-lg">
+          {t("memory")}
+        </Link>
+        <Link href="/app/settings" className="min-h-11 self-start py-2 text-lg underline">
+          {t("settings")}
+        </Link>
+      </nav>
+      <button type="button" onClick={logOut} className="min-h-11 self-start py-2 text-lg underline">
         {t("logOut")}
       </button>
     </div>

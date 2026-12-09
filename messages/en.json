@@ -44,7 +44,10 @@
     "signedIn": "You're in. Your memory starts here.",
     "logOut": "Log out",
     "greeting": "Hi, {name}. Your memory starts here.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "navLabel": "Your kooki",
+    "memory": "My memory",
+    "settings": "Settings"
   },
   "Onboarding": {
     "progress": "Step {step} of {total}",
@@ -153,6 +156,94 @@
         "title": "Changes to this notice",
         "body": "Each version has a number. If something important changes, kooki asks for your consent again before you keep using it."
       }
+    }
+  },
+  "Memory": {
+    "title": "My memory",
+    "back": "Back to home",
+    "loading": "Loading your memory…",
+    "retry": "Try again",
+    "intro": "This is everything kooki remembers about you. You can correct it, delete it or take it with you.",
+    "export": "Export (JSON)",
+    "empty": "What kooki remembers from your captures will show up here.",
+    "json": "Show JSON",
+    "edit": "Edit",
+    "editItem": "Edit: {item}",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "deleteItem": "Delete: {item}",
+    "confirmDelete": "Yes, delete",
+    "docs": {
+      "profile_rules": "Your profile",
+      "groceries": "Groceries",
+      "household": "Home and chores",
+      "family": "Family",
+      "followups": "Follow-ups",
+      "nutrition_log": "Meals",
+      "calendar_context": "Calendar",
+      "parking_lot": "Parked ideas",
+      "learned": "What I learned about you"
+    },
+    "fields": {
+      "name": "Name",
+      "nickname": "Nickname",
+      "topic": "Topic",
+      "contact": "With whom",
+      "label": "What you ate",
+      "time": "Time",
+      "title": "Title",
+      "date": "Date",
+      "start": "Time",
+      "text": "Idea"
+    },
+    "learned": {
+      "push_hour": "Time of your daily card",
+      "hint_weights": "Which nudges help you most",
+      "step_minutes": "Size of the steps",
+      "meal_times": "Your meal times",
+      "followup_hours": "When to remind you of a follow-up"
+    },
+    "profile": {
+      "name": "I call you {name}.",
+      "noName": "You haven't told me what to call you yet.",
+      "focus": "I help you first with: {list}.",
+      "change": "Change in Settings"
+    },
+    "errors": {
+      "conflict": "Something changed in the meantime. You're seeing the latest now: try again.",
+      "invalid": "I couldn't save that as written. Check the text or the format and save again.",
+      "unavailable": "kooki isn't answering right now. Your memory is unchanged: try again in a moment."
+    },
+    "exported": "Done: your memory was downloaded.",
+    "jsonOf": "JSON of {doc}",
+    "confirmQuestion": "Delete “{item}”?",
+    "confirmDeleteItem": "Yes, delete: {item}",
+    "formats": {
+      "time": "HH:MM",
+      "start": "HH:MM",
+      "date": "YYYY-MM-DD"
+    }
+  },
+  "Settings": {
+    "title": "Settings",
+    "back": "Back to home",
+    "retry": "Try again",
+    "save": "Save changes",
+    "saved": "Done, saved.",
+    "errors": {
+      "conflict": "Something changed in the meantime. Tap Save again.",
+      "unavailable": "kooki isn't answering right now. Your changes are still here: try again in a moment."
+    },
+    "deleteAccount": {
+      "title": "Delete account",
+      "what": "This deletes your account and everything kooki remembers about you. It can't be undone. If you want a copy, export your memory first.",
+      "start": "I want to delete my account",
+      "word": "DELETE",
+      "label": "Type {word} to confirm",
+      "typeWord": "Type {word} to confirm.",
+      "confirm": "Delete my account and everything",
+      "cancel": "Not now"
     }
   }
 }

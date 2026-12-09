@@ -44,7 +44,10 @@
     "signedIn": "Ya entraste. Tu memoria empieza aquí.",
     "logOut": "Cerrar sesión",
     "greeting": "Hola, {name}. Tu memoria empieza aquí.",
-    "retry": "Reintentar"
+    "retry": "Reintentar",
+    "navLabel": "Tu kooki",
+    "memory": "Mi memoria",
+    "settings": "Ajustes"
   },
   "Onboarding": {
     "progress": "Paso {step} de {total}",
@@ -153,6 +156,94 @@
         "title": "Cambios a este aviso",
         "body": "Cada versión lleva un número. Si cambia algo importante, kooki te vuelve a pedir tu consentimiento antes de seguir."
       }
+    }
+  },
+  "Memory": {
+    "title": "Mi memoria",
+    "back": "Volver a inicio",
+    "loading": "Cargando tu memoria…",
+    "retry": "Reintentar",
+    "intro": "Esto es todo lo que kooki recuerda de ti. Puedes corregirlo, borrarlo o llevártelo.",
+    "export": "Exportar (JSON)",
+    "empty": "Aquí aparecerá lo que kooki recuerde de tus capturas.",
+    "json": "Ver JSON",
+    "edit": "Editar",
+    "editItem": "Editar: {item}",
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "delete": "Borrar",
+    "deleteItem": "Borrar: {item}",
+    "confirmDelete": "Sí, borrar",
+    "docs": {
+      "profile_rules": "Tu perfil",
+      "groceries": "Súper",
+      "household": "Casa y quehaceres",
+      "family": "Familia",
+      "followups": "Seguimientos",
+      "nutrition_log": "Comidas",
+      "calendar_context": "Agenda",
+      "parking_lot": "Ideas estacionadas",
+      "learned": "Lo que aprendí de ti"
+    },
+    "fields": {
+      "name": "Nombre",
+      "nickname": "Apodo",
+      "topic": "Tema",
+      "contact": "Con quién",
+      "label": "Qué comiste",
+      "time": "Hora",
+      "title": "Título",
+      "date": "Fecha",
+      "start": "Hora",
+      "text": "Idea"
+    },
+    "learned": {
+      "push_hour": "Hora de tu tarjeta del día",
+      "hint_weights": "Qué pistas te sirven más",
+      "step_minutes": "Tamaño de los pasos",
+      "meal_times": "Tus horas de comida",
+      "followup_hours": "Cuándo recordarte un seguimiento"
+    },
+    "profile": {
+      "name": "Te llamo {name}.",
+      "noName": "Todavía no me dices cómo llamarte.",
+      "focus": "Te ayudo primero con: {list}.",
+      "change": "Cambiar en Ajustes"
+    },
+    "errors": {
+      "conflict": "Algo cambió mientras tanto. Ya ves lo más nuevo: inténtalo otra vez.",
+      "invalid": "No pude guardarlo así. Revisa el texto o el formato y vuelve a guardar.",
+      "unavailable": "kooki no responde ahora. Tu memoria sigue igual: intenta en un momento."
+    },
+    "exported": "Listo: tu memoria se descargó.",
+    "jsonOf": "JSON de {doc}",
+    "confirmQuestion": "¿Borrar «{item}»?",
+    "confirmDeleteItem": "Sí, borrar: {item}",
+    "formats": {
+      "time": "HH:MM",
+      "start": "HH:MM",
+      "date": "AAAA-MM-DD"
+    }
+  },
+  "Settings": {
+    "title": "Ajustes",
+    "back": "Volver a inicio",
+    "retry": "Reintentar",
+    "save": "Guardar cambios",
+    "saved": "Listo, guardado.",
+    "errors": {
+      "conflict": "Algo cambió mientras tanto. Toca Guardar otra vez.",
+      "unavailable": "kooki no responde ahora. Tus cambios siguen aquí: intenta en un momento."
+    },
+    "deleteAccount": {
+      "title": "Borrar cuenta",
+      "what": "Se borra tu cuenta con todo lo que kooki recuerda de ti. No se puede deshacer. Si quieres una copia, exporta tu memoria antes.",
+      "start": "Quiero borrar mi cuenta",
+      "word": "BORRAR",
+      "label": "Escribe {word} para confirmar",
+      "typeWord": "Escribe {word} para confirmar.",
+      "confirm": "Borrar mi cuenta y todo",
+      "cancel": "Mejor no"
     }
   }
 }

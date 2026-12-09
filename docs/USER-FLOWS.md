@@ -90,11 +90,12 @@ Aceptación: de la primera captura a la Now Card, < 8 s con Bedrock; si falla, r
 
 | Acción | Dónde | Resultado |
 |---|---|---|
-| Corregir un dato | Mi memoria → tarjeta → Editar | Se valida con el esquema; sube `version` |
-| Borrar un dato o un aprendizaje | Mi memoria | Se borra; si era evidencia de una pista, la pista desaparece |
-| Exportar | Mi memoria → Exportar | JSON con todos sus docs |
+| Corregir un dato | Mi memoria → tarjeta → Editar (solo textos: nombre, tema, idea, hora…; lo calculado no se edita) | Se valida con el esquema; sube `version`. Si falla, el borrador se queda y el aviso sale junto a la fila |
+| Corregir el perfil (nombre, foco, hora, qué agobia) | Mi memoria → Tu perfil → "Cambiar en Ajustes" | Mismas opciones que el onboarding; los consentimientos no se tocan |
+| Borrar un dato o un aprendizaje | Mi memoria → Borrar → "¿Borrar «…»?" → Sí, borrar | Se borra; si era evidencia de una pista, la pista desaparece |
+| Exportar | Mi memoria → Exportar | JSON con todos sus docs y su registro de consentimiento |
 | Cambiar tono, hora, nutrición (`meals`/`calories`) o push | Ajustes | Efecto inmediato |
-| Borrar cuenta | Ajustes → Borrar cuenta → reconfirmación escrita | Filas, eventos, fotos y suscripción de push eliminadas; sesión cerrada |
+| Borrar cuenta | Ajustes → Borrar cuenta → escribir BORRAR (DELETE en inglés) | Filas, eventos, fotos y suscripción de push eliminadas (cascada); sesión cerrada y vuelta a la landing |
 
 ## 9. Flujo G · Juez del hackathon (y el sistema de evaluación por IA)
 

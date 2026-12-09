@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import { changeItem, listItems } from "./docs";
+
+const A = "6f1c1b7e-0000-4000-8000-000000000001";
+const B = "6f1c1b7e-0000-4000-8000-000000000002";
+
+describe("listItems", () => {
+  it("collects every list of a document", () => {
+    const calendar = { events: [{ id: A, title: "Festival" }], recurring: [{ id: B, title: "Natación" }] };
+    expect(listItems("calendar_context", calendar).map((item) => item.id)).toEqual([A, B]);
+  });
+
+  it("collects meals across days", () => {
+    const log = { days: { "2026-12-08": { meals: [{ id: A }] }, "2026-12-09": { meals: [{ id: B }] } } };
+    expect(listItems("nutrition_log", log).map((item) => item.id)).toEqual([A, B]);
+  });
+
+  it("skips anything that isn't an item and survives missing lists", () => {
+    expect(listItems("parking_lot", { ideas: [null, "x", { text: "no id" }, { id: A }] })).toEqual([{ id: A }]);
+    expect(listItems("groceries", {})).toEqual([]);
+  });
+});
+
+describe("changeItem", () => {
+  const ideas = { ideas: [{ id: A, text: "uno" }, { id: B, text: "dos" }] };
+
+  it("changes one item and leaves the input alone", () => {
+    const next = changeItem("parking_lot", ideas, B, (item) => ({ ...item, text: "otra" }));
+    expect(next).toEqual({ ideas: [{ id: A, text: "uno" }, { id: B, text: "otra" }] });
+    expect(ideas.ideas[1].text).toBe("dos");
+  });
+
+  it("removes an item when the change gives null", () => {
+    expect(changeItem("parking_lot", ideas, A, () => null)).toEqual({ ideas: [{ id: B, text: "dos" }] });
+  });
+
+  it("finds a meal inside its day", () => {
+    const log = { days: { "2026-12-09": { meals: [{ id: A, label: "x" }] } } };
+    expect(changeItem("nutrition_log", log, A, () => null)).toEqual({ days: { "2026-12-09": { meals: [] } } });
+  });
+
+  it("is null when no item has that id", () => {
+    expect(changeItem("parking_lot", ideas, "nope", () => null)).toBeNull();
+  });
+});

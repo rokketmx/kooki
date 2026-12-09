@@ -76,3 +76,16 @@ describe("writeDoc", () => {
     expect(await writeDoc(db, "u1", "profile_rules", build)).toBe("failed");
   });
 });
+
+describe("writeDoc stops", () => {
+  it("writes nothing when the build finds nothing to change", async () => {
+    const { db, calls } = fakeDb([{ data: { version: 1, content: {} } }]);
+    expect(await writeDoc(db, "u1", "parking_lot", () => "missing")).toBe("missing");
+    expect(calls.some((c) => c.method === "update" || c.method === "insert")).toBe(false);
+  });
+
+  it("reports a document over the size limit as invalid", async () => {
+    const { db } = fakeDb([{ data: { version: 1, content: {} } }, { error: { code: "23514" } }]);
+    expect(await writeDoc(db, "u1", "parking_lot", () => ({ ideas: [] }))).toBe("invalid");
+  });
+});
