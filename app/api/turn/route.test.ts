@@ -5,12 +5,13 @@ const signedInUser = vi.fn();
 const writeDoc = vi.fn();
 const takeTurn = vi.fn();
 const takePhoto = vi.fn();
+const takeGlobalTurn = vi.fn();
 const runTurn = vi.fn();
 const storePhoto = vi.fn();
 const discardPhoto = vi.fn();
 vi.mock("@/lib/auth/server", () => ({ signedInUser }));
 vi.mock("@/lib/memory/write", () => ({ writeDoc }));
-vi.mock("@/lib/quota", () => ({ takeTurn, takePhoto }));
+vi.mock("@/lib/quota", () => ({ takeTurn, takePhoto, takeGlobalTurn }));
 vi.mock("@/lib/photos/store", () => ({ storePhoto, discardPhoto }));
 vi.mock("@/lib/ai/bedrock", () => ({ runTurn }));
 vi.mock("@/lib/log", () => ({ log: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
@@ -87,6 +88,7 @@ describe("POST /api/turn", () => {
     signedInUser.mockReset().mockResolvedValue({ userId: "u1", db });
     takeTurn.mockReset().mockResolvedValue(true);
     takePhoto.mockReset().mockResolvedValue(true);
+    takeGlobalTurn.mockReset().mockResolvedValue(true);
     storePhoto.mockReset().mockResolvedValue(PHOTO_KEY);
     discardPhoto.mockReset().mockResolvedValue(undefined);
     runTurn.mockReset();
@@ -369,6 +371,18 @@ describe("POST /api/turn", () => {
     expect((await turn({ text: "hola" }, { "content-type": "text/plain" })).status).toBe(403);
     expect((await turn({ text: "x".repeat(2001) })).status).toBe(400);
     expect((await turn({ text: "hola", user_id: "u2" })).status).toBe(400);
+    expect(runTurn).not.toHaveBeenCalled();
+  });
+
+  it("takes the global cap only after the account's own, and answers the same 429 past it", async () => {
+    takeTurn.mockResolvedValueOnce(false);
+    expect((await turn({ text: "hola" })).status).toBe(429);
+    expect(takeGlobalTurn).not.toHaveBeenCalled();
+    takeGlobalTurn.mockResolvedValue(false);
+    const response = await turn({ text: "hola" });
+    expect(response.status).toBe(429);
+    expect(await response.json()).toEqual({ error: "daily_cap" });
+    expect(takeGlobalTurn).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
     expect(runTurn).not.toHaveBeenCalled();
   });
 

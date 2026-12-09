@@ -116,6 +116,30 @@ export async function saveUpdates(
   return { saved, unsaved, dropped: dropped + skipped, archived, written };
 }
 
+// The demo's version of saveUpdates (ARCHITECTURE §6): the same checks, applied to the documents the
+// browser sent, with nothing written anywhere. `archived` holds the copies of items that really left
+// their document, for the demo's own archive in the browser.
+export type AppliedResult = { written: Partial<Record<ModelDoc, unknown>>; archived: ArchivedItem[]; dropped: number };
+
+export function applyUpdates(updates: readonly StateUpdate[], ctx: ApplyContext, docs: LoadedDocs): AppliedResult {
+  const { planned, dropped } = planUpdates(updates);
+  const written: AppliedResult["written"] = {};
+  const archived: ArchivedItem[] = [];
+  let skipped = 0;
+  for (const plan of planned) {
+    const applied = applyToDoc(plan.doc, docs[plan.doc], plan.ops, ctx);
+    if (applied === "invalid" || applied.applied === 0) {
+      skipped += plan.ops.length;
+      continue;
+    }
+    skipped += plan.ops.length - applied.applied;
+    const content = applied.content as Json;
+    written[plan.doc] = content;
+    archived.push(...toArchive(plan, docs).filter((copy) => !findItem(copy.doc, content, copy.item.id)));
+  }
+  return { written, archived, dropped: dropped + skipped };
+}
+
 // When the model can't answer, the capture still isn't lost: it goes to parked ideas.
 const PARKED_MAX = 280;
 

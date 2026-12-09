@@ -26,6 +26,7 @@
 - H2b·2: captura con foto (recodificada en el teléfono, sin EXIF/GPS) que va a Bedrock en el mismo `POST /api/turn`; la foto de una comida se guarda 30 días en S3 privado (tabla `photos`, tope de 20 al día) y se ve con "Ver foto" (`GET /api/photos/:id`, URL firmada de 5 min).
 - Integración S3 `kooki-photos` (bucket privado en us-east-2, lifecycle de 30 días) conectada a preview y production.
 - H2b·3: circulares por foto: evento escolar con qué llevar y pago (fecha límite relativa resuelta por código); la foto se guarda 30 días con su evento ("Ver foto"); pistas `payment_due` y `school_prep` con su "¿Por qué?"; la Now Card confirma lo anotado y para cuándo (`deadlines`) (PR #16).
+- H2c·1: tope global de turnos de cuentas (`GLOBAL_DAILY_TURN_CAP` = 400, tabla `daily_usage`); `POST /api/demo/session` (cookie firmada, 24 h, tope por IP en `demo_sessions`) y `POST /api/demo/turn` (docs del navegador revalidados, mismas reglas en memoria, sin escribir en la base; `mode: "scripted"` ante cualquier falla).
 
 ### Changed
 - Tarjeta de consentimiento: menciona la agenda y que las fotos de comidas y circulares se borran a los 30 días. Prompt `2026-12-09.4`.

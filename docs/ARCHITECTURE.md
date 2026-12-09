@@ -57,7 +57,10 @@ create table public.memory_docs (
 -- photos (20261209202641): id uuid (= llave photos/<id>.jpg), user_id (cascade), created_at. RLS: solo select own; sin
 --   grants de escritura: la escribe el servidor (db-js, `lib/photos/store.ts`) tras guardar el objeto y purga las de más de 30 días.
 -- app_settings: llave/valor solo para admin (p. ej. photo_retention_days, mostrado en la UI)
--- demo_usage: fecha + contador global de turnos de demo (tope diario)
+-- daily_usage (20261209222537): day (UTC), scope ∈ turn | demo, count; pk (day, scope). Topes globales del día:
+--   GLOBAL_DAILY_TURN_CAP (cuentas) y DEMO_DAILY_TURN_CAP (demo). RLS sin grants ni políticas: solo el servidor (`lib/quota.ts`).
+-- demo_sessions (20261209222537): id uuid (el de la cookie), ip_hmac (HMAC de la IP, nunca la IP), created_at, turns.
+--   Vive 24 h (se borran al crear otra). RLS sin grants ni políticas: solo el servidor (`lib/demo/session.ts`, `lib/quota.ts`).
 -- interaction_events: user_id, type, hint_type?, at (timestamptz). SOLO metadatos, nunca contenido.
 --   type ∈ app_open | capture | hint_shown | hint_accepted | hint_dismissed | breakdown_requested |
 --          breakdown_first_step_only | meal_logged | followup_replied | push_opened | learned_accepted | learned_rejected
@@ -85,8 +88,9 @@ La columna **Hito** dice cuándo existe cada ruta: las marcadas H2 o H3 son dise
 
 | Ruta | Auth | Qué hace | Hito |
 |---|---|---|---|
-| `POST /api/turn` | Sesión + consentimiento vigente + JSON same-origin (`{text?, photo?}`: texto ≤ 2,000 y/o un JPEG en base64 ≤ 1 MB) | Pipeline de 1 llamada: topes diarios (fotos y turnos) → docs revalidados con `DOC_SCHEMAS` → pistas → Bedrock (con la foto sin metadatos) → `lib/memory/apply.ts` → `writeDoc` por doc. La foto se guarda en S3 solo si se volvió una comida (§7). Responde `mode: "ai"` (texto, `next_action`, pregunta, pista con `evidence`, docs guardados) o `mode: "parked"` si el modelo no responde (el texto va a `parking_lot`; `photo_unread` si había foto, que no se guarda). 400 `invalid_photo`; 429 `daily_cap` o `photo_cap` | H2 |
-| `POST /api/demo/turn` | Token de sesión demo (cookie firmada) | Recibe los docs del cliente y devuelve `state_updates` sin escribir en la base. Topes en §6 | H2 |
+| `POST /api/turn` | Sesión + consentimiento vigente + JSON same-origin (`{text?, photo?}`: texto ≤ 2,000 y/o un JPEG en base64 ≤ 1 MB) | Pipeline de 1 llamada: topes diarios (fotos y turnos de la cuenta; después el global `GLOBAL_DAILY_TURN_CAP`) → docs revalidados con `DOC_SCHEMAS` → pistas → Bedrock (con la foto sin metadatos) → `lib/memory/apply.ts` → `writeDoc` por doc. La foto se guarda en S3 solo si se volvió una comida (§7). Responde `mode: "ai"` (texto, `next_action`, pregunta, pista con `evidence`, docs guardados) o `mode: "parked"` si el modelo no responde (el texto va a `parking_lot`; `photo_unread` si había foto, que no se guarda). 400 `invalid_photo`; 429 `daily_cap` o `photo_cap` | H2 |
+| `POST /api/demo/session` | JSON same-origin | Abre una sesión demo de 24 h (`demo_sessions`, tope de 3 por hora y 6 al día por IP) y pone la cookie `kooki_demo` (id + HMAC; `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/demo`). Con una cookie válida no abre otra. 429 `too_many_sessions`; 503 si el backend no responde (el demo sigue con respuestas guionizadas) | H2 |
+| `POST /api/demo/turn` | Cookie `kooki_demo` + JSON same-origin (`{text?, photo?, docs}`; docs revalidados con `DOC_SCHEMAS`, ≤ 24 KB, con `profile_rules`) | Mismo modelo y mismas reglas que `/api/turn` (`applyUpdates` en memoria) sin escribir en la base ni guardar la foto. Responde `mode: "ai"` con los docs como quedaron, los items archivados, la respuesta, `deadlines` y `free_minutes`; o `mode: "scripted"` (200) sin sesión, pasado un tope, con el backend pausado o si el modelo falla. 400 si los docs no pasan el esquema. La cookie se revisa antes de leer el cuerpo y el turno se toma después de validarlo | H2 |
 | `GET /api/photos/:id` | Sesión (no cross-site) | "Mi memoria" → Ver foto: comprueba la fila como el usuario (RLS) y responde 302 a una URL firmada de lectura de 5 min, `no-store` | H2 |
 | `POST /api/breakdown` | Sesión o demo | "Hazlo más pequeño": 3 micro-pasos | H2 |
 | `GET /api/export` | Sesión | Descarga JSON con todos los docs del usuario, lo archivado (`archive_docs`) y su fila de `consents` (lectura como el usuario, RLS) | H1 |
@@ -119,11 +123,11 @@ Todas validan con zod, responden sin trazas internas y registran con `lib/log.ts
 
 ## 6. Modo demo (tiene que sobrevivir a todo)
 
-Hoy (H1d) solo existe el paso 2; los pasos 1, 3 y 4 llegan en H2.
+Pasos 1 y 3: servidor listo en H2c·1; la UI del demo los usa desde H2c·2 junto con el paso 4.
 
-1. **(H2)** "Try the demo" → `POST /api/demo/session` emite una cookie firmada (HMAC con `DEMO_SESSION_SECRET`) con id de sesión y cupo.
+1. **(H2)** "Try the demo" → `POST /api/demo/session` emite una cookie firmada (HMAC con `DEMO_SESSION_SECRET`) con el id de sesión; el cupo vive en `demo_sessions`, así que borrar la cookie no lo recarga, y las sesiones nuevas tienen tope por IP (3 por hora y 6 al día).
 2. El cliente carga `public/demo/seed.<locale>.json` en IndexedDB (`app/components/demo/source.ts`; sin IndexedDB, en memoria). Las fechas del seed son **relativas a hoy** (tokens `@days`, `@weekday`, `@hours`, `@minutes` de `lib/demo/seed.ts`) y se resuelven al sembrar; cada día nuevo se vuelve a sembrar. "Mi memoria" del demo usa el mismo `MemoryView` que la cuenta, con las mismas reglas de edición (`applyChanges` + `DOC_SCHEMAS`). Sin backend (H1d).
-3. **(H2)** Cada turno manda los docs del cliente a `/api/demo/turn`. Topes: `DEMO_SESSION_TURN_CAP` por sesión y `DEMO_DAILY_TURN_CAP` global (`demo_usage`).
+3. **(H2)** Cada turno manda los docs del cliente a `/api/demo/turn`, que los revalida, aplica la salida del modelo con las mismas reglas y devuelve los docs ya aplicados (el navegador solo los guarda). Topes: `DEMO_SESSION_TURN_CAP` por sesión y `DEMO_DAILY_TURN_CAP` global (`daily_usage`), tomados juntos en una transacción.
 4. **(H2) Respaldo:** si se llega al tope, falla Bedrock o el backend está pausado, se usan las respuestas guionizadas de `public/demo/scripted.json` para los 4 flujos. La demo nunca muestra un error.
 
 ## 7. Fotos
@@ -157,8 +161,9 @@ Cliente (`lib/photos/recode.ts`): `createImageBitmap` (respeta la orientación) 
 | `CRON_TOKEN` | Jaime (Amplify y GitHub Secrets) | No |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Cloudflare | Sí |
 | `TURNSTILE_SECRET_KEY` | Cloudflare → Amplify | No |
-| `RATE_LIMIT_SECRET` | Jaime (Amplify, secreto; 32+ bytes). Llave del HMAC de las IPs de registro | No |
+| `RATE_LIMIT_SECRET` | Jaime (Amplify, secreto; 32+ bytes). Llave del HMAC de las IPs de registro y de las sesiones demo | No |
 | `USER_DAILY_TURN_CAP`, `USER_DAILY_PHOTO_CAP` | Configuración (60 y 20) | No |
+| `GLOBAL_DAILY_TURN_CAP` | Configuración (400): turnos de todas las cuentas juntas | No |
 | `AMPLIFY_BACKEND_URL`, `AMPLIFY_BACKEND_PUBLISHABLE_KEY` | Las inyectan `local run` y cada deploy; `next.config.ts` las pasa al navegador | Sí (solo rol `anon`) |
 
 ## 10. Costos para el artículo (medir los reales, no copiar esto)
@@ -173,7 +178,7 @@ Cliente (`lib/photos/recode.ts`): `createImageBitmap` (respeta la orientación) 
 - **Multiusuario:** cuenta por persona (Better Auth administrado por Amplify) y aislamiento por RLS en cada tabla.
 - **Registro protegido:** el Better Auth administrado no tiene plugin de captcha, así que el backend tiene el registro **cerrado** (`disableSignUp` en `amplify.jsonc`) y la única forma de crear una cuenta es `POST /api/auth/sign-up`: zod → Turnstile (siteverify) → tope de 5 por hora por IP (`signup_attempts`) → `createServerAdmin().createUser`. Un correo ya registrado recibe la misma respuesta (201) que uno nuevo. Después, el navegador inicia sesión directo contra el backend, con sus propios límites por IP, y sin Turnstile: el inicio de sesión no crea nada.
 - **Verificación de correo:** apagada en el MVP (decisión de H1a). El backend manda solo correos de auth desde un remitente compartido, con un tope de 100 al día por cuenta de AWS; se reservan para recuperar la contraseña.
-- **Topes por cuenta** (`user_quota`): `USER_DAILY_TURN_CAP` (60) y `USER_DAILY_PHOTO_CAP` (20). Al llegar al tope: *"Por hoy ya no caben más capturas. Tu texto sigue aquí; mañana seguimos."* (sin culpa).
+- **Topes por cuenta** (`user_quota`): `USER_DAILY_TURN_CAP` (60) y `USER_DAILY_PHOTO_CAP` (20); además, `GLOBAL_DAILY_TURN_CAP` (400) para todas las cuentas juntas (`daily_usage`), que se toma después del de la cuenta y responde igual. Al llegar al tope: *"Por hoy ya no caben más capturas. Tu texto sigue aquí; mañana seguimos."* (sin culpa).
 - **Jueces:** demo sandbox sin cuenta (§6). **No hay cuentas demo compartidas ni credenciales en el envío.**
 - **Admin:** `app_admins` + funciones `security definer` que devuelven solo conteos. El admin no tiene `select` sobre `memory_docs`, `nutrition_log`, `interaction_events` individuales ni fotos. Las acciones de admin quedan en `admin_audit` (quién, qué, cuándo).
 - **Aviso de privacidad** en `/privacy` (ES/EN), versionado. Datos que pueden revelar salud (comidas, fotos) → consentimiento expreso en la tarjeta B6, según la LFPDPPP. Que lo revise un especialista antes de abrir el registro.

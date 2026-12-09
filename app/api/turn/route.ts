@@ -9,7 +9,7 @@ import { hasConsented } from "@/lib/memory/profile";
 import { cleanJpeg, decodePhoto, MAX_PHOTO_BASE64 } from "@/lib/photos/jpeg";
 import { discardPhoto, storePhoto } from "@/lib/photos/store";
 import { turnContext } from "@/lib/proactive";
-import { takePhoto, takeTurn } from "@/lib/quota";
+import { takeGlobalTurn, takePhoto, takeTurn } from "@/lib/quota";
 import { cleanReply, keepsPhoto, loadDocs, parkedUpdate, deadlinesFor, saveUpdates } from "@/lib/turn";
 
 // One capture → one model call → memory updates → one reply (CLAUDE §6). Same-origin JSON only.
@@ -63,6 +63,12 @@ export async function POST(request: Request): Promise<Response> {
     const day = at.toISOString().slice(0, 10);
     if (photo && !(await takePhoto(user.userId, day))) return answer(429, { error: "photo_cap" });
     if (!(await takeTurn(user.userId, day))) return answer(429, { error: "daily_cap" });
+    // After the account's own cap, so an account past it can't spend everybody's turns. Same answer:
+    // the browser parks the capture calmly either way.
+    if (!(await takeGlobalTurn(day))) {
+      log.warn("turn.global_cap");
+      return answer(429, { error: "daily_cap" });
+    }
   } catch (error) {
     log.error("turn.quota_failed", { error });
     return answer(503, { error: "unavailable" });
