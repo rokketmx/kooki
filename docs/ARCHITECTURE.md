@@ -59,7 +59,12 @@ create table public.memory_docs (
 --   type ∈ app_open | capture | hint_shown | hint_accepted | hint_dismissed | breakdown_requested |
 --          breakdown_first_step_only | meal_logged | followup_replied | push_opened | learned_accepted | learned_rejected
 --   Retención 30 días (borrado al calcular aprendizajes). Política "own rows".
--- app_admins: user_id. La da de alta Jaime con SQL desde su terminal (nunca en una migración: no hay correos ni ids en el repo).
+-- app_admins (20261209175138): user_id (pk, cascade). Cada quien lee solo su fila (así la app sabe si es admin); sin grants
+--   de escritura. La da de alta Jaime con SQL desde su terminal (nunca en una migración: no hay correos ni ids en el repo).
+-- admin_audit: admin_id (set null), action ∈ block | unblock | delete, target_id (sin FK: sobrevive al borrado), at.
+--   RLS sin grants ni políticas: la escribe el servidor (db-js) tras cada acción.
+-- admin_metrics(): security definer, search_path vacío; exige fila en app_admins y devuelve solo conteos (cuentas, altas
+--   por día en 14 d, con onboarding, con memoria tocada en 7 d). Turnos, demo y fotos se agregan en H2.
 -- user_quota (H2, con /api/turn): user_id, fecha, turnos, fotos. Tope diario por cuenta (USER_DAILY_TURN_CAP, USER_DAILY_PHOTO_CAP).
 -- Bloqueo de cuentas: `banUser` / `unbanUser` del admin del backend (sin tabla propia).
 -- push_subscriptions: user_id, endpoint, keys (p256dh, auth), created_at; política "own rows".
@@ -87,7 +92,7 @@ create table public.memory_docs (
 | `POST /api/onboarding` | Sesión + JSON same-origin (`Sec-Fetch-Site`) | B1 y B3–B5 en `profile_rules` (como el usuario, con versión); después B2 y B6 en `consents` (servidor, con `now()`). Sin una fila en `consents` con la versión vigente del aviso no se puede capturar |
 | `POST /api/events` | Sesión | Registra eventos de interacción (lote, máx. 20; solo tipos de la lista blanca) |
 | `GET /api/learned` · `POST /api/learned/:id/accept` · `DELETE /api/learned/:id` | Sesión | "Lo que aprendí de ti": ver, aceptar u olvidar |
-| `GET /api/admin/metrics` · `POST /api/admin/users/:id/block` · `DELETE /api/admin/users/:id` · `PATCH /api/admin/settings` | Sesión + fila en `app_admins` | Panel admin: solo agregados y gestión de cuentas (§11) |
+| `POST /api/admin/users` | Sesión + fila en `app_admins` + JSON same-origin | Buscar una cuenta por correo exacto (solo estado: activa o bloqueada, y fecha de alta) y bloquearla, desbloquearla o borrarla (borrar pide el correo dos veces). No actúa sobre la propia cuenta. Cada cambio queda en `admin_audit`. Las métricas las lee el navegador con `rpc('admin_metrics')`, sin ruta de servidor (§11). `PATCH /api/admin/settings` llega con los topes de H2 |
 | `GET /api/health` | Público | `select 1` a Postgres con `@aws-amplifygen3/db-js` (relay, sin Data API) → 200 / 503. Sin datos de usuario |
 
 Todas validan con zod, responden sin trazas internas y registran con `lib/log.ts` sin contenido del usuario.

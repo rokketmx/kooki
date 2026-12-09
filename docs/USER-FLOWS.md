@@ -115,9 +115,11 @@ Aceptación: el recorrido completo funciona con el backend pausado y con Bedrock
 
 | Puede | Cómo |
 |---|---|
-| Bloquear o desbloquear una cuenta (abuso) | `/admin/users` por correo |
-| Borrar una cuenta a petición del titular (derechos ARCO) | Misma pantalla, con reconfirmación |
-| Cambiar topes de demo y por usuario, y la retención de fotos | `/admin/settings` (la retención también se aplica con `scripts/set-photo-retention.sh`) |
+| Bloquear o desbloquear una cuenta (abuso) | `/admin` → Cuentas → buscar por correo exacto (H1e) |
+| Borrar una cuenta a petición del titular (derechos ARCO) | Misma pantalla: escribir el correo otra vez (H1e). No puede hacerlo sobre su propia cuenta |
+| Cambiar topes de demo y por usuario, y la retención de fotos | `/admin/settings` (H2, con los topes; la retención también se aplica con `scripts/set-photo-retention.sh`) |
+
+Desde H1e, `/admin` muestra cuentas en total, altas por día (14 días), con onboarding y con memoria tocada en 7 días. Turnos de IA, de demo y fotos llegan con H2. Quien no es admin ve "Esta página no está disponible para tu cuenta.".
 
 ## 11. Flujo I · Casa, hijos y escuela (Lucía) ⭐
 

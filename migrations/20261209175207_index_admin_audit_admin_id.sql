@@ -1,0 +1,1 @@
+create index admin_audit_admin_id_idx on public.admin_audit (admin_id);

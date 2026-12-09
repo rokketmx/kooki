@@ -16,6 +16,12 @@
 - H1b: `lib/auth/server.ts` (`createServerAuth` + Data API con el JWT del usuario, sin `service_role`).
 - H1b: aviso `/privacy` en/es (`2026-12-v1`, borrador en revisión legal, contacto hola@axxis4.dev) y link en el pie.
 - H1b: pruebas de schema, escritura y ruta; RLS de `consents`; e2e A2b + B de Lucía.
+- H1c: Mi memoria (`/app/memory`): ver cada doc, corregir textos, borrar con segundo toque, ver JSON y exportar (`GET /api/export`, docs + consentimiento).
+- H1c: Ajustes (`/app/settings`): cambiar las respuestas del onboarding y borrar la cuenta escribiendo BORRAR/DELETE (`DELETE /api/account`, cascada).
+- H1c: `PATCH|DELETE /api/memory/:doc/:id` y `PATCH /api/memory/profile_rules`; esquemas zod estrictos de los 9 docs (`DOC_SCHEMAS`) y campos editables (`EDITABLE`).
+- H1c: `lib/http/json-request.ts` (same-origin JSON, tope en bytes, sesión, respuesta de escritura); e2e F de Lucía; prueba RLS del camino de escritura.
+- H1d: demo de Alex en `/demo` sin backend (IndexedDB, seed es/en con fechas relativas, re-siembra diaria, "Empezar de nuevo"); "Probar la demo" en la landing; e2e A2a con el backend cortado.
+- H1e: panel `/admin` (solo conteos por `admin_metrics()`, buscar por correo, bloquear, desbloquear y borrar con auditoría previa en `admin_audit`); migraciones `app_admins` y `admin_audit`; RLS, unitarias y e2e H.
 
 ### Changed
 - Revisión del producto: Mi memoria, ¿Por qué?, nutrición sin calorías por defecto, desglose con contexto, push diario (extra) y nuevo pitch.
@@ -24,6 +30,9 @@
 - Licencia cambiada de MIT a AGPL-3.0-only.
 - ARCHITECTURE: ids de usuario `text`, bloqueo con `banUser` (sin `account_flags`), `user_quota` pasa a H2.
 - Esquema `profile_rules`: `focus` con las 6 opciones de B3; los consentimientos salen del documento y van a `consents`.
+- `writeDoc` acepta cualquier doc y reporta `missing`/`invalid`; `/api/onboarding` usa los helpers compartidos.
+- Landing: "Probar la demo" es el botón principal; "Iniciar sesión" pasa a enlace.
+- Playwright corre con 2 workers (el auth local responde 502 con más inicios de sesión en paralelo).
 
 ### Fixed
 - Tope de registros por IP: usa la dirección del visitante (entrada `len − 4` de X-Forwarded-For) y no la salida de Amplify que todos comparten.
