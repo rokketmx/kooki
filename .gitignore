@@ -53,3 +53,7 @@ Thumbs.db
 *.bak
 *.orig
 *.log
+/.amplify/
+
+.secrets/
+/amplify.local.json
