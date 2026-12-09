@@ -292,7 +292,13 @@
       "signups": "Sign-ups per day (14 days)",
       "signupDay": "{day}: {count}",
       "noSignups": "No sign-ups in 14 days.",
-      "later": "AI turns, demo turns and photos will show up here later.",
+      "today": "Today (UTC)",
+      "capsReset": "Caps reset at 00:00 UTC.",
+      "turns_today": "AI turns (accounts)",
+      "demo_turns_today": "Demo turns",
+      "demo_sessions_today": "Demo sessions opened",
+      "photos_stored": "Photos stored now (deleted after 30 days)",
+      "ofCap": "{count} of {cap}",
       "planUsage": "Plan usage in the Amplify console"
     },
     "accounts": {

@@ -45,7 +45,21 @@ describe("admin_metrics()", () => {
   it("gives an admin counts only", async () => {
     const { data, error } = await admin.client.rpc("admin_metrics");
     expect(error).toBeNull();
-    expect(Object.keys(data as object).sort()).toEqual(["active_7d", "onboarded", "signups_by_day", "users_total"]);
+    expect(Object.keys(data as object).sort()).toEqual([
+      "active_7d",
+      "demo_sessions_today",
+      "demo_turns_cap",
+      "demo_turns_today",
+      "onboarded",
+      "photos_stored",
+      "signups_by_day",
+      "turns_cap",
+      "turns_today",
+      "users_total",
+    ]);
+    for (const [key, value] of Object.entries(data as object)) {
+      if (key !== "signups_by_day") expect(Number.isInteger(value), key).toBe(true);
+    }
     const metrics = data as { users_total: number; active_7d: number; signups_by_day: { day: string; count: number }[] };
     expect(metrics.users_total).toBeGreaterThanOrEqual(2);
     expect(metrics.active_7d).toBeGreaterThanOrEqual(1);

@@ -48,6 +48,11 @@ test("H: the admin sees counts, blocks, unblocks and deletes an account", async 
   await expect(page.getByRole("heading", { name: "Números" })).toBeVisible();
   await expect(page.getByText("Cuentas en total")).toBeVisible();
   await expect(page.getByText("Con onboarding")).toBeVisible();
+  // Today's usage, each count next to its cap from app_settings.
+  await expect(page.getByRole("heading", { name: "Hoy (UTC)" })).toBeVisible();
+  await expect(page.getByRole("definition").filter({ hasText: /^\d+ de 400$/ })).toBeVisible();
+  await expect(page.getByRole("definition").filter({ hasText: /^\d+ de 500$/ })).toBeVisible();
+  await expect(page.getByText("Fotos guardadas ahora (se borran a los 30 días)")).toBeVisible();
 
   await page.getByLabel("Correo de la cuenta").fill(targetEmail);
   await page.getByRole("button", { name: "Buscar" }).click();

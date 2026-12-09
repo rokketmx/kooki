@@ -121,9 +121,9 @@ Aceptación: el recorrido completo funciona con el backend pausado y con Bedrock
 |---|---|
 | Bloquear o desbloquear una cuenta (abuso) | `/admin` → Cuentas → buscar por correo exacto (H1e) |
 | Borrar una cuenta a petición del titular (derechos ARCO) | Misma pantalla: escribir el correo otra vez (H1e). No puede hacerlo sobre su propia cuenta |
-| Cambiar topes de demo y por usuario, y la retención de fotos | `/admin/settings` (H2, con los topes; la retención también se aplica con `scripts/set-photo-retention.sh`) |
+| Cambiar topes de demo y por usuario, y la retención de fotos | Los topes viven en `app_settings` y aplican al siguiente turno, sin deploy. Por ahora se cambian con SQL desde la terminal; `/admin/settings` para editarlos llega en H2c·4. La retención se aplica con `scripts/set-photo-retention.sh` |
 
-Desde H1e, `/admin` muestra cuentas en total, altas por día (14 días), con onboarding y con memoria tocada en 7 días. Turnos de IA, de demo y fotos llegan con H2. Quien no es admin ve "Esta página no está disponible para tu cuenta.".
+Desde H1e, `/admin` muestra cuentas en total, altas por día (14 días), con onboarding y con memoria tocada en 7 días. Desde H2c·3 también muestra las fotos guardadas ahora (se borran a los 30 días) y "Hoy (UTC)", el día con el que se reinician los topes: turnos de IA de las cuentas y turnos del demo, cada uno contra su tope ("37 de 500"), y sesiones del demo abiertas. Quien no es admin ve "Esta página no está disponible para tu cuenta.".
 
 ## 11. Flujo I · Casa, hijos y escuela (Lucía) ⭐
 

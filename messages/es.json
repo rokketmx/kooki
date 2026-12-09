@@ -292,7 +292,13 @@
       "signups": "Altas por día (14 días)",
       "signupDay": "{day}: {count}",
       "noSignups": "Sin altas en 14 días.",
-      "later": "Turnos de IA, turnos de demo y fotos aparecerán aquí más adelante.",
+      "today": "Hoy (UTC)",
+      "capsReset": "Los topes se reinician a las 00:00 UTC.",
+      "turns_today": "Turnos de IA (cuentas)",
+      "demo_turns_today": "Turnos del demo",
+      "demo_sessions_today": "Sesiones del demo abiertas",
+      "photos_stored": "Fotos guardadas ahora (se borran a los 30 días)",
+      "ofCap": "{count} de {cap}",
       "planUsage": "Uso del plan en la consola de Amplify"
     },
     "accounts": {

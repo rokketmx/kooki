@@ -24,7 +24,7 @@ Lo usan los jueces y el sistema de evaluación por IA. **Nunca debe mostrar un e
 - Tono: máximo 1 pregunta y 1 acción; sin promesas de "te recuerdo" (llegan con el push).
 
 ## Topes de gasto
-- `DEMO_SESSION_TURN_CAP` (20) por sesión (`demo_sessions`, 24 h, máximo 3 sesiones nuevas por hora y 6 al día por IP) y `DEMO_DAILY_TURN_CAP` (500) global en `daily_usage`.
+- `demo_session_turn_cap` (20, en `app_settings`) por sesión (`demo_sessions`, 24 h, máximo 3 sesiones nuevas por hora y 6 al día por IP) y `demo_daily_turn_cap` (500) global en `daily_usage`.
 - Si el backend no responde (pausado): falla cerrado → `/api/demo/turn` responde `mode: "scripted"` y el navegador usa las respuestas guionizadas.
 - `/api/demo/turn` devuelve los docs ya aplicados (no `state_updates`): el navegador solo los guarda en IndexedDB.
 - Fotos de demo: botones "Usar la circular de ejemplo" y "Usar el plato de ejemplo" (`public/demo/meal.jpg`, ilustración propia; se puede cambiar por una foto propia) para que el juez no necesite cámara.
