@@ -125,7 +125,7 @@
           "name": "El nombre o apodo que elijas.",
           "answers": "Tus respuestas del inicio: en qué te ayuda primero, a qué hora arranca tu día y qué te agobia.",
           "captures": "Lo que capturas: listas, seguimientos, eventos, quehaceres, ideas y comidas.",
-          "photos": "Fotos de comida, solo si las tomas.",
+          "photos": "Fotos que tomes (comidas o circulares de la escuela), solo si las tomas. De una circular kooki saca solo el evento, nunca nombres.",
           "usage": "Metadatos de uso (qué tipo de acción y cuándo, nunca su contenido), para que kooki aprenda tu ritmo."
         }
       },
@@ -147,7 +147,7 @@
       },
       "retention": {
         "title": "Cuánto tiempo se guardan",
-        "body": "Fotos de comida: 30 días. Metadatos de uso: 30 días. Todo lo demás: hasta que lo borres o borres tu cuenta."
+        "body": "Fotos: 30 días. Metadatos de uso: 30 días. Todo lo demás: hasta que lo borres o borres tu cuenta."
       },
       "rights": {
         "title": "Tus derechos",
@@ -175,6 +175,8 @@
     "delete": "Borrar",
     "deleteItem": "Borrar: {item}",
     "confirmDelete": "Sí, borrar",
+    "photo": "Ver foto",
+    "photoOf": "Ver foto: {item} (se abre en otra pestaña)",
     "docs": {
       "profile_rules": "Tu perfil",
       "groceries": "Súper",
@@ -330,9 +332,12 @@
     "send": "Guardar",
     "sending": "Guardando…",
     "thinking": "Ordenando lo que escribiste…",
+    "readingPhoto": "Leyendo tu foto… tarda unos segundos.",
     "nextAction": "Siguiente: {title} · {minutes} min",
     "why": "¿Por qué me preguntas esto?",
     "parked": "Lo guardé en tus ideas estacionadas. Lo ordenamos después, sin prisa.",
+    "photoUnread": "No pude leer la foto ahora. Sigue aquí para intentarlo otra vez.",
+    "photoUnreadTextParked": "Guardé tu texto. La foto no la pude leer ahora: sigue aquí para intentarlo otra vez.",
     "partlySaved": "Una parte no se guardó. Puedes revisarlo en Mi memoria.",
     "archived": "{count, plural, one {Archivé 1 cosa. La encuentras en <link>Mi memoria</link>, en Archivado.} other {Archivé # cosas. Las encuentras en <link>Mi memoria</link>, en Archivado.}}",
     "evidence": {
@@ -356,8 +361,19 @@
     "errors": {
       "dailyCap": "Por hoy ya no caben más capturas. Tu texto sigue aquí; mañana seguimos.",
       "unavailable": "No pude conectar ahora. Tu texto sigue aquí para intentarlo otra vez.",
-      "invalid": "Eso no me quedó claro. Puedes escribirlo de otra forma."
+      "invalid": "Eso no me quedó claro. Puedes escribirlo de otra forma.",
+      "photoCap": "Por hoy ya no caben más fotos. Puedes escribirlo; mañana seguimos con fotos.",
+      "invalidPhoto": "No pude usar esa foto. Prueba con otra.",
+      "unreadable": "No pude abrir esa foto. Prueba con otra.",
+      "unreadableKept": "No pude abrir esa foto. Sigue la que tenías; puedes probar con otra."
     },
-    "freeTime": "Tienes {minutes} min libres antes de lo siguiente."
+    "freeTime": "Tienes {minutes} min libres antes de lo siguiente.",
+    "photo": {
+      "add": "Añadir foto",
+      "change": "Cambiar foto",
+      "remove": "Quitar foto",
+      "alt": "La foto que vas a guardar",
+      "preparing": "Preparando la foto…"
+    }
   }
 }

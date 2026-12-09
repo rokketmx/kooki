@@ -12,12 +12,14 @@ import { PROMPT_VERSION, SYSTEM_PROMPT } from "./system-prompt";
 
 // One Converse call per turn (no SDK retries: the only retry is the one below, so a turn makes at
 // most 2 calls of 8 s each) with the apply_turn tool forced (CLAUDE §6). Credentials come from the
-// Bedrock integration's role: the app holds no AWS keys. If the output doesn't fit the schema, the
+// Bedrock integration's role: the app holds no AWS keys. A turn with a photo gets 12 s per call. If the output doesn't fit the schema, the
 // model gets one retry with the validation error; after that the caller falls back.
 
 // Fixed. 8 updates plus a 400-character reply in Spanish fit; a cut-off answer counts as invalid.
 const MAX_TOKENS = 900;
 const TIMEOUT_MS = 8_000;
+// Reading a photo takes the model longer.
+const PHOTO_TIMEOUT_MS = 12_000;
 
 let client: BedrockRuntimeClient | null = null;
 function bedrock(): BedrockRuntimeClient {
@@ -59,11 +61,16 @@ async function converse({ messages, signal }: Call): Promise<ContentBlock.ToolUs
 
 export type ModelResult = { ok: true; output: ApplyTurnOutput } | { ok: false; reason: "invalid" | "unavailable" };
 
-export async function runTurn(userMessage: string): Promise<ModelResult> {
-  const messages: Message[] = [{ role: "user", content: [{ text: userMessage }] }];
+// `photo` is a cleaned JPEG (lib/photos/jpeg.ts). It goes to the model as bytes; no S3 link ever does.
+export async function runTurn(userMessage: string, photo?: Uint8Array): Promise<ModelResult> {
+  const content: ContentBlock[] = photo
+    ? [{ image: { format: "jpeg", source: { bytes: photo } } }, { text: userMessage }]
+    : [{ text: userMessage }];
+  const messages: Message[] = [{ role: "user", content }];
+  const timeout = photo ? PHOTO_TIMEOUT_MS : TIMEOUT_MS;
   try {
     for (let attempt = 0; attempt < 2; attempt++) {
-      const toolUse = await converse({ messages, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      const toolUse = await converse({ messages, signal: AbortSignal.timeout(timeout) });
       if (!toolUse) {
         log.warn("turn.model_no_tool", { attempt, prompt: PROMPT_VERSION });
         return { ok: false, reason: "invalid" };

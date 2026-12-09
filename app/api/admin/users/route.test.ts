@@ -7,6 +7,8 @@ const admin = { listUsers: vi.fn(), banUser: vi.fn(), unbanUser: vi.fn(), delete
 vi.mock("@/lib/auth/server", () => ({ signedInUser }));
 vi.mock("@/lib/auth/admin", () => ({ authAdmin: () => admin }));
 vi.mock("@/lib/admin/audit", () => ({ recordAdminAction, isAdmin }));
+const deleteUserPhotos = vi.fn();
+vi.mock("@/lib/photos/store", () => ({ deleteUserPhotos }));
 vi.mock("@/lib/log", () => ({ log: { error: vi.fn(), info: vi.fn() } }));
 
 const { POST } = await import("./route");
@@ -31,6 +33,7 @@ describe("POST /api/admin/users", () => {
     isAdmin.mockReset().mockResolvedValue(false);
     admin.listUsers.mockReset().mockResolvedValue({ data: { users: [TARGET], total: 1 }, error: null });
     for (const fn of [admin.banUser, admin.unbanUser, admin.deleteUser]) fn.mockReset().mockResolvedValue({ data: {}, error: null });
+    deleteUserPhotos.mockReset().mockResolvedValue(0);
   });
 
   it("finds an account by exact email and shows only its status", async () => {
@@ -47,6 +50,8 @@ describe("POST /api/admin/users", () => {
     expect(admin.unbanUser).toHaveBeenCalledWith({ userId: "u2" });
     expect((await post({ email: TARGET.email, action: "delete", confirm_email: TARGET.email })).status).toBe(200);
     expect(admin.deleteUser).toHaveBeenCalledWith({ userId: "u2" });
+    expect(deleteUserPhotos).toHaveBeenCalledTimes(1);
+    expect(deleteUserPhotos).toHaveBeenCalledWith("u2");
     expect(recordAdminAction.mock.calls).toEqual([
       ["me", "block", "u2"],
       ["me", "unblock", "u2"],

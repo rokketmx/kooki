@@ -44,6 +44,14 @@ describe("runTurn", () => {
     expect(send.mock.calls[0][1].abortSignal).toBeInstanceOf(AbortSignal);
   });
 
+  it("sends a photo as JPEG bytes before the text", async () => {
+    send.mockResolvedValue(toolUse(VALID));
+    const photo = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+    await runTurn("<input>\"\"</input>", photo);
+    const { input } = send.mock.calls[0][0] as { input: { messages: { content: unknown[] }[] } };
+    expect(input.messages[0].content).toEqual([{ image: { format: "jpeg", source: { bytes: photo } } }, { text: "<input>\"\"</input>" }]);
+  });
+
   it("retries once with the validation error, then gives up", async () => {
     send.mockResolvedValueOnce(toolUse({ intent: "nope" })).mockResolvedValueOnce(toolUse(VALID));
     expect(await runTurn("x")).toMatchObject({ ok: true });

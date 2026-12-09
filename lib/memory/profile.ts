@@ -1,7 +1,7 @@
 // profile_rules values the browser needs too (no zod here, so it stays out of the client bundle).
 
 // Bump when /privacy changes in substance: everyone is asked for consent again on their next visit.
-export const PRIVACY_VERSION = "2026-12-v1";
+export const PRIVACY_VERSION = "2026-12-v2";
 
 export const FOCUS = ["work", "groceries", "home", "kids_school", "meals", "ideas"] as const;
 export const OVERWHELM = ["long_lists", "starting", "forgetting", "all"] as const;

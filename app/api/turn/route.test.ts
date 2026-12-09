@@ -4,10 +4,14 @@ import { PRIVACY_VERSION } from "@/lib/memory/profile";
 const signedInUser = vi.fn();
 const writeDoc = vi.fn();
 const takeTurn = vi.fn();
+const takePhoto = vi.fn();
 const runTurn = vi.fn();
+const storePhoto = vi.fn();
+const discardPhoto = vi.fn();
 vi.mock("@/lib/auth/server", () => ({ signedInUser }));
 vi.mock("@/lib/memory/write", () => ({ writeDoc }));
-vi.mock("@/lib/quota", () => ({ takeTurn }));
+vi.mock("@/lib/quota", () => ({ takeTurn, takePhoto }));
+vi.mock("@/lib/photos/store", () => ({ storePhoto, discardPhoto }));
 vi.mock("@/lib/ai/bedrock", () => ({ runTurn }));
 vi.mock("@/lib/log", () => ({ log: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 
@@ -19,6 +23,17 @@ const PROFILE = {
   meal_gap_hours: 5, followup_hours: 36, locale: "es", tz: "America/Mexico_City", push_enabled: false, push_hour: 8, low_energy: false,
 };
 const CONSENT = { adult_confirmed_at: "2026-12-01T00:00:00Z", sensitive_consent_at: "2026-12-01T00:00:00Z", privacy_version: PRIVACY_VERSION };
+const PHOTO_KEY = "photos/00000000-0000-4000-8000-0000000000ff.jpg";
+// A minimal JPEG with an EXIF segment ("Exif\0\0GPS") the server has to strip.
+const segment = (marker: number, body: number[]) => [0xff, marker, 0x00, body.length + 2, ...body];
+const JPEG = new Uint8Array([
+  0xff, 0xd8,
+  ...segment(0xe1, [0x45, 0x78, 0x69, 0x66, 0x00, 0x00, 0x47, 0x50, 0x53]),
+  ...segment(0xdb, [0x00, 0x01]),
+  ...segment(0xda, [0x01, 0x01, 0x00]),
+  0x12, 0x34, 0xff, 0xd9,
+]);
+const PHOTO = Buffer.from(JPEG).toString("base64");
 const GROCERIES = { items: [{ id: ID, name: "Café", purchases: ["2026-11-08", "2026-11-22"], avg_cycle_days: 14, status: "ok" }] };
 
 let consent: unknown;
@@ -71,6 +86,9 @@ describe("POST /api/turn", () => {
     archiveError = null;
     signedInUser.mockReset().mockResolvedValue({ userId: "u1", db });
     takeTurn.mockReset().mockResolvedValue(true);
+    takePhoto.mockReset().mockResolvedValue(true);
+    storePhoto.mockReset().mockResolvedValue(PHOTO_KEY);
+    discardPhoto.mockReset().mockResolvedValue(undefined);
     runTurn.mockReset();
     for (const key of Object.keys(written)) delete written[key];
     writeDoc.mockReset().mockImplementation(async (_db, _user, doc: string, build: (c: unknown) => unknown) => {
@@ -200,10 +218,91 @@ describe("POST /api/turn", () => {
     expect(written.groceries).toMatchObject({ items: [{ id: ID, name: "Café" }, { name: "Leche" }] });
   });
 
+  it("sends the photo without its EXIF to the model and keeps it with the meal it became", async () => {
+    runTurn.mockResolvedValue({
+      ok: true,
+      output: {
+        intent: "nutrition",
+        state_updates: [{ doc: "nutrition_log", op: "add", data: { label: "Chilaquiles" } }],
+        assistant_reply: { text: "Anotado." },
+      },
+    });
+    const body = await (await turn({ photo: PHOTO })).json();
+    expect(body).toMatchObject({ mode: "ai", saved: ["nutrition_log"] });
+    const sent = runTurn.mock.calls[0][1] as Uint8Array;
+    expect(Buffer.from(sent).includes(Buffer.from("Exif"))).toBe(false);
+    expect(storePhoto).toHaveBeenCalledWith("u1", sent);
+    expect(takePhoto).toHaveBeenCalledWith("u1", expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
+    const meals = Object.values((written.nutrition_log as { days: Record<string, { meals: unknown[] }> }).days)[0].meals;
+    expect(meals).toMatchObject([{ label: "Chilaquiles", source: "photo", photo_key: PHOTO_KEY }]);
+  });
+
+  it("takes the photo back when its meal couldn't be saved", async () => {
+    writeDoc.mockResolvedValue("conflict");
+    runTurn.mockResolvedValue({
+      ok: true,
+      output: {
+        intent: "nutrition",
+        state_updates: [{ doc: "nutrition_log", op: "add", data: { label: "Sopa" } }],
+        assistant_reply: { text: "Anotado." },
+      },
+    });
+    await turn({ photo: PHOTO });
+    expect(storePhoto).toHaveBeenCalled();
+    expect(discardPhoto).toHaveBeenCalledWith(PHOTO_KEY);
+  });
+
+  it("doesn't keep a photo that didn't become a meal", async () => {
+    runTurn.mockResolvedValue({
+      ok: true,
+      output: {
+        intent: "idea",
+        state_updates: [{ doc: "parking_lot", op: "add", data: { text: "Vender kits" } }],
+        assistant_reply: { text: "Anotado." },
+      },
+    });
+    await turn({ text: "idea", photo: PHOTO });
+    expect(storePhoto).not.toHaveBeenCalled();
+  });
+
+  it("still files the meal when the photo can't be stored", async () => {
+    storePhoto.mockRejectedValue(new Error("s3"));
+    runTurn.mockResolvedValue({
+      ok: true,
+      output: {
+        intent: "nutrition",
+        state_updates: [{ doc: "nutrition_log", op: "add", data: { label: "Torta" } }],
+        assistant_reply: { text: "Anotado." },
+      },
+    });
+    const body = await (await turn({ photo: PHOTO })).json();
+    expect(body).toMatchObject({ saved: ["nutrition_log"] });
+    const meals = Object.values((written.nutrition_log as { days: Record<string, { meals: unknown[] }> }).days)[0].meals;
+    expect(meals).toEqual([expect.not.objectContaining({ photo_key: expect.anything() })]);
+  });
+
+  it("keeps nothing of a photo the model couldn't read, and parks only the text", async () => {
+    runTurn.mockResolvedValue({ ok: false, reason: "unavailable" });
+    expect(await (await turn({ photo: PHOTO })).json()).toEqual({ mode: "parked", parked: false, photo_unread: true });
+    expect(writeDoc).not.toHaveBeenCalled();
+    expect(await (await turn({ text: "torta", photo: PHOTO })).json()).toEqual({ mode: "parked", parked: true, photo_unread: true });
+    expect(storePhoto).not.toHaveBeenCalled();
+  });
+
+  it("refuses a photo that isn't a JPEG, an empty capture and a day over the photo cap", async () => {
+    expect((await turn({ photo: Buffer.from("GIF89a").toString("base64") })).status).toBe(400);
+    expect((await turn({ text: "  " })).status).toBe(400);
+    takePhoto.mockResolvedValue(false);
+    const capped = await turn({ photo: PHOTO });
+    expect(capped.status).toBe(429);
+    expect(await capped.json()).toEqual({ error: "photo_cap" });
+    expect(takeTurn).not.toHaveBeenCalled();
+  });
+
   it("parks the capture when the model is unavailable", async () => {
     runTurn.mockResolvedValue({ ok: false, reason: "unavailable" });
     const body = await (await turn({ text: "comprar pilas para el control" })).json();
-    expect(body).toEqual({ mode: "parked", parked: true });
+    expect(body).toEqual({ mode: "parked", parked: true, photo_unread: false });
     expect(written.parking_lot).toMatchObject({ ideas: [{ text: "comprar pilas para el control" }] });
   });
 

@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { PRIVACY_VERSION } from "@/lib/memory/profile";
 
 // SQL on the local stack as the table owner (`aws amplifygen3 local db query`), for seeding rows the
 // way server code writes them. Test-only: ids are checked before they go into the statement.
@@ -19,8 +20,13 @@ export function grantAdmin(userId: string): void {
 export function seedConsent(userId: string): void {
   localSql(
     `insert into public.consents (user_id, adult_confirmed_at, sensitive_consent_at, privacy_version)
-     values ('${safeId(userId)}', now(), now(), '2026-12-v1')`,
+     values ('${safeId(userId)}', now(), now(), '${PRIVACY_VERSION}')`,
   );
+}
+
+export function seedPhoto(userId: string, id: string): void {
+  if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("unexpected photo id shape");
+  localSql(`insert into public.photos (id, user_id) values ('${id}', '${safeId(userId)}')`);
 }
 
 export function seedAudit(adminId: string): void {

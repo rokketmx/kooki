@@ -3,7 +3,8 @@ import { createServerAdmin } from "@aws-amplifygen3/auth-js/server";
 import { expect, test } from "@playwright/test";
 
 // Lucía's phone (iPhone SE). USER-FLOWS C, fallback path: the model can't be reached (the e2e server
-// runs with a model id that doesn't exist), so the capture is parked and nothing she typed is lost.
+// runs with a model id that doesn't exist), so the capture is parked and nothing she typed is lost;
+// a photo nobody could read isn't kept, and stays in the box to try again.
 const admin = createServerAdmin({ baseUrl: "http://localhost:3001/auth" });
 const email = `e2e-lucia-c-${randomUUID()}@kooki.invalid`;
 const password = "e2e-lucia-password";
@@ -15,7 +16,7 @@ test.afterAll(async () => {
   if (user) await admin.deleteUser({ userId: user.id });
 });
 
-test("C: with the model unavailable, Lucía's capture lands in her parked ideas", async ({ page }) => {
+test("C: with the model unavailable, Lucía's text lands in her parked ideas and her photo stays in the box", async ({ page }) => {
   test.setTimeout(90_000);
   await admin.createUser({ email, password, name: "kooki" });
 
@@ -47,6 +48,30 @@ test("C: with the model unavailable, Lucía's capture lands in her parked ideas"
 
   await expect(page.getByText("Lo guardé en tus ideas estacionadas. Lo ordenamos después, sin prisa.")).toBeVisible();
   await expect(box).toHaveValue("");
+
+  // A photo of the flyer, with no text: the model can't read it, so nothing is kept and the photo
+  // stays in the box. The JPEG is drawn in the page, so the repo holds no test images.
+  const jpeg = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1600;
+    canvas.height = 1200;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "#f5e6c8";
+    ctx.fillRect(0, 0, 1600, 1200);
+    ctx.fillStyle = "#222";
+    ctx.font = "80px sans-serif";
+    ctx.fillText("Festival viernes 13", 100, 300);
+    return canvas.toDataURL("image/jpeg", 0.9).split(",")[1];
+  });
+  await page.locator('input[type="file"]').setInputFiles({ name: "circular.jpg", mimeType: "image/jpeg", buffer: Buffer.from(jpeg, "base64") });
+  await expect(page.getByRole("img", { name: "La foto que vas a guardar" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cambiar foto" })).toBeVisible();
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByText("No pude leer la foto ahora. Sigue aquí para intentarlo otra vez.")).toBeVisible();
+  await expect(page.getByRole("img", { name: "La foto que vas a guardar" })).toBeVisible();
+  await page.getByRole("button", { name: "Quitar foto" }).click();
+  await expect(page.getByRole("img", { name: "La foto que vas a guardar" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Añadir foto" })).toBeFocused();
 
   await page.getByRole("link", { name: "Mi memoria" }).click();
   await expect(page.getByRole("heading", { name: "Ideas estacionadas" })).toBeVisible();

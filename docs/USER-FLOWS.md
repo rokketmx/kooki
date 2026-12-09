@@ -65,6 +65,8 @@ Al terminar no hay tutorial: va directo a la primera captura con un placeholder 
 
 Aceptación: de la primera captura a la Now Card, < 8 s con Bedrock; si falla, respuesta segura y la captura queda guardada en `parking_lot`.
 
+**Con foto (H2b):** "Añadir foto" junto a Guardar (cámara o galería). La foto se recodifica en el teléfono (sin EXIF ni GPS) y se ve en miniatura con "Quitar foto"; el texto es opcional. Si es un plato, se anota la comida y la foto queda 30 días ("Ver foto" en Mi memoria). Si el modelo no puede leerla: *"No pude leer la foto ahora. Sigue aquí para intentarlo otra vez."*, la foto se queda en la caja y no se guarda nada de ella; el texto, si había, se estaciona. Tope de 20 fotos al día, sin culpa.
+
 ## 6. Flujo D · Primeros días
 
 | Día | Situación | Qué hace kooki | Mecánica |
@@ -94,6 +96,7 @@ Aceptación: de la primera captura a la Now Card, < 8 s con Bedrock; si falla, r
 | Corregir el perfil (nombre, foco, hora, qué agobia) | Mi memoria → Tu perfil → "Cambiar en Ajustes" | Mismas opciones que el onboarding; los consentimientos no se tocan |
 | Borrar un dato o un aprendizaje | Mi memoria → Borrar → "¿Borrar «…»?" → Sí, borrar | Se borra; si era evidencia de una pista, la pista desaparece |
 | Recuperar lo que archivó el asistente | Mi memoria → Archivado (plegado) → Recuperar · o Borrar para siempre → "¿Borrar «…» para siempre?" → Sí | Vuelve a su lista (si ya estaba, no se duplica; si el doc ya no tiene espacio, lo dice sin borrar nada). Tras un turno que archivó algo, la captura avisa en una línea dónde encontrarlo |
+| Ver la foto de una comida | Mi memoria → Comidas → Ver foto | Se abre en otra pestaña con un enlace que dura 5 min; solo la dueña puede abrirla |
 | Exportar | Mi memoria → Exportar | JSON con todos sus docs, lo archivado y su registro de consentimiento |
 | Cambiar tono, hora, nutrición (`meals`/`calories`) o push | Ajustes | Efecto inmediato |
 | Borrar cuenta | Ajustes → Borrar cuenta → escribir BORRAR (DELETE en inglés) | Filas, eventos, fotos y suscripción de push eliminadas (cascada); sesión cerrada y vuelta a la landing |
