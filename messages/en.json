@@ -160,6 +160,7 @@
     }
   },
   "Memory": {
+    "chore": "Last time: {last}{every, plural, =0 {} one {. You usually do it every day} other {. You usually do it every # days}}.",
     "title": "My memory",
     "back": "Back to home",
     "loading": "Loading your memory…",
@@ -355,6 +356,7 @@
       "bring": "Noted: for {title}, {in_days, plural, =0 {today} =1 {tomorrow} other {{day}}}, you need to bring {bring}."
     },
     "why": "Why are you asking me this?",
+    "notNow": "Not now",
     "parked": "I saved it in your parked ideas. We'll sort it later, no rush.",
     "photoUnread": "I couldn't read the photo just now. It's still here so you can try again.",
     "photoUnreadTextParked": "I saved your text. I couldn't read the photo just now: it's still here so you can try again.",
@@ -421,5 +423,14 @@
       "removed": "I removed {title}.",
       "failed": "I couldn't save that just now. You can try again, or later in My memory."
     }
+  },
+  "Today": {
+    "title": "Today",
+    "event": "{title} at {start}",
+    "eventOf": "{member}'s {title} at {start}",
+    "leave": "leave at {leave_at}",
+    "bring": "bring {bring}",
+    "payment": "{title} payment (${amount, number}): {in_days, plural, =0 {today} other {tomorrow}}",
+    "chore": "{name}: last time was {last}"
   }
 }

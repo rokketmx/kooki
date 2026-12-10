@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { routing } from "@/i18n/routing";
-import { EDITABLE, type ItemDoc, type MemoryDoc } from "./docs";
+import { EDITABLE, MEMORY_DOCS, type ItemDoc, type MemoryDoc } from "./docs";
 import { DAY_START_HOURS, FOCUS, OVERWHELM } from "./profile";
 
 // Source of truth for the memory documents (the kooki-memoria skill mirrors it).
@@ -244,3 +244,17 @@ export function itemPatch(doc: ItemDoc) {
 
 export type DocData = { [K in MemoryDoc]: z.infer<(typeof DOC_SCHEMAS)[K]> };
 export type LoadedDocs = Partial<DocData>;
+
+// The person's documents, each validated again: a row someone wrote straight through the Data API that
+// doesn't fit its schema is left out (and never handed to the model or the day card).
+export function parseDocs(rows: readonly { doc: string; content: unknown }[]): { docs: LoadedDocs; skipped: number } {
+  const docs: Record<string, unknown> = {};
+  let skipped = 0;
+  for (const row of rows) {
+    if (!(MEMORY_DOCS as readonly string[]).includes(row.doc)) continue;
+    const parsed = DOC_SCHEMAS[row.doc as MemoryDoc].safeParse(row.content);
+    if (parsed.success) docs[row.doc] = parsed.data;
+    else skipped++;
+  }
+  return { docs: docs as LoadedDocs, skipped };
+}
