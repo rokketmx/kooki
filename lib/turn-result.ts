@@ -2,8 +2,10 @@ import type { ApplyTurnOutput, ModelDoc, StateUpdate } from "@/lib/ai/apply-turn
 import { applyToDoc, planUpdates, type ApplyContext, type Planned } from "@/lib/memory/apply";
 import { ARCHIVE_DOCS, findItem, type ArchiveDoc, type ArchivedItem } from "@/lib/memory/archive";
 import type { LoadedDocs } from "@/lib/memory/schema";
+import { clashKey, findClashes, type Clash } from "@/lib/clashes";
 import type { Hint } from "@/lib/proactive";
-import { daysBetween } from "@/lib/time";
+import { todayEvents } from "@/lib/schedule";
+import { daysBetween, minutesToClock, type LocalNow } from "@/lib/time";
 
 // The pure steps of a turn around the model call: no database, no logger, so the demo's browser can
 // play a scripted reply with the same rules as the server (ARCHITECTURE §6).
@@ -95,4 +97,35 @@ export function deadlinesFor(before: LoadedDocs["calendar_context"], written: Wr
       ? [{ kind: "bring" as const, title: event.title, date: event.date, in_days: daysBetween(today, event.date), bring: event.bring.join(", ") }]
       : []),
   ]);
+}
+
+// What this turn did to the agenda, for the Now Card (USER-FLOWS I2, I3, I6): the weekly events it
+// proposed or moved, waiting for the person's tap; the clashes it brought (not the ones that were already
+// there: those come up as the schedule_clash hint); and when to leave for the next trip today.
+// Computed by code from the documents before and after the turn.
+export type Weekly = { id: string; title: string; days: number[]; start: string; member: string | null };
+type Leave = { title: string; start: string; leave_at: string };
+export type Agenda = { weekly: Weekly[]; clashes: Clash[]; leave: Leave | null };
+export const NO_AGENDA: Agenda = { weekly: [], clashes: [], leave: null };
+
+export function agendaFor(before: LoadedDocs, written: Written, now: LocalNow): Agenda {
+  const calendar = (written.calendar_context as LoadedDocs["calendar_context"]) ?? before.calendar_context;
+  const family = (written.family as LoadedDocs["family"]) ?? before.family;
+  const nickname = (id: string | undefined) => family?.members.find((member) => member.id === id)?.nickname ?? null;
+
+  // New ones, and confirmed ones this turn moved to another day or time (they wait for a tap again).
+  const waiting = new Set((before.calendar_context?.recurring ?? []).filter((event) => event.status === "proposed").map((event) => event.id));
+  const weekly = (calendar?.recurring ?? [])
+    .filter((event) => event.status === "proposed" && !waiting.has(event.id))
+    .map((event) => ({ id: event.id, title: event.title, days: event.days, start: event.start, member: nickname(event.member_id) }));
+
+  const already = new Set(findClashes(before.calendar_context, now).map(clashKey));
+  const clashes = findClashes(calendar, now).filter((clash) => !already.has(clashKey(clash)));
+
+  // The next thing today that needs a trip (a meeting at the office needs none).
+  const next = todayEvents(calendar, now).find((event) => event.leave_minutes > 0 && event.start - event.leave_minutes > now.minutes);
+  const leave = next
+    ? { title: next.title, start: minutesToClock(next.start), leave_at: minutesToClock(next.start - next.leave_minutes) }
+    : null;
+  return { weekly, clashes, leave };
 }

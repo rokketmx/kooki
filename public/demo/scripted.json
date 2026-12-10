@@ -70,6 +70,32 @@
       "assistant_reply": { "text": "Anoté que ya comiste. Puedes cambiar el nombre en Mi memoria." }
     },
     {
+      "id": "weekly",
+      "match": ["clase de ingles", "cada semana"],
+      "intent": "school",
+      "state_updates": [
+        {
+          "doc": "calendar_context",
+          "op": "add",
+          "data": { "title": "Clase de inglés", "kind": "activity", "repeat_days": [1, 3], "start": "16:00", "member_id": "805028eb-642b-4007-8762-7129937c2b9e", "leave_minutes": 10 }
+        }
+      ],
+      "assistant_reply": { "text": "Anoté la clase de inglés de Mateo, lunes y miércoles a las 16:00. Confírmala abajo para que cuente cada semana." }
+    },
+    {
+      "id": "meeting",
+      "match": ["junta", "reunion", "llamada"],
+      "intent": "followup",
+      "state_updates": [
+        { "doc": "calendar_context", "op": "add", "data": { "title": "Llamada con Clínica Sol", "kind": "meeting", "weekday": 4, "start": "13:30" } }
+      ],
+      "assistant_reply": {
+        "text": "Anoté la llamada con Clínica Sol el jueves a las 13:30.",
+        "hint_type": "schedule_clash",
+        "question": "¿Quieres mover alguna de las dos o pedir apoyo para esa hora?"
+      }
+    },
+    {
       "id": "breakdown",
       "match": ["mas pequeno", "no puedo empezar", "no se por donde", "me abruma"],
       "intent": "breakdown",
@@ -166,6 +192,32 @@
       "intent": "nutrition",
       "state_updates": [{ "doc": "nutrition_log", "op": "add", "data": { "label": "A meal" } }],
       "assistant_reply": { "text": "I noted that you ate. You can change its name in My memory." }
+    },
+    {
+      "id": "weekly",
+      "match": ["english class", "every week"],
+      "intent": "school",
+      "state_updates": [
+        {
+          "doc": "calendar_context",
+          "op": "add",
+          "data": { "title": "English class", "kind": "activity", "repeat_days": [1, 3], "start": "16:00", "member_id": "805028eb-642b-4007-8762-7129937c2b9e", "leave_minutes": 10 }
+        }
+      ],
+      "assistant_reply": { "text": "I noted Mateo's English class, Mondays and Wednesdays at 16:00. Confirm it below so it counts every week." }
+    },
+    {
+      "id": "meeting",
+      "match": ["meeting", "call with", "appointment"],
+      "intent": "followup",
+      "state_updates": [
+        { "doc": "calendar_context", "op": "add", "data": { "title": "Call with Sol Clinic", "kind": "meeting", "weekday": 4, "start": "13:30" } }
+      ],
+      "assistant_reply": {
+        "text": "I noted the call with Sol Clinic on Thursday at 13:30.",
+        "hint_type": "schedule_clash",
+        "question": "Do you want to move one of them or get some help at that time?"
+      }
     },
     {
       "id": "breakdown",

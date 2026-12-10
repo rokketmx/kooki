@@ -242,6 +242,11 @@
       "confirmDeleteItem": "Yes, delete for good: {item}",
       "deleted": "Done: “{item}” was deleted.",
       "full": "It doesn't fit in {doc} anymore. If you delete something from that list, you can try again."
+    },
+    "weekly": {
+      "pending": "Waiting for your OK: it counts every week once you confirm it.",
+      "confirm": "Confirm",
+      "confirmItem": "Confirm {item}"
     }
   },
   "Settings": {
@@ -377,6 +382,9 @@
       },
       "school_prep": {
         "calendar_context": "{title} is tomorrow. You need to bring: {bring}."
+      },
+      "schedule_clash": {
+        "calendar_context": "{title} ({in_days, plural, =0 {today} =1 {tomorrow} other {in # days}} at {start}): with the way there and back, it takes from about {from} to {until}."
       }
     },
     "errors": {
@@ -395,6 +403,23 @@
       "remove": "Remove photo",
       "alt": "The photo you're about to save",
       "preparing": "Getting the photo ready…"
+    },
+    "leave": "For {title} at {start}, leave at {leave_at}.",
+    "clashes": {
+      "label": "What overlaps",
+      "line": "{in_days, plural, =0 {Today} =1 {Tomorrow} other {On {day}}}, {first} ({first_start}) and {second} ({second_start}) overlap."
+    },
+    "weekly": {
+      "intro": "{count, plural, one {I noted this as something that happens every week. It counts once you confirm it:} other {I noted these as things that happen every week. Each one counts once you confirm it:}}",
+      "line": "{title} · {days} at {start}",
+      "lineFor": "{title} ({member}) · {days} at {start}",
+      "confirm": "Confirm",
+      "confirmItem": "Confirm {title}",
+      "remove": "Remove",
+      "removeItem": "Remove {title}",
+      "confirmed": "Done: {title} now counts every week.",
+      "removed": "I removed {title}.",
+      "failed": "I couldn't save that just now. You can try again, or later in My memory."
     }
   }
 }

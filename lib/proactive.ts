@@ -1,3 +1,4 @@
+import { findClashes } from "./clashes";
 import { cycleOf, isDue } from "./cycles";
 import type { MemoryDoc } from "./memory/docs";
 import type { LoadedDocs } from "./memory/schema";
@@ -8,7 +9,7 @@ import { addDays, clockToMinutes, daysBetween, localNow, minutesToClock, type Lo
 // picks one hint_id and words the question. The UI builds "Why are you asking me this?" from
 // `evidence`, never from model text.
 
-export const HINT_TYPES = ["restock", "followup_due", "meal_gap", "idea_review", "chore_due", "school_prep", "payment_due"] as const;
+export const HINT_TYPES = ["restock", "followup_due", "meal_gap", "idea_review", "chore_due", "school_prep", "payment_due", "schedule_clash"] as const;
 type HintType = (typeof HINT_TYPES)[number];
 export type Evidence = { doc: MemoryDoc; id?: string; fields: Record<string, string | number> };
 export type Hint = { id: string; type: HintType; evidence: Evidence[] };
@@ -19,7 +20,7 @@ export type TurnContext = {
 };
 
 // Most urgent first; at most 2 per type and 6 in all, so the prompt stays small.
-const ORDER: readonly HintType[] = ["meal_gap", "payment_due", "school_prep", "followup_due", "restock", "chore_due", "idea_review"];
+const ORDER: readonly HintType[] = ["meal_gap", "schedule_clash", "payment_due", "school_prep", "followup_due", "restock", "chore_due", "idea_review"];
 const PER_TYPE = 2;
 const MAX_HINTS = 6;
 
@@ -95,6 +96,19 @@ function schoolPrep(docs: LoadedDocs, today: string): Candidate[] {
   });
 }
 
+// Two commitments in the coming week that can't both happen (lib/clashes.ts), the nearest first.
+function scheduleClash(docs: LoadedDocs, now: LocalNow): Candidate[] {
+  return findClashes(docs.calendar_context, now).map((clash) => ({
+    type: "schedule_clash",
+    weight: -clash.in_days,
+    evidence: [clash.first, clash.second].map(({ id, ...fields }) => ({
+      doc: "calendar_context" as const,
+      id,
+      fields: { ...fields, in_days: clash.in_days },
+    })),
+  }));
+}
+
 // Minutes since the last meal logged today or yesterday; null when nothing was logged (no data,
 // no nagging).
 function minutesSinceLastMeal(docs: LoadedDocs, now: LocalNow): number | null {
@@ -132,6 +146,7 @@ export function turnContext(docs: LoadedDocs, at: Date): TurnContext {
   const now = localNow(at, docs.profile_rules?.tz ?? "UTC");
   const candidates = [
     ...mealGap(docs, now),
+    ...scheduleClash(docs, now),
     ...paymentDue(docs, now.date),
     ...schoolPrep(docs, now.date),
     ...followupDue(docs, at),

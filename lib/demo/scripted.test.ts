@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { MODEL_DOCS } from "@/lib/ai/apply-turn";
 import { DOC_SCHEMAS, type LoadedDocs } from "@/lib/memory/schema";
 import { pickScripted, playScripted, readDemoAnswer, scriptedFile, type ScriptedEntry } from "./scripted";
+import { agendaFor } from "@/lib/turn-result";
+import { localNow } from "@/lib/time";
 import { resolveSeed } from "./seed";
 
 // Wednesday 9 Dec 2026, 12:00 local time: the seed's last meal was 5 h ago.
@@ -56,6 +58,19 @@ describe.each(["es", "en"] as const)("public/demo/scripted.json (%s)", (locale) 
     const milk = (turn.docs.groceries as LoadedDocs["groceries"])!.items.find((i) => i.id === "9f5aa45a-9373-4479-ba4c-006881196398");
     expect(milk?.status).toBe("on_list");
     expect(turn.reply.hint?.evidence[0]?.fields).toMatchObject({ name: locale === "es" ? "Café en grano" : "Coffee beans", last_purchase_days_ago: 16, avg_cycle_days: 14 });
+  });
+  it("an English class is proposed every Monday and Wednesday, waiting for a tap", () => {
+    const turn = playScripted(pickScripted(entries, { text: locale === "es" ? "Mateo tiene clase de inglés" : "Mateo has English class", photo: false }), { text: "", photo: false }, docs, NOW);
+    const agenda = agendaFor(docs, turn.docs, localNow(NOW, docs.profile_rules!.tz));
+    expect(agenda.weekly).toEqual([expect.objectContaining({ days: [1, 3], start: "16:00", member: "Mateo" })]);
+  });
+
+  it("a call on Thursday at 13:30 clashes with the pickup, and the question is about it", () => {
+    const turn = playScripted(pickScripted(entries, { text: locale === "es" ? "llamada con la clínica" : "call with the clinic", photo: false }), { text: "", photo: false }, docs, NOW);
+    const agenda = agendaFor(docs, turn.docs, localNow(NOW, docs.profile_rules!.tz));
+    expect(agenda.clashes.map((clash) => [clash.date, clash.first.start, clash.second.start])).toEqual([["2026-12-10", "13:30", "14:00"]]);
+    expect(turn.reply.hint?.type).toBe("schedule_clash");
+    expect(turn.reply.hint?.evidence.map((e) => e.fields.start)).toEqual(["13:30", "14:00"]);
   });
 });
 

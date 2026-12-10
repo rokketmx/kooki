@@ -242,6 +242,11 @@
       "confirmDeleteItem": "Sí, borrar para siempre: {item}",
       "deleted": "Listo: «{item}» se borró.",
       "full": "Ya no cabe en {doc}. Si borras algo de esa lista, puedes intentarlo otra vez."
+    },
+    "weekly": {
+      "pending": "Espera tu OK: cuenta cada semana cuando lo confirmes.",
+      "confirm": "Confirmar",
+      "confirmItem": "Confirmar {item}"
     }
   },
   "Settings": {
@@ -377,6 +382,9 @@
       },
       "school_prep": {
         "calendar_context": "Mañana es {title}. Hay que llevar: {bring}."
+      },
+      "schedule_clash": {
+        "calendar_context": "{title} ({in_days, plural, =0 {hoy} =1 {mañana} other {en # días}} a las {start}): con la ida y la vuelta, te ocupa más o menos de {from} a {until}."
       }
     },
     "errors": {
@@ -395,6 +403,23 @@
       "remove": "Quitar foto",
       "alt": "La foto que vas a guardar",
       "preparing": "Preparando la foto…"
+    },
+    "leave": "Para {title} a las {start}, sal a las {leave_at}.",
+    "clashes": {
+      "label": "Lo que se cruza",
+      "line": "{in_days, plural, =0 {Hoy} =1 {Mañana} other {El {day}}} se cruzan {first} ({first_start}) y {second} ({second_start})."
+    },
+    "weekly": {
+      "intro": "{count, plural, one {Lo anoté como algo de cada semana. Cuenta cuando lo confirmes:} other {Los anoté como cosas de cada semana. Cada una cuenta cuando la confirmes:}}",
+      "line": "{title} · {days} a las {start}",
+      "lineFor": "{title} ({member}) · {days} a las {start}",
+      "confirm": "Confirmar",
+      "confirmItem": "Confirmar {title}",
+      "remove": "Quitar",
+      "removeItem": "Quitar {title}",
+      "confirmed": "Listo: {title} ya cuenta cada semana.",
+      "removed": "Quité {title}.",
+      "failed": "No pude guardarlo ahora. Puedes intentarlo otra vez, o después en Mi memoria."
     }
   }
 }

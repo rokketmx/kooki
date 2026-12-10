@@ -278,15 +278,21 @@ const calendarContext: Handler<Docs["calendar_context"]> = (doc, op, { now, sour
   }
   const weekly = doc.recurring.find((e) => e.id === op.id);
   if (!weekly) return null;
+  const days = data.repeat_days ? [...new Set(data.repeat_days)].sort() : weekly.days;
+  const leaveMinutes = data.leave_minutes ?? weekly.leave_minutes;
+  // A new day or time goes back to the person for one tap, as when it was first proposed: neither
+  // the model nor text read from a photo moves a schedule they already confirmed.
+  const moved = days.join() !== weekly.days.join() || (start ?? weekly.start) !== weekly.start || leaveMinutes !== weekly.leave_minutes;
   const next = {
     ...weekly,
     title: data.title ?? weekly.title,
     kind: data.kind ?? weekly.kind,
-    days: data.repeat_days ? [...new Set(data.repeat_days)].sort() : weekly.days,
+    days,
     start: start ?? weekly.start,
-    leave_minutes: data.leave_minutes ?? weekly.leave_minutes,
+    leave_minutes: leaveMinutes,
     bring: data.bring ?? weekly.bring,
     ...member,
+    ...(moved && { status: "proposed" as const }),
   };
   return { ...doc, recurring: doc.recurring.map((e) => (e.id === next.id ? next : e)) };
 };
