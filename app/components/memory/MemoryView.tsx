@@ -7,7 +7,11 @@ import { EDITABLE, listItems, type Item, type ItemDoc } from "@/lib/memory/docs"
 import { displayName } from "@/lib/memory/profile";
 import type { ArchiveRow, DocRow, MemorySource, Outcome } from "./source";
 
-type State = { status: "loading" } | { status: "unavailable" } | { status: "ready"; docs: DocRow[]; archived: ArchiveRow[] };
+type State =
+  | { status: "loading" }
+  | { status: "unavailable" }
+  | { status: "ready"; docs: DocRow[]; archived: ArchiveRow[]; photos: ReadonlySet<string> };
+const NO_PHOTOS: ReadonlySet<string> = new Set();
 
 const PRIMARY = "rounded-xl bg-foreground px-6 py-3 text-lg text-background aria-busy:opacity-80";
 const SECONDARY = "rounded-xl border px-5 py-3 text-lg aria-busy:opacity-80";
@@ -25,11 +29,12 @@ const PRIMARY_FIELD: Record<ItemDoc, string> = {
   learned: "key",
 };
 
-// A meal saved from a photo links to it through the server, which checks it's theirs (ARCHITECTURE §7).
+// A meal or a flyer saved from a photo links to it through the server, which checks it's theirs
+// (ARCHITECTURE §7). Only while the photo is still kept: past the retention the link goes away.
 const PHOTO_KEY = /^photos\/([0-9a-f-]{36})\.jpg$/;
-function photoHref(item: Item): string | null {
+function photoHref(item: Item, photos: ReadonlySet<string>): string | null {
   const id = typeof item.photo_key === "string" ? PHOTO_KEY.exec(item.photo_key)?.[1] : undefined;
-  return id ? `/api/photos/${id}` : null;
+  return id && photos.has(id) ? `/api/photos/${id}` : null;
 }
 
 function titleOf(doc: ItemDoc, item: Item): string {
@@ -47,8 +52,9 @@ export function MemoryView({ source }: { source: MemorySource }) {
 
   const load = useCallback(
     () =>
-      Promise.all([source.load(), source.archive?.load() ?? []])
-        .then(([docs, archived]) => setState({ status: "ready", docs, archived }))
+      // Without the list of photos the screen still works: it just shows no "Ver foto".
+      Promise.all([source.load(), source.archive?.load() ?? [], source.photos?.().catch(() => NO_PHOTOS) ?? NO_PHOTOS])
+        .then(([docs, archived, photos]) => setState({ status: "ready", docs, archived, photos }))
         .catch(() => setState({ status: "unavailable" })),
     [source],
   );
@@ -100,6 +106,7 @@ export function MemoryView({ source }: { source: MemorySource }) {
                 key={item.id}
                 doc={row.doc as ItemDoc}
                 item={item}
+                photos={state.photos}
                 onEdit={async (changes) => settle(await source.editItem(row.doc, item.id, changes))}
                 onDelete={async () => settle(await source.deleteItem(row.doc, item.id))}
                 onConfirm={
@@ -354,18 +361,21 @@ type Mode = "view" | "edit" | "confirmDelete";
 function ItemRow({
   doc,
   item,
+  photos,
   onEdit,
   onDelete,
   onConfirm,
 }: {
   doc: ItemDoc;
   item: Item;
+  photos: ReadonlySet<string>;
   onEdit: (changes: Record<string, string>) => Promise<Outcome>;
   onDelete: () => Promise<Outcome>;
   // Only for a weekly event kooki proposed and the person hasn't confirmed yet.
   onConfirm?: () => Promise<Outcome>;
 }) {
   const t = useTranslations("Memory");
+  const format = useFormatter();
   const [mode, setMode] = useState<Mode>("view");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -455,12 +465,22 @@ function ItemRow({
     );
   }
 
-  const photo = photoHref(item);
+  const photo = photoHref(item, photos);
+  // A chore says when it was last done and how often it usually is (USER-FLOWS I7), from its history.
+  const history = doc === "household" && Array.isArray(item.history) ? [...(item.history as string[])].sort() : [];
+  const cycle =
+    history.length > 0
+      ? t("chore", {
+          last: format.dateTime(new Date(`${history.at(-1)}T12:00:00Z`), { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }),
+          every: typeof item.avg_cycle_days === "number" ? item.avg_cycle_days : 0,
+        })
+      : null;
 
   return (
     <li className="flex flex-col gap-2">
       <p className="text-lg">{title}</p>
       {details.length > 0 && <p className="text-base">{details.join(" · ")}</p>}
+      {cycle && <p className="text-base">{cycle}</p>}
       {onConfirm && <p className="text-base">{t("weekly.pending")}</p>}
       {photo && (
         <a href={photo} target="_blank" rel="noopener noreferrer" className={`${QUIET} self-start`} aria-label={t("photoOf", { item: title })}>

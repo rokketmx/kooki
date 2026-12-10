@@ -3,6 +3,7 @@
 import { backend } from "@/lib/backend/browser";
 import type { ArchiveDoc } from "@/lib/memory/archive";
 import type { Item, MemoryDoc } from "@/lib/memory/docs";
+import { photoCutoff } from "@/lib/photos/retention";
 
 export type DocRow = { doc: MemoryDoc; content: Record<string, unknown>; version: number; updated_at: string };
 export type ArchiveRow = { id: string; doc: ArchiveDoc; item: Item; archived_at: string };
@@ -24,6 +25,9 @@ export type MemorySource = {
     restore(id: string): Promise<Outcome>;
     remove(id: string): Promise<Outcome>;
   };
+  // The ids of the photos still kept (younger than the retention), so "Ver foto" shows only for those.
+  // The demo keeps no photos.
+  photos?(): Promise<ReadonlySet<string>>;
   // Where the profile is changed; the demo has no settings.
   settingsHref?: "/app/settings";
 };
@@ -85,6 +89,11 @@ export const accountSource: MemorySource = {
     },
     restore: (id) => send(`/api/memory/archive/${id}/restore`, { method: "POST" }),
     remove: (id) => send(`/api/memory/archive/${id}`, { method: "DELETE" }),
+  },
+  async photos() {
+    const { data, error } = await Promise.resolve(backend().from("photos").select("id").gt("created_at", photoCutoff(new Date())));
+    if (error) throw new Error(error.code);
+    return new Set((data ?? []).map((row: { id: string }) => row.id));
   },
   settingsHref: "/app/settings",
 };

@@ -96,6 +96,13 @@
       }
     },
     {
+      "id": "chore",
+      "match": ["lave la ropa", "lave ropa", "lavadora", "puse la ropa"],
+      "intent": "household",
+      "state_updates": [{ "doc": "household", "op": "update", "id": "de5e9dd3-88e2-49a7-b604-b2a61c828c79", "data": { "done_today": true } }],
+      "assistant_reply": { "text": "Anoté que hoy lavaste la ropa de color." }
+    },
+    {
       "id": "breakdown",
       "match": ["mas pequeno", "no puedo empezar", "no se por donde", "me abruma"],
       "intent": "breakdown",
@@ -218,6 +225,13 @@
         "hint_type": "schedule_clash",
         "question": "Do you want to move one of them or get some help at that time?"
       }
+    },
+    {
+      "id": "chore",
+      "match": ["laundry", "washing machine", "washed the"],
+      "intent": "household",
+      "state_updates": [{ "doc": "household", "op": "update", "id": "de5e9dd3-88e2-49a7-b604-b2a61c828c79", "data": { "done_today": true } }],
+      "assistant_reply": { "text": "Noted: you did the colored laundry today." }
     },
     {
       "id": "breakdown",

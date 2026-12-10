@@ -160,6 +160,7 @@
     }
   },
   "Memory": {
+    "chore": "Última vez: {last}{every, plural, =0 {} one {. Sueles hacerlo cada día} other {. Sueles hacerlo cada # días}}.",
     "title": "Mi memoria",
     "back": "Volver a inicio",
     "loading": "Cargando tu memoria…",
@@ -355,6 +356,7 @@
       "bring": "Anotado: para {title}, {in_days, plural, =0 {hoy} =1 {mañana} other {el {day}}}, hay que llevar {bring}."
     },
     "why": "¿Por qué me preguntas esto?",
+    "notNow": "Ahora no",
     "parked": "Lo guardé en tus ideas estacionadas. Lo ordenamos después, sin prisa.",
     "photoUnread": "No pude leer la foto ahora. Sigue aquí para intentarlo otra vez.",
     "photoUnreadTextParked": "Guardé tu texto. La foto no la pude leer ahora: sigue aquí para intentarlo otra vez.",
@@ -421,5 +423,14 @@
       "removed": "Quité {title}.",
       "failed": "No pude guardarlo ahora. Puedes intentarlo otra vez, o después en Mi memoria."
     }
+  },
+  "Today": {
+    "title": "Hoy",
+    "event": "{title} a las {start}",
+    "eventOf": "{title} de {member} a las {start}",
+    "leave": "sal a las {leave_at}",
+    "bring": "lleva {bring}",
+    "payment": "Pago de {title} (${amount, number}): {in_days, plural, =0 {hoy} other {mañana}}",
+    "chore": "{name}: la última vez fue el {last}"
   }
 }

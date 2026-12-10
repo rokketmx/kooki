@@ -3,8 +3,7 @@ import type { ModelDoc, StateUpdate } from "@/lib/ai/apply-turn";
 import { log } from "@/lib/log";
 import { applyToDoc, planUpdates, type ApplyContext } from "@/lib/memory/apply";
 import { findItem, type ArchiveDoc, type ArchivedItem } from "@/lib/memory/archive";
-import { MEMORY_DOCS, type MemoryDoc } from "@/lib/memory/docs";
-import { DOC_SCHEMAS, type LoadedDocs } from "@/lib/memory/schema";
+import { parseDocs, type LoadedDocs } from "@/lib/memory/schema";
 import { writeDoc } from "@/lib/memory/write";
 import { toArchive } from "@/lib/turn-result";
 
@@ -13,21 +12,13 @@ import { toArchive } from "@/lib/turn-result";
 
 type Json = Record<string, unknown>;
 
-// The person's documents, each validated again: a row someone wrote straight through the Data API
-// that doesn't fit its schema is left out of the turn (and never handed to the model).
+// The person's documents, each validated again (parseDocs).
 export async function loadDocs(db: UserBackend): Promise<LoadedDocs> {
   const { data, error } = await db.from("memory_docs").select("doc, content");
   if (error) throw new Error(error.code ?? "read_failed");
-  const docs: Record<string, unknown> = {};
-  let skipped = 0;
-  for (const row of (data ?? []) as { doc: string; content: unknown }[]) {
-    if (!(MEMORY_DOCS as readonly string[]).includes(row.doc)) continue;
-    const parsed = DOC_SCHEMAS[row.doc as MemoryDoc].safeParse(row.content);
-    if (parsed.success) docs[row.doc] = parsed.data;
-    else skipped++;
-  }
+  const { docs, skipped } = parseDocs((data ?? []) as { doc: string; content: unknown }[]);
   if (skipped > 0) log.warn("turn.docs_skipped", { skipped });
-  return docs as LoadedDocs;
+  return docs;
 }
 
 // `written` holds the content each saved document ended up with.
