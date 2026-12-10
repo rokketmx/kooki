@@ -1,16 +1,30 @@
 "use client";
 
 import { useFormatter, useTranslations } from "next-intl";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { Evidence, Hint } from "@/lib/proactive";
 import { MAX_FREE_MINUTES } from "@/lib/schedule";
-import type { Deadline, Reply } from "@/lib/turn-result";
+import type { Agenda, Deadline, Reply, Weekly } from "@/lib/turn-result";
+import type { MemorySource } from "../memory/source";
 
 const WEEK = 6;
 
 // The Now Card: what kooki understood, one next action and at most one question. "Why?" explains
 // the question from the hint's evidence (computed by code), never from model text.
-export function NowCard({ reply, deadlines, freeMinutes }: { reply: Reply; deadlines: readonly Deadline[]; freeMinutes: number }) {
+type Props = {
+  reply: Reply;
+  deadlines: readonly Deadline[];
+  agenda: Agenda;
+  freeMinutes: number;
+  memory: Pick<MemorySource, "confirmWeekly" | "deleteItem">;
+  onMemoryChanged?: () => void;
+};
+
+// A weekday (1 = Monday … 7 = Sunday) as a date the formatter can name: 1–7 Jan 2024 run Monday to Sunday.
+const weekdayDate = (day: number) => new Date(Date.UTC(2024, 0, day, 12));
+const dayOf = (date: string) => new Date(`${date}T12:00:00Z`);
+
+export function NowCard({ reply, deadlines, agenda, freeMinutes, memory, onMemoryChanged }: Props) {
   const t = useTranslations("Capture");
   const format = useFormatter();
   const [why, setWhy] = useState(false);
@@ -27,6 +41,8 @@ export function NowCard({ reply, deadlines, freeMinutes }: { reply: Reply; deadl
           )}
         </p>
       )}
+      {/* One action per answer: the time to leave shows when there's no other next step. */}
+      {agenda.leave && !reply.next_action && <p className="text-lg">{t("leave", { ...agenda.leave })}</p>}
       {reply.question && <p className="text-lg">{reply.question}</p>}
       {deadlines.length > 0 && (
         <ul role="list" aria-label={t("deadlines.label")} className="flex flex-col gap-1 text-base">
@@ -47,6 +63,34 @@ export function NowCard({ reply, deadlines, freeMinutes }: { reply: Reply; deadl
             </li>
           ))}
         </ul>
+      )}
+      {/* Only the nearest new clash; any other comes up later as a hint. */}
+      {agenda.clashes.length > 0 && (
+        <ul role="list" aria-label={t("clashes.label")} className="flex flex-col gap-1 text-base">
+          {agenda.clashes.slice(0, 1).map((clash) => (
+            <li key={`${clash.first.id}-${clash.second.id}`}>
+              {t("clashes.line", {
+                first: clash.first.title,
+                first_start: clash.first.start,
+                second: clash.second.title,
+                second_start: clash.second.start,
+                in_days: clash.in_days,
+                // The weekday names it; past a week it would be ambiguous, but clashes look 7 days ahead.
+                day: format.dateTime(dayOf(clash.date), { timeZone: "UTC", weekday: "long" }),
+              })}
+            </li>
+          ))}
+        </ul>
+      )}
+      {agenda.weekly.length > 0 && (
+        <div className="flex flex-col gap-3">
+          <p className="text-base">{t("weekly.intro", { count: agenda.weekly.length })}</p>
+          <ul role="list" className="flex flex-col gap-3">
+            {agenda.weekly.map((weekly) => (
+              <WeeklyRow key={weekly.id} weekly={weekly} memory={memory} onChanged={onMemoryChanged} />
+            ))}
+          </ul>
+        </div>
       )}
       {reply.hint && (
         <div className="flex flex-col gap-2">
@@ -78,4 +122,69 @@ function EvidenceLine({ hint, evidence }: { hint: Hint; evidence: Evidence }) {
   const t = useTranslations("Capture.evidence");
   const key = `${hint.type}.${evidence.doc}`;
   return t.has(key) ? <li>{t(key, evidence.fields)}</li> : null;
+}
+
+// One weekly event kooki proposed: it counts only once the person confirms it (USER-FLOWS I2). "Remove"
+// deletes it; nothing else was built on it yet.
+function WeeklyRow({ weekly, memory, onChanged }: { weekly: Weekly; memory: Props["memory"]; onChanged?: () => void }) {
+  const t = useTranslations("Capture.weekly");
+  const format = useFormatter();
+  const [state, setState] = useState<"open" | "busy" | "confirmed" | "removed" | "failed">("open");
+  const row = useRef<HTMLLIElement>(null);
+  const days = format.list(
+    weekly.days.map((day) => format.dateTime(weekdayDate(day), { timeZone: "UTC", weekday: "long" })),
+    { type: "conjunction" },
+  );
+  const line = weekly.member
+    ? t("lineFor", { title: weekly.title, member: weekly.member, days, start: weekly.start })
+    : t("line", { title: weekly.title, days, start: weekly.start });
+  const done = state === "confirmed" || state === "removed";
+
+  // The buttons go away once it's settled: focus stays on the row instead of getting lost.
+  useEffect(() => {
+    if (done) row.current?.focus();
+  }, [done]);
+
+  async function run(action: () => Promise<string>, result: "confirmed" | "removed") {
+    if (state === "busy") return;
+    setState("busy");
+    const outcome = await action();
+    // Already gone (deleted from another tab): nothing left to confirm or remove.
+    if (outcome === "ok" || outcome === "gone") {
+      setState(result);
+      onChanged?.();
+    } else setState("failed");
+  }
+
+  return (
+    <li ref={row} tabIndex={-1} className="flex flex-col gap-2">
+      <p className="text-lg">{line}</p>
+      {!done && (
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            aria-busy={state === "busy"}
+            onClick={() => void run(() => memory.confirmWeekly(weekly.id), "confirmed")}
+            aria-label={t("confirmItem", { title: weekly.title })}
+            className="rounded-xl bg-foreground px-5 py-3 text-lg text-background"
+          >
+            {t("confirm")}
+          </button>
+          <button
+            type="button"
+            aria-busy={state === "busy"}
+            onClick={() => void run(() => memory.deleteItem("calendar_context", weekly.id), "removed")}
+            aria-label={t("removeItem", { title: weekly.title })}
+            className="min-h-11 py-2 text-lg underline"
+          >
+            {t("remove")}
+          </button>
+        </div>
+      )}
+      {/* Always mounted, so screen readers announce what lands in it. */}
+      <p role="status" aria-live="polite" className="min-h-6 text-base">
+        {done ? t(state, { title: weekly.title }) : state === "failed" ? t("failed") : null}
+      </p>
+    </li>
+  );
 }

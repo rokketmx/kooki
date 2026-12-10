@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyChanges, changeItem, listItems } from "./docs";
+import { applyChanges, changeItem, confirmWeekly, listItems } from "./docs";
 
 const A = "6f1c1b7e-0000-4000-8000-000000000001";
 const B = "6f1c1b7e-0000-4000-8000-000000000002";
@@ -52,5 +52,22 @@ describe("applyChanges", () => {
       ...event,
       title: "Nado",
     });
+  });
+});
+
+describe("confirmWeekly", () => {
+  const calendar = {
+    events: [{ id: A, title: "Festival" }],
+    recurring: [{ id: B, title: "Natación", status: "proposed" }],
+  };
+
+  it("makes a proposed weekly event count, leaving the rest as it was", () => {
+    expect(confirmWeekly(calendar, B)).toEqual({ ...calendar, recurring: [{ id: B, title: "Natación", status: "active" }] });
+    expect(calendar.recurring[0].status).toBe("proposed");
+  });
+
+  it("is null for a one-off event or an unknown id", () => {
+    expect(confirmWeekly(calendar, A)).toBeNull();
+    expect(confirmWeekly(calendar, "6f1c1b7e-0000-4000-8000-0000000000ff")).toBeNull();
   });
 });

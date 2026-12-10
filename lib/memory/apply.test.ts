@@ -175,6 +175,19 @@ describe("calendar_context", () => {
       { id: expect.stringMatching(UUID), title: "Natación", days: [2, 4], start: "17:00", kind: "activity", leave_minutes: 0, bring: [], status: "proposed" },
     ]);
   });
+
+  it("sends a confirmed weekly event back for a tap when its day or time changes, not for what to bring", () => {
+    const swimming = { id: ID(50), title: "Natación", days: [2, 4], start: "17:00", kind: "activity" as const, leave_minutes: 15, bring: [], status: "active" as const };
+    const calendar = { events: [], recurring: [swimming] };
+    const update = (data: Record<string, unknown>) =>
+      apply("calendar_context", calendar, [{ op: "update", id: ID(50), data }]).content.recurring[0];
+    expect(update({ bring: ["Goggles"] })).toMatchObject({ bring: ["Goggles"], status: "active" });
+    expect(update({ start: "18:00" })).toMatchObject({ start: "18:00", status: "proposed" });
+    expect(update({ repeat_days: [2, 5] })).toMatchObject({ days: [2, 5], status: "proposed" });
+    expect(update({ leave_minutes: 30 })).toMatchObject({ leave_minutes: 30, status: "proposed" });
+    // The same day and time, said again, changes nothing.
+    expect(update({ repeat_days: [4, 2], start: "17:00" })).toMatchObject({ status: "active" });
+  });
 });
 
 describe("calendar_context payments and flyers", () => {

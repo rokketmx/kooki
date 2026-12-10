@@ -12,13 +12,18 @@ description: Contrato de la memoria de kooki - documentos JSON por usuario, oper
 
 ## Flujo de `/api/turn`
 1. Carga los docs activos del usuario (`memory_docs`).
-2. `lib/proactive.ts` calcula las pistas (`hints`) con su `evidence`: artículos por acabarse, seguimientos vencidos, horas sin comer antes del próximo evento, ideas para revisar (y margen de kcal solo en modo `calories`). También calcula `free_minutes_until_next_event`.
+2. `lib/proactive.ts` calcula las pistas (`hints`) con su `evidence`: artículos por acabarse, seguimientos vencidos, horas sin comer antes del próximo evento, choques de agenda, ideas para revisar (y margen de kcal solo en modo `calories`). También calcula `free_minutes_until_next_event`.
 3. Llama a Converse con: prompt de sistema + docs (como datos delimitados) + hints + input. Herramienta forzada `apply_turn`.
 4. Valida con zod (`lib/memory/schema.ts`). Si falla: 1 reintento con el error; si vuelve a fallar, guarda la entrada cruda en `parking_lot` y responde con un texto seguro.
 5. Aplica las operaciones en memoria → escribe con control de versión → responde.
 
 ## Fotos y textos compartidos de la escuela
 `intent: school`: el modelo extrae fecha (relativa → absoluta la resuelve el código), qué llevar, monto y fecha límite (`payment_amount` + `payment_due_in_days | payment_due_weekday | payment_due_date`). La foto de la circular se guarda 30 días con su evento (`photo_key`, lo pone el código). Nunca copia nombres completos de niños, maestros ni de la escuela a la memoria: usa el `member_id` del apodo o lo deja vacío.
+
+## Horarios recurrentes y choques (F5)
+- Un `add` con `repeat_days` crea un recurrente con `status: "proposed"` (lo pone el código, el modelo no puede activarlo). No cuenta en la agenda, el tiempo libre ni los choques hasta que la persona lo confirma con un toque: `POST /api/memory/recurring/[id]` (o "Quitar", que lo borra). La respuesta del turno trae `agenda.weekly` con los propuestos de ese turno; Mi memoria muestra los que siguen pendientes.
+- `lib/clashes.ts` busca choques de hoy a 7 días. Cada compromiso ocupa un bloque estimado: `leave_minutes` antes, la duración típica de su `kind` (junta 60 min, escuela 30, actividad 60, comida 45, social 90, otro 30) y `leave_minutes` de regreso. Al menos uno de los dos tiene que ser un evento único: la rutina semanal ya confirmada no choca consigo misma.
+- Los choques que ya existían salen como la pista `schedule_clash` (`evidence`: los dos eventos con sus bloques). Los que trae el turno van en `agenda.clashes`, como aviso sin pregunta. `agenda.leave` da la hora de salida al siguiente compromiso de hoy ("sal a las 13:40").
 
 ## Límites duros (los aplica el servidor, no el modelo)
 - Máximo 8 `state_updates` por turno.

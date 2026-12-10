@@ -15,6 +15,8 @@ export type MemorySource = {
   load(): Promise<DocRow[]>;
   editItem(doc: MemoryDoc, id: string, changes: Record<string, string>): Promise<Outcome>;
   deleteItem(doc: MemoryDoc, id: string): Promise<Outcome>;
+  // The person's OK to a weekly event kooki proposed (USER-FLOWS I2).
+  confirmWeekly(id: string): Promise<Outcome>;
   exportFile(): Promise<ExportFile | Outcome>;
   // What the assistant archived (soft delete): restore it or delete it for good.
   archive?: {
@@ -60,6 +62,7 @@ export const accountSource: MemorySource = {
       body: JSON.stringify({ changes }),
     }),
   deleteItem: (doc, id) => send(`/api/memory/${doc}/${id}`, { method: "DELETE" }),
+  confirmWeekly: (id) => send(`/api/memory/recurring/${id}`, { method: "POST" }),
   // A fetch rather than a plain link, so an ended session or a backend that doesn't answer shows a
   // notice instead of saving an error as the file.
   async exportFile() {

@@ -130,7 +130,7 @@ Desde H1e, `/admin` muestra cuentas en total, altas por día (14 días), con onb
 | Paso | Qué hace Lucía | Qué hace kooki | Mecánica |
 |---|---|---|---|
 | I1 | En el onboarding marca "Hijos y escuela" y "Casa y quehaceres" | Tras la primera captura: *"¿Me cuentas los horarios de la escuela? Dímelo como te salga."* | — |
-| I2 | Dicta: *"Los dos entran a las 8 y salen a las 2, Sofi tiene natación martes y jueves a las 5 y Mateo sale a la 1 los viernes"* | Crea los apodos (Sofi, Mateo) y los eventos **recurrentes**, y los muestra para confirmar con un toque | `family` + `calendar_context.recurring` |
+| I2 | Dicta: *"Los dos entran a las 8 y salen a las 2, Sofi tiene natación martes y jueves a las 5 y Mateo sale a la 1 los viernes"* | Crea los apodos (Sofi, Mateo) y los eventos **recurrentes**, y los muestra para confirmar con un toque ("Confirmar" o "Quitar"; quitar no pide confirmación porque solo es una propuesta). No cuentan en la agenda ni en los choques hasta el "Confirmar". Si después cambia el día o la hora, vuelve a pedir el toque | `family` + `calendar_context.recurring` |
 | I3 | Lunes 7:30: abre kooki (o le llega la tarjeta del día) | *"Hoy: salida a las 2:00 (sal 1:40) · natación de Sofi a las 5:00 (goggles y toalla) · lavadora: toca ropa de color"* | Tarjeta del día |
 | I4 | Toma foto de la circular: *"Festival el viernes 13, disfraz de animal, cuota $150 antes del miércoles"* | Crea el evento con checklist (disfraz) y pago (fecha límite). *"El martes te recuerdo la cuota; el jueves, el disfraz."* | Lectura de circular por foto |
 | I5 | Comparte a kooki un mensaje del grupo de WhatsApp de la escuela | Igual que I4, desde el texto compartido (Web Share Target) | Share target |

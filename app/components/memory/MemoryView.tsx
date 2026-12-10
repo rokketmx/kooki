@@ -102,6 +102,11 @@ export function MemoryView({ source }: { source: MemorySource }) {
                 item={item}
                 onEdit={async (changes) => settle(await source.editItem(row.doc, item.id, changes))}
                 onDelete={async () => settle(await source.deleteItem(row.doc, item.id))}
+                onConfirm={
+                  row.doc === "calendar_context" && item.status === "proposed"
+                    ? async () => settle(await source.confirmWeekly(item.id))
+                    : undefined
+                }
               />
             ))}
           </ul>
@@ -351,11 +356,14 @@ function ItemRow({
   item,
   onEdit,
   onDelete,
+  onConfirm,
 }: {
   doc: ItemDoc;
   item: Item;
   onEdit: (changes: Record<string, string>) => Promise<Outcome>;
   onDelete: () => Promise<Outcome>;
+  // Only for a weekly event kooki proposed and the person hasn't confirmed yet.
+  onConfirm?: () => Promise<Outcome>;
 }) {
   const t = useTranslations("Memory");
   const [mode, setMode] = useState<Mode>("view");
@@ -453,6 +461,7 @@ function ItemRow({
     <li className="flex flex-col gap-2">
       <p className="text-lg">{title}</p>
       {details.length > 0 && <p className="text-base">{details.join(" · ")}</p>}
+      {onConfirm && <p className="text-base">{t("weekly.pending")}</p>}
       {photo && (
         <a href={photo} target="_blank" rel="noopener noreferrer" className={`${QUIET} self-start`} aria-label={t("photoOf", { item: title })}>
           {t("photo")}
@@ -479,6 +488,17 @@ function ItemRow({
         </>
       ) : (
         <div className="flex flex-wrap items-center gap-3">
+          {onConfirm && (
+            <button
+              type="button"
+              aria-busy={busy}
+              onClick={() => void run(onConfirm, "edit")}
+              className={SECONDARY}
+              aria-label={t("weekly.confirmItem", { item: title })}
+            >
+              {t("weekly.confirm")}
+            </button>
+          )}
           {fields.length > 0 && (
             <button
               ref={editButton}

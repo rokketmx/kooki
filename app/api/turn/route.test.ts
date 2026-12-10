@@ -300,6 +300,8 @@ describe("POST /api/turn", () => {
     const body = await (await turn({ photo: PHOTO })).json();
     expect(storePhoto).not.toHaveBeenCalled();
     expect(body.deadlines).toEqual([]);
+    // The weekly event waits for the person's tap, and the Now Card asks for it.
+    expect(body.agenda.weekly).toEqual([expect.objectContaining({ title: "Natación", days: [2, 4], start: "17:00", member: null })]);
   });
 
   it("doesn't keep a photo that didn't become a meal or an event", async () => {

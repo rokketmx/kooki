@@ -29,6 +29,10 @@
 - H2c·1: tope global de turnos de cuentas (`GLOBAL_DAILY_TURN_CAP` = 400, tabla `daily_usage`); `POST /api/demo/session` (cookie firmada, 24 h, tope por IP en `demo_sessions`) y `POST /api/demo/turn` (docs del navegador revalidados, mismas reglas en memoria, sin escribir en la base; `mode: "scripted"` ante cualquier falla).
 - H2c·2: captura en el demo con Now Card, "¿Por qué?" y Archivado en IndexedDB; botones de circular (es/en) y plato de ejemplo; respuestas guionizadas (`public/demo/scripted.json`) aplicadas en el navegador con las mismas reglas cuando la IA o el backend no responden; e2e I4 (PR #18).
 - H2c·3: `/admin` muestra las fotos guardadas y "Hoy (UTC)": turnos de IA de cuentas y del demo contra su tope, y sesiones del demo abiertas (`admin_metrics()` ampliada) (PR #19).
+- H3a: los horarios semanales que propone la IA esperan un toque (Now Card "Confirmar"/"Quitar", o Mi memoria); `POST /api/memory/recurring/:id`.
+- H3a: choques de agenda a 7 días (`lib/clashes.ts`, bloques estimados por tipo y traslado); pista `schedule_clash` con los dos bloques en "¿Por qué?" y aviso en la Now Card cuando el turno crea uno.
+- H3a: "sal a las 13:40" en la Now Card (`agenda.leave`); `/api/turn` devuelve `agenda` (`agendaFor`), que el demo calcula en el navegador.
+- H3a: demo con clase semanal (I2) y llamada que choca con la salida (I6); e2e `lucia-family.spec.ts` (I2, I3, I6).
 
 ### Changed
 - Tarjeta de consentimiento: menciona la agenda y que las fotos de comidas y circulares se borran a los 30 días. Prompt `2026-12-09.4`.
@@ -45,9 +49,12 @@
 - Playwright corre con 2 workers (el auth local responde 502 con más inicios de sesión en paralelo).
 - `Capture` recibe su forma de enviar (`send`); las funciones puras del turno pasan a `lib/turn-result.ts`.
 - Los 5 topes diarios viven en la tabla `app_settings` (migración `create_app_settings`, RLS sin grants); `lib/quota.ts` los lee en la misma sentencia, así que un cambio aplica sin deploy.
+- H3a: si la IA cambia el día, la hora o el traslado de un horario confirmado, vuelve a `proposed` hasta el toque de la persona.
+- H3a: `lib/schedule.ts` expande la agenda de cualquier fecha (`eventsOn`); prompt `2026-12-10.1`.
 
 ### Removed
 - Variables de entorno de topes (`USER_DAILY_TURN_CAP`, `USER_DAILY_PHOTO_CAP`, `GLOBAL_DAILY_TURN_CAP`, `DEMO_SESSION_TURN_CAP`, `DEMO_DAILY_TURN_CAP`) y `intEnv` (ver REMOVED.md).
 
 ### Fixed
 - Tope de registros por IP: usa la dirección del visitante (entrada `len − 4` de X-Forwarded-For) y no la salida de Amplify que todos comparten.
+- Prueba RLS de `app_settings`: 15 s de margen para sus dos `docker exec`.

@@ -17,10 +17,10 @@ Lo usan los jueces y el sistema de evaluación por IA. **Nunca debe mostrar un e
 - H1d: la demo vive en `/[locale]/demo` y guarda todo en IndexedDB (`kooki-demo`, con respaldo en memoria) mediante `app/components/demo/source.ts`. No llama al backend. `interaction_events`, las pistas con `evidence` y los turnos (`/api/demo/*`) llegan en H2/H3.
 
 ## Respuestas guionizadas (`public/demo/scripted.json`, H2c·2)
-- `{es, en}` con las mismas entradas en el mismo orden: circular y plato de ejemplo, foto propia sin texto, súper (leche), seguimiento (cotización), comida por texto, "Hazlo más pequeño", idea y la genérica (siempre al final; estaciona el texto). `lib/demo/scripted.test.ts` aplica cada una sobre los dos seeds.
+- `{es, en}` con las mismas entradas en el mismo orden: circular y plato de ejemplo, foto propia sin texto, súper (leche), seguimiento (cotización), comida por texto, clase semanal (I2: recurrente propuesto que se confirma con un toque), llamada que choca con la salida del jueves (I6: aviso de choque y pregunta `schedule_clash`), "Hazlo más pequeño", idea y la genérica (siempre al final; estaciona el texto). `lib/demo/scripted.test.ts` aplica cada una sobre los dos seeds.
 - Se elige por foto de ejemplo, luego foto sin texto, luego `match` (palabras en minúsculas y sin acentos). Los `id` de `state_updates` son los del seed.
 - Se usan cuando: `/api/demo/turn` responde `mode: "scripted"` (tope, Bedrock, backend pausado), tarda más de 8 s o no responde.
-- Mismo formato que `apply_turn` y mismas reglas (`lib/demo/scripted.ts`), para que la UI no distinga. La pregunta usa `hint_type` en vez de `hint_id` y `{campo}` de la evidencia; si esa pista no existe en ese momento, no hay pregunta.
+- Mismo formato que `apply_turn` y mismas reglas (`lib/demo/scripted.ts`), para que la UI no distinga. La `agenda` del turno (recurrentes por confirmar, choques nuevos, hora de salida) la calcula el navegador con `agendaFor`, conteste quien conteste. La pregunta usa `hint_type` en vez de `hint_id` y `{campo}` de la evidencia; si esa pista no existe en ese momento, no hay pregunta.
 - Tono: máximo 1 pregunta y 1 acción; sin promesas de "te recuerdo" (llegan con el push).
 
 ## Topes de gasto

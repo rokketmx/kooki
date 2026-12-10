@@ -4,7 +4,7 @@ import { MODEL_DOCS, type ModelDoc } from "@/lib/ai/apply-turn";
 import { localDate, resolveSeed } from "@/lib/demo/seed";
 import { EMPTY } from "@/lib/memory/apply";
 import { ARCHIVE_DOCS, restoreItem, type ArchivedItem } from "@/lib/memory/archive";
-import { applyChanges, changeItem, isItem, MEMORY_DOCS, type ItemDoc, type MemoryDoc } from "@/lib/memory/docs";
+import { applyChanges, changeItem, confirmWeekly, isItem, MEMORY_DOCS, type ItemDoc, type MemoryDoc } from "@/lib/memory/docs";
 import { DOC_SCHEMAS, type LoadedDocs } from "@/lib/memory/schema";
 import type { ArchiveRow, DocRow, MemorySource, Outcome } from "../memory/source";
 
@@ -123,12 +123,13 @@ export function demoSource(locale: string): DemoSource {
     }
   }
 
-  // Same rules as the server (app/api/memory/[doc]/[id]): change one item, validate the whole document.
-  async function change(doc: MemoryDoc, id: string, edit: Parameters<typeof changeItem>[3]): Promise<Outcome> {
+  // Same rules as the server (app/api/memory/[doc]/[id] and recurring/[id]): change the document,
+  // validate all of it.
+  async function update(doc: MemoryDoc, build: (content: Record<string, unknown>) => Record<string, unknown> | null): Promise<Outcome> {
     if (doc === "profile_rules") return "gone";
     const state = await current();
     const row = state.docs.find((r) => r.doc === doc);
-    const next = row && changeItem(doc as ItemDoc, row.content, id, edit);
+    const next = row && build(row.content);
     if (!row || !next) return "gone";
     const valid = DOC_SCHEMAS[doc].safeParse(next);
     if (!valid.success) return "invalid";
@@ -136,6 +137,9 @@ export function demoSource(locale: string): DemoSource {
     await write(locale, { ...state, docs: state.docs.map((r) => (r.doc === doc ? updated : r)) });
     return "ok";
   }
+
+  const change = (doc: MemoryDoc, id: string, edit: Parameters<typeof changeItem>[3]) =>
+    update(doc, (content) => changeItem(doc as ItemDoc, content, id, edit));
 
   // Same rules as POST /api/memory/archive/[id]/restore: put the item back, then drop it from the archive.
   async function restore(id: string): Promise<Outcome> {
@@ -198,6 +202,7 @@ export function demoSource(locale: string): DemoSource {
     },
     editItem: (doc, id, changes) => change(doc, id, (item) => applyChanges(doc as ItemDoc, item, changes)),
     deleteItem: (doc, id) => change(doc, id, () => null),
+    confirmWeekly: (id) => update("calendar_context", (content) => confirmWeekly(content, id)),
     async exportFile() {
       const { docs } = await current();
       const exportedAt = new Date().toISOString();

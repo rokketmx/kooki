@@ -7,14 +7,15 @@ import { MAX_INPUT } from "@/lib/capture";
 import type { DemoSample } from "@/lib/demo/scripted";
 import type { Focus } from "@/lib/memory/profile";
 import { recodePhoto } from "@/lib/photos/recode";
-import type { Deadline, Reply } from "@/lib/turn-result";
+import type { Agenda, Deadline, Reply } from "@/lib/turn-result";
+import type { MemorySource } from "../memory/source";
 import { NowCard } from "./NowCard";
 
 type ErrorKey = "dailyCap" | "photoCap" | "unavailable" | "invalid" | "invalidPhoto" | "unreadable" | "unreadableKept";
 // What a turn ends in, wherever it was sent (the account's /api/turn or the demo). "left": the page is
 // going somewhere else (sign in again, finish onboarding).
 export type TurnOutcome =
-  | { status: "answered"; reply: Reply; deadlines: Deadline[]; freeMinutes: number; unsaved: number; archived: number }
+  | { status: "answered"; reply: Reply; deadlines: Deadline[]; agenda: Agenda; freeMinutes: number; unsaved: number; archived: number }
   | { status: "parked"; parked: boolean; photoUnread: boolean }
   | { status: "error"; key: ErrorKey }
   | { status: "left" };
@@ -24,18 +25,22 @@ type Photo = { base64: string; url: string; sample?: DemoSample };
 type Props = {
   focus: readonly Focus[];
   send: SendTurn;
+  // Where the Now Card confirms or drops a weekly event kooki proposed.
+  memory: Pick<MemorySource, "confirmWeekly" | "deleteItem">;
   // The demo's sample photos, so nobody needs a camera to try it.
   samples?: readonly { sample: DemoSample; label: string; src: string }[];
   // Where "Archived" is: the account's "Mi memoria" page, or a section of the same page (the demo).
   archiveAnchor?: string;
   onAnswered?: () => void;
+  // After a weekly event was confirmed or dropped from the Now Card.
+  onMemoryChanged?: () => void;
 };
 
 // One box for whatever is on the person's mind (flow C): text, a photo or both. What they typed or
 // chose stays in the box until kooki has it, so nothing is lost to a failed request. Focus stays in
 // the box (the keyboard stays open for the next thought); the answer is announced through the live
 // region.
-export function Capture({ focus, send, samples = [], archiveAnchor, onAnswered }: Props) {
+export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAnswered, onMemoryChanged }: Props) {
   const t = useTranslations("Capture");
   const [text, setText] = useState("");
   const [photo, setPhoto] = useState<Photo | null>(null);
@@ -199,7 +204,14 @@ export function Capture({ focus, send, samples = [], archiveAnchor, onAnswered }
         {result.status === "sending" && <p>{t(photo ? "readingPhoto" : "thinking")}</p>}
         {result.status === "answered" && (
           <>
-            <NowCard reply={result.reply} deadlines={result.deadlines} freeMinutes={result.freeMinutes} />
+            <NowCard
+              reply={result.reply}
+              deadlines={result.deadlines}
+              agenda={result.agenda}
+              freeMinutes={result.freeMinutes}
+              memory={memory}
+              onMemoryChanged={onMemoryChanged}
+            />
             {result.unsaved > 0 && <p className="mt-3 text-base">{t("partlySaved")}</p>}
             {result.archived > 0 && (
               <p className="mt-3 text-base">

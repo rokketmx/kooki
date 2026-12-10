@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "@/i18n/navigation";
-import type { Reply } from "@/lib/turn-result";
+import { NO_AGENDA, type Agenda, type Reply } from "@/lib/turn-result";
 import type { SendTurn, TurnOutcome } from "./Capture";
 
 // A signed-in turn: POST /api/turn, and what each answer means for the box (flow C).
@@ -38,6 +38,7 @@ export function useAccountTurn(): SendTurn {
         status: "answered",
         reply: body.reply as Reply,
         deadlines: (body.deadlines as Extract<TurnOutcome, { status: "answered" }>["deadlines"] | undefined) ?? [],
+        agenda: (body.agenda as Agenda | undefined) ?? NO_AGENDA,
         freeMinutes: body.free_minutes as number,
         unsaved: body.unsaved as number,
         archived: body.archived as number,

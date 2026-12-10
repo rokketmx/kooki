@@ -55,6 +55,7 @@ export function DemoHome() {
       <Capture
         focus={["kids_school"]}
         send={send}
+        memory={source}
         samples={[
           { sample: "flyer", label: t("samples.flyer"), src: `/demo/flyer.${locale}.jpg` },
           { sample: "meal", label: t("samples.meal"), src: "/demo/meal.jpg" },
@@ -64,6 +65,7 @@ export function DemoHome() {
           setNotice(null);
           setRound((n) => n + 1);
         }}
+        onMemoryChanged={() => setRound((n) => n + 1)}
       />
       <MemoryView key={round} source={source} />
     </div>

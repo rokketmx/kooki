@@ -11,7 +11,7 @@ import { discardPhoto, storePhoto } from "@/lib/photos/store";
 import { turnContext } from "@/lib/proactive";
 import { takeGlobalTurn, takePhoto, takeTurn } from "@/lib/quota";
 import { keepsPhoto, loadDocs, saveUpdates } from "@/lib/turn";
-import { cleanReply, deadlinesFor, parkedUpdate } from "@/lib/turn-result";
+import { agendaFor, cleanReply, deadlinesFor, parkedUpdate } from "@/lib/turn-result";
 
 // One capture → one model call → memory updates → one reply (CLAUDE §6). Same-origin JSON only.
 // A capture is text, a photo (a cleaned JPEG ≤ 1 MB, as base64) or both. If the model is unavailable
@@ -138,6 +138,7 @@ export async function POST(request: Request): Promise<Response> {
     unsaved: result.unsaved,
     archived: result.archived,
     deadlines,
+    agenda: agendaFor(docs, result.written, context.now),
     free_minutes: context.free_minutes_until_next_event,
   });
 }

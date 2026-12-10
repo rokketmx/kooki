@@ -30,6 +30,7 @@ describe("messages", () => {
 const EVIDENCE = [
   ["restock", "groceries"],
   ["chore_due", "household"],
+  ["schedule_clash", "calendar_context"],
   ["followup_due", "followups"],
   ["meal_gap", "nutrition_log"],
   ["meal_gap", "calendar_context"],

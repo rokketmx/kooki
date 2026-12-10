@@ -49,5 +49,6 @@ describe("caps from app_settings", () => {
     expect(await takePhoto(person.id, day)).toBe(false);
     setCap("user_daily_photo_cap", 2);
     expect(await takePhoto(person.id, day)).toBe(true);
-  });
+    // Each setCap is a docker exec into the local database: two of them don't fit in the default 5 s.
+  }, 15_000);
 });

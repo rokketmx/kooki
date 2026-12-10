@@ -1,6 +1,8 @@
 "use client";
 
 import { pickScripted, playScripted, readDemoAnswer, scriptedFile, type DemoTurn } from "@/lib/demo/scripted";
+import { localNow } from "@/lib/time";
+import { agendaFor } from "@/lib/turn-result";
 import scriptedJson from "@/public/demo/scripted.json";
 import type { SendTurn, TurnOutcome } from "../capture/Capture";
 import type { DemoSource } from "./source";
@@ -65,7 +67,17 @@ export function demoTurn(source: DemoSource, locale: string): SendTurn {
         (await askServer({ text, photo }, docs)) ??
         playScripted(pickScripted(entries, { text, photo: !!photo, sample }), { text, photo: !!photo }, docs, new Date());
       await source.saveTurn(turn.docs, turn.archived);
-      return { status: "answered", reply: turn.reply, deadlines: turn.deadlines, freeMinutes: turn.free_minutes, unsaved: 0, archived: turn.archived.length };
+      // Worked out here, from Alex's documents before and after the turn, whoever answered it.
+      const agenda = agendaFor(docs, turn.docs, localNow(new Date(), docs.profile_rules?.tz ?? "UTC"));
+      return {
+        status: "answered",
+        reply: turn.reply,
+        deadlines: turn.deadlines,
+        agenda,
+        freeMinutes: turn.free_minutes,
+        unsaved: 0,
+        archived: turn.archived.length,
+      };
     } catch {
       // Only when this browser can't read its own demo (the seed couldn't load): the text stays in the box.
       return { status: "error", key: "unavailable" };

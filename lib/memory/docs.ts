@@ -103,3 +103,12 @@ export function applyChanges(doc: ItemDoc, item: Item, changes: Record<string, s
   }
   return next;
 }
+
+// The person's tap on a weekly event kooki proposed (USER-FLOWS I2): from then on it counts in the
+// day's agenda, free time and clashes. Only a recurring event can be confirmed; null when there's no
+// such event. Confirming twice changes nothing.
+export function confirmWeekly(content: Json, id: string): Json | null {
+  const recurring = arrayAt(content, "recurring");
+  if (!recurring.some((item) => isItem(item) && item.id === id)) return null;
+  return { ...content, recurring: recurring.map((item) => (isItem(item) && item.id === id ? { ...item, status: "active" } : item)) };
+}
