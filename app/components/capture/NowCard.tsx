@@ -18,20 +18,24 @@ type Props = {
   freeMinutes: number;
   memory: Pick<MemorySource, "confirmWeekly" | "deleteItem">;
   onMemoryChanged?: () => void;
+  // "Not now" on the question: it goes away (and the account counts it, for "Lo que aprendí de ti").
+  onDismissHint: () => void;
 };
 
 // A weekday (1 = Monday … 7 = Sunday) as a date the formatter can name: 1–7 Jan 2024 run Monday to Sunday.
 const weekdayDate = (day: number) => new Date(Date.UTC(2024, 0, day, 12));
 const dayOf = (date: string) => new Date(`${date}T12:00:00Z`);
 
-export function NowCard({ reply, deadlines, agenda, freeMinutes, memory, onMemoryChanged }: Props) {
+export function NowCard({ reply, deadlines, agenda, freeMinutes, memory, onMemoryChanged, onDismissHint }: Props) {
   const t = useTranslations("Capture");
   const format = useFormatter();
   const [why, setWhy] = useState(false);
   const whyId = useId();
+  // "Not now" goes away with the question: focus lands on the card instead of getting lost.
+  const card = useRef<HTMLDivElement>(null);
 
   return (
-    <div className="flex flex-col gap-4 rounded-2xl border p-5">
+    <div ref={card} tabIndex={-1} className="flex flex-col gap-4 rounded-2xl border p-5">
       <p className="text-lg">{reply.text}</p>
       {reply.next_action && (
         <p className="text-lg font-semibold">
@@ -94,15 +98,27 @@ export function NowCard({ reply, deadlines, agenda, freeMinutes, memory, onMemor
       )}
       {reply.hint && (
         <div className="flex flex-col gap-2">
-          <button
-            type="button"
-            aria-expanded={why}
-            aria-controls={whyId}
-            onClick={() => setWhy(!why)}
-            className="min-h-11 self-start py-2 text-lg underline"
-          >
-            {t("why")}
-          </button>
+          <div className="flex flex-wrap items-center gap-x-6">
+            <button
+              type="button"
+              aria-expanded={why}
+              aria-controls={whyId}
+              onClick={() => setWhy(!why)}
+              className="min-h-11 py-2 text-lg underline"
+            >
+              {t("why")}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onDismissHint();
+                card.current?.focus();
+              }}
+              className="min-h-11 py-2 text-lg underline"
+            >
+              {t("notNow")}
+            </button>
+          </div>
           {why && (
             <ul id={whyId} className="flex list-disc flex-col gap-1 pl-6 text-base">
               {reply.hint.evidence.map((evidence) => (

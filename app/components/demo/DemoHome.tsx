@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { Capture } from "../capture/Capture";
 import { MemoryView } from "../memory/MemoryView";
+import { TodayCard } from "../today/TodayCard";
 import { demoSource } from "./source";
 import { demoTurn } from "./turn";
 
@@ -67,7 +68,8 @@ export function DemoHome() {
         }}
         onMemoryChanged={() => setRound((n) => n + 1)}
       />
-      <MemoryView key={round} source={source} />
+      <TodayCard key={`today-${round}`} source={source} />
+      <MemoryView key={`memory-${round}`} source={source} />
     </div>
   );
 }

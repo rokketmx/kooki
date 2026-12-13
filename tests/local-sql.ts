@@ -51,3 +51,7 @@ export function setCap(key: string, value: number): void {
   if (!/^[a-z_]+$/.test(key) || !Number.isInteger(value)) throw new Error("unexpected cap");
   localSql(`update public.app_settings set value = ${value}, updated_at = now() where key = '${key}'`);
 }
+
+export function seedEvent(userId: string): void {
+  localSql(`insert into public.interaction_events (user_id, type) values ('${safeId(userId)}', 'capture')`);
+}

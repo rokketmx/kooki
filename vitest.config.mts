@@ -11,5 +11,8 @@ export default defineConfig({
     environment: "node",
     include: rls ? ["tests/rls/**/*.rls.test.ts"] : ["**/*.test.ts"],
     exclude: [...configDefaults.exclude, "e2e/**", ...(rls ? [] : ["tests/rls/**"])],
+    // Every RLS suite signs up real users on the local stack; all of them in parallel can take the setup
+    // past 10 s. One suite at a time, with room for the docker exec seeds.
+    ...(rls && { fileParallelism: false, hookTimeout: 30_000 }),
   },
 });

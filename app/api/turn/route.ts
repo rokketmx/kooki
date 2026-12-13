@@ -2,13 +2,14 @@ import { z } from "zod";
 import { runTurn } from "@/lib/ai/bedrock";
 import { turnMessage } from "@/lib/ai/system-prompt";
 import { MAX_INPUT } from "@/lib/capture";
+import { type NewEvent, recordEvents } from "@/lib/events";
 import { answer, crossSite, readJson, requireUser } from "@/lib/http/json-request";
 import { log } from "@/lib/log";
 import type { ApplyContext } from "@/lib/memory/apply";
 import { hasConsented } from "@/lib/memory/profile";
 import { cleanJpeg, decodePhoto, MAX_PHOTO_BASE64 } from "@/lib/photos/jpeg";
 import { discardPhoto, storePhoto } from "@/lib/photos/store";
-import { turnContext } from "@/lib/proactive";
+import { HINT_TYPES, type HintType, turnContext } from "@/lib/proactive";
 import { takeGlobalTurn, takePhoto, takeTurn } from "@/lib/quota";
 import { keepsPhoto, loadDocs, saveUpdates } from "@/lib/turn";
 import { agendaFor, cleanReply, deadlinesFor, parkedUpdate } from "@/lib/turn-result";
@@ -24,6 +25,8 @@ const turnInput = z
   .strictObject({
     text: z.string().trim().max(MAX_INPUT).default(""),
     photo: z.string().max(MAX_PHOTO_BASE64).optional(),
+    // The kind of hint on screen when this was captured: the person took it up (hint_accepted).
+    hint: z.enum(HINT_TYPES).optional(),
   })
   .refine((input) => input.text.length > 0 || input.photo !== undefined);
 
@@ -89,6 +92,7 @@ export async function POST(request: Request): Promise<Response> {
     const { saved } = input
       ? await saveUpdates(user.db, user.userId, [parkedUpdate(input)], applyContext, docs)
       : { saved: [] };
+    await recordEvents(user.userId, capturedEvents(parsed.data.hint));
     log.warn("turn.parked", { reason: model.reason, parked: saved.length === 1, photo: !!photo, ms: Date.now() - started });
     return answer(200, { mode: "parked", parked: saved.length === 1, photo_unread: !!photo });
   }
@@ -118,6 +122,12 @@ export async function POST(request: Request): Promise<Response> {
     }
   }
   const reply = cleanReply(assistant_reply, context.hints);
+  const mealAdded = state_updates.some((u) => u.op === "add" && u.doc === "nutrition_log") && "nutrition_log" in result.written;
+  await recordEvents(user.userId, [
+    ...capturedEvents(parsed.data.hint),
+    ...(reply.hint ? [{ type: "hint_shown", hint: reply.hint.type } as const] : []),
+    ...(mealAdded ? [{ type: "meal_logged" } as const] : []),
+  ]);
   const deadlines = deadlinesFor(docs.calendar_context, result.written, context.now.date);
   log.info("turn.done", {
     intent,
@@ -141,4 +151,9 @@ export async function POST(request: Request): Promise<Response> {
     agenda: agendaFor(docs, result.written, context.now),
     free_minutes: context.free_minutes_until_next_event,
   });
+}
+
+// Every turn that got past the caps is a capture; one sent while a hint was on screen took it up.
+function capturedEvents(hint: HintType | undefined): NewEvent[] {
+  return hint ? [{ type: "capture" }, { type: "hint_accepted", hint }] : [{ type: "capture" }];
 }

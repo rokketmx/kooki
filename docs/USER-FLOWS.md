@@ -63,6 +63,8 @@ Al terminar no hay tutorial: va directo a la primera captura con un placeholder 
 | C3 | Now Card: *"Mañana 9:00 · 10 min: enviar cotización a Clínica Sol"* | Now Card: *"Súper: café y leche anotados"* + *"Idea guardada para el sábado"* |
 | C4 | Toca **"¿Por qué?"** en la tarjeta → ve el dato que la generó | Toca **"Mi memoria"** → ve sus documentos y el JSON |
 
+Junto a "¿Por qué?" está **"Ahora no"**: quita la pregunta con un toque, sin confirmar, y el foco pasa a la tarjeta. Si en cambio captura algo con la pregunta en pantalla, cuenta como aceptada. Ambas cosas solo se anotan como tipo y hora (`interaction_events`), para "Lo que aprendí de ti"; el demo no anota nada.
+
 Aceptación: de la primera captura a la Now Card, < 8 s con Bedrock; si falla, respuesta segura y la captura queda guardada en `parking_lot`.
 
 **Con foto (H2b):** "Añadir foto" junto a Guardar (cámara o galería). La foto se recodifica en el teléfono (sin EXIF ni GPS) y se ve en miniatura con "Quitar foto"; el texto es opcional. Si es un plato, se anota la comida y la foto queda 30 días ("Ver foto" en Mi memoria). Si el modelo no puede leerla: *"No pude leer la foto ahora. Sigue aquí para intentarlo otra vez."*, la foto se queda en la caja y no se guarda nada de ella; el texto, si había, se estaciona. Tope de 20 fotos al día, sin culpa.
@@ -96,7 +98,7 @@ Aceptación: de la primera captura a la Now Card, < 8 s con Bedrock; si falla, r
 | Corregir el perfil (nombre, foco, hora, qué agobia) | Mi memoria → Tu perfil → "Cambiar en Ajustes" | Mismas opciones que el onboarding; los consentimientos no se tocan |
 | Borrar un dato o un aprendizaje | Mi memoria → Borrar → "¿Borrar «…»?" → Sí, borrar | Se borra; si era evidencia de una pista, la pista desaparece |
 | Recuperar lo que archivó el asistente | Mi memoria → Archivado (plegado) → Recuperar · o Borrar para siempre → "¿Borrar «…» para siempre?" → Sí | Vuelve a su lista (si ya estaba, no se duplica; si el doc ya no tiene espacio, lo dice sin borrar nada). Tras un turno que archivó algo, la captura avisa en una línea dónde encontrarlo |
-| Ver la foto de una comida | Mi memoria → Comidas → Ver foto | Se abre en otra pestaña con un enlace que dura 5 min; solo la dueña puede abrirla |
+| Ver la foto de una comida | Mi memoria → Comidas → Ver foto | Se abre en otra pestaña con un enlace que dura 5 min; solo la dueña puede abrirla. Pasados 30 días la foto ya no existe y "Ver foto" no aparece |
 | Exportar | Mi memoria → Exportar | JSON con todos sus docs, lo archivado y su registro de consentimiento |
 | Cambiar tono, hora, nutrición (`meals`/`calories`) o push | Ajustes | Efecto inmediato |
 | Borrar cuenta | Ajustes → Borrar cuenta → escribir BORRAR (DELETE en inglés) | Filas, eventos, fotos y suscripción de push eliminadas (cascada); sesión cerrada y vuelta a la landing |
@@ -131,11 +133,11 @@ Desde H1e, `/admin` muestra cuentas en total, altas por día (14 días), con onb
 |---|---|---|---|
 | I1 | En el onboarding marca "Hijos y escuela" y "Casa y quehaceres" | Tras la primera captura: *"¿Me cuentas los horarios de la escuela? Dímelo como te salga."* | — |
 | I2 | Dicta: *"Los dos entran a las 8 y salen a las 2, Sofi tiene natación martes y jueves a las 5 y Mateo sale a la 1 los viernes"* | Crea los apodos (Sofi, Mateo) y los eventos **recurrentes**, y los muestra para confirmar con un toque ("Confirmar" o "Quitar"; quitar no pide confirmación porque solo es una propuesta). No cuentan en la agenda ni en los choques hasta el "Confirmar". Si después cambia el día o la hora, vuelve a pedir el toque | `family` + `calendar_context.recurring` |
-| I3 | Lunes 7:30: abre kooki (o le llega la tarjeta del día) | *"Hoy: salida a las 2:00 (sal 1:40) · natación de Sofi a las 5:00 (goggles y toalla) · lavadora: toca ropa de color"* | Tarjeta del día |
+| I3 | Lunes 7:30: abre kooki (o le llega la tarjeta del día) | Debajo de la caja de captura (para que capturar siga a un toque), la tarjeta **Hoy**: *"Salida de la escuela a las 14:00 · sal a las 13:40 · Natación de Sofi a las 17:00 · sal a las 16:45 · lleva goggles, toalla · Ropa de color: la última vez fue el jueves, 10 de diciembre"*. Máximo 3 líneas (2 eventos y el pago o el quehacer que toca, sin contar días de atraso); si no hay nada, no aparece. En modo niebla (H3c) se reduce | Tarjeta del día |
 | I4 | Toma foto de la circular: *"Festival el viernes 13, disfraz de animal, cuota $150 antes del miércoles"* | Crea el evento con checklist (disfraz) y pago (fecha límite). *"El martes te recuerdo la cuota; el jueves, el disfraz."* | Lectura de circular por foto |
 | I5 | Comparte a kooki un mensaje del grupo de WhatsApp de la escuela | Igual que I4, desde el texto compartido (Web Share Target) | Share target |
 | I6 | Agenda una junta de trabajo a la 1:30 el viernes | *"Tu junta de la 1:30 choca con la salida de Mateo a la 1:00. ¿La movemos o pides apoyo?"* | Detección de choques |
-| I7 | Mete la ropa a lavar y lo dice | Registra el lavado; con el tiempo aprende el ciclo: *"Van 3 días desde la última ropa blanca."* | `household` (ciclos, como el súper) |
+| I7 | Mete la ropa a lavar y lo dice | Registra el lavado; con el tiempo aprende el ciclo. Mi memoria muestra *"Última vez: miércoles, 9 de diciembre. Sueles hacerlo cada 3 días."* y, cuando vuelve a tocar, sale en la tarjeta Hoy | `household` (ciclos, como el súper) |
 | I8 | Día pesado: los niños enfermos | Modo niebla: solo *"Hoy, lo mínimo: comida y la toma de temperatura a las 6"* | Modo niebla |
 | I9 | A las 2 semanas | *"Noté que casi siempre lavas lunes y jueves. ¿Te recuerdo esos días?"* | Lo que aprendí de ti |
 

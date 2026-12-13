@@ -65,6 +65,13 @@ describe.each(["es", "en"] as const)("public/demo/scripted.json (%s)", (locale) 
     expect(agenda.weekly).toEqual([expect.objectContaining({ days: [1, 3], start: "16:00", member: "Mateo" })]);
   });
 
+  it("doing the colored laundry today restarts its cycle (I7)", () => {
+    const turn = playScripted(pickScripted(entries, { text: locale === "es" ? "Ya lavé la ropa" : "Did the laundry", photo: false }), { text: "", photo: false }, docs, NOW);
+    const laundry = (turn.docs.household as LoadedDocs["household"])!.chores.find((c) => c.id === "de5e9dd3-88e2-49a7-b604-b2a61c828c79");
+    expect(laundry?.history.at(-1)).toBe(localNow(NOW, docs.profile_rules!.tz).date);
+    expect(laundry?.status).toBe("ok");
+  });
+
   it("a call on Thursday at 13:30 clashes with the pickup, and the question is about it", () => {
     const turn = playScripted(pickScripted(entries, { text: locale === "es" ? "llamada con la clínica" : "call with the clinic", photo: false }), { text: "", photo: false }, docs, NOW);
     const agenda = agendaFor(docs, turn.docs, localNow(NOW, docs.profile_rules!.tz));

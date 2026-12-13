@@ -6,6 +6,7 @@ import { Link } from "@/i18n/navigation";
 import { MAX_INPUT } from "@/lib/capture";
 import type { DemoSample } from "@/lib/demo/scripted";
 import type { Focus } from "@/lib/memory/profile";
+import type { HintType } from "@/lib/proactive";
 import { recodePhoto } from "@/lib/photos/recode";
 import type { Agenda, Deadline, Reply } from "@/lib/turn-result";
 import type { MemorySource } from "../memory/source";
@@ -19,7 +20,8 @@ export type TurnOutcome =
   | { status: "parked"; parked: boolean; photoUnread: boolean }
   | { status: "error"; key: ErrorKey }
   | { status: "left" };
-export type SendTurn = (input: { text: string; photo?: string; sample?: DemoSample }) => Promise<TurnOutcome>;
+// `hint`: the kind of question on screen when this was sent, so the account counts it as taken up.
+export type SendTurn = (input: { text: string; photo?: string; sample?: DemoSample; hint?: HintType }) => Promise<TurnOutcome>;
 type Result = { status: "idle" } | { status: "sending" } | Exclude<TurnOutcome, { status: "left" }>;
 type Photo = { base64: string; url: string; sample?: DemoSample };
 type Props = {
@@ -34,13 +36,15 @@ type Props = {
   onAnswered?: () => void;
   // After a weekly event was confirmed or dropped from the Now Card.
   onMemoryChanged?: () => void;
+  // The person turned the question down ("Not now"); the account reports it, the demo doesn't.
+  onHintDismissed?: (hint: HintType) => void;
 };
 
 // One box for whatever is on the person's mind (flow C): text, a photo or both. What they typed or
 // chose stays in the box until kooki has it, so nothing is lost to a failed request. Focus stays in
 // the box (the keyboard stays open for the next thought); the answer is announced through the live
 // region.
-export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAnswered, onMemoryChanged }: Props) {
+export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAnswered, onMemoryChanged, onHintDismissed }: Props) {
   const t = useTranslations("Capture");
   const [text, setText] = useState("");
   const [photo, setPhoto] = useState<Photo | null>(null);
@@ -110,8 +114,9 @@ export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAn
     event.preventDefault();
     const capture = text.trim();
     if ((!capture && !photo) || sending || preparing) return;
+    const hint = result.status === "answered" ? result.reply.hint?.type : undefined;
     setResult({ status: "sending" });
-    const outcome = await send({ text: capture, ...(photo && { photo: photo.base64, sample: photo.sample }) });
+    const outcome = await send({ text: capture, ...(photo && { photo: photo.base64, sample: photo.sample }), ...(hint && { hint }) });
     if (outcome.status === "left") return;
     setResult(outcome);
     // Whatever kooki kept leaves the box; a photo it couldn't read stays, ready to try again.
@@ -211,6 +216,12 @@ export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAn
               freeMinutes={result.freeMinutes}
               memory={memory}
               onMemoryChanged={onMemoryChanged}
+              onDismissHint={() => {
+                const hint = result.reply.hint;
+                if (!hint) return;
+                setResult({ ...result, reply: { ...result.reply, hint: null, question: null } });
+                onHintDismissed?.(hint.type);
+              }}
             />
             {result.unsaved > 0 && <p className="mt-3 text-base">{t("partlySaved")}</p>}
             {result.archived > 0 && (

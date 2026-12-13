@@ -7,12 +7,12 @@ import type { SendTurn, TurnOutcome } from "./Capture";
 // A signed-in turn: POST /api/turn, and what each answer means for the box (flow C).
 export function useAccountTurn(): SendTurn {
   const router = useRouter();
-  return async ({ text, photo }): Promise<TurnOutcome> => {
+  return async ({ text, photo, hint }): Promise<TurnOutcome> => {
     try {
       const response = await fetch("/api/turn", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ text, ...(photo && { photo }) }),
+        body: JSON.stringify({ text, ...(photo && { photo }), ...(hint && { hint }) }),
       });
       const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
       if (response.status === 403 && body.error === "consent_required") {

@@ -33,6 +33,11 @@
 - H3a: choques de agenda a 7 días (`lib/clashes.ts`, bloques estimados por tipo y traslado); pista `schedule_clash` con los dos bloques en "¿Por qué?" y aviso en la Now Card cuando el turno crea uno.
 - H3a: "sal a las 13:40" en la Now Card (`agenda.leave`); `/api/turn` devuelve `agenda` (`agendaFor`), que el demo calcula en el navegador.
 - H3a: demo con clase semanal (I2) y llamada que choca con la salida (I6); e2e `lucia-family.spec.ts` (I2, I3, I6).
+- H3b: tabla `interaction_events` (solo tipo y hora; RLS de lectura propia, inserta solo el servidor) y `lib/events.ts` (una sentencia: consentimiento, tope de 300 al día, `app_open` 1 por hora, purga a 30 días).
+- H3b: `/api/turn` registra `capture`, `hint_shown`, `hint_accepted` y `meal_logged`; `POST /api/events` recibe `app_open`, `hint_accepted` y `hint_dismissed`; el export incluye los eventos.
+- H3b: "Ahora no" en la pregunta de la Now Card; capturar con la pregunta en pantalla cuenta como aceptada.
+- H3b: tarjeta "Hoy" (I3, `lib/today.ts`) debajo de la caja de captura, en cuenta y demo, sin llamar al modelo.
+- H3b: Mi memoria muestra la última vez y el ciclo de cada quehacer (I7); respuesta guionizada del demo para "lavé la ropa".
 
 ### Changed
 - Tarjeta de consentimiento: menciona la agenda y que las fotos de comidas y circulares se borran a los 30 días. Prompt `2026-12-09.4`.
@@ -51,6 +56,8 @@
 - Los 5 topes diarios viven en la tabla `app_settings` (migración `create_app_settings`, RLS sin grants); `lib/quota.ts` los lee en la misma sentencia, así que un cambio aplica sin deploy.
 - H3a: si la IA cambia el día, la hora o el traslado de un horario confirmado, vuelve a `proposed` hasta el toque de la persona.
 - H3a: `lib/schedule.ts` expande la agenda de cualquier fecha (`eventsOn`); prompt `2026-12-10.1`.
+- H3b: "Ver foto" solo aparece mientras la foto existe (`PHOTO_KEEP_DAYS` en `lib/photos/retention.ts`) y `/api/photos/:id` rechaza las de más de 30 días.
+- H3b: `parseDocs` (`lib/memory/schema.ts`) valida la memoria para `/api/turn` y la tarjeta "Hoy"; las suites RLS corren en serie con `hookTimeout` de 30 s.
 
 ### Removed
 - Variables de entorno de topes (`USER_DAILY_TURN_CAP`, `USER_DAILY_PHOTO_CAP`, `GLOBAL_DAILY_TURN_CAP`, `DEMO_SESSION_TURN_CAP`, `DEMO_DAILY_TURN_CAP`) y `intEnv` (ver REMOVED.md).

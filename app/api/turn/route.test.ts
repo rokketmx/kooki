@@ -9,11 +9,13 @@ const takeGlobalTurn = vi.fn();
 const runTurn = vi.fn();
 const storePhoto = vi.fn();
 const discardPhoto = vi.fn();
+const recordEvents = vi.fn();
 vi.mock("@/lib/auth/server", () => ({ signedInUser }));
 vi.mock("@/lib/memory/write", () => ({ writeDoc }));
 vi.mock("@/lib/quota", () => ({ takeTurn, takePhoto, takeGlobalTurn }));
 vi.mock("@/lib/photos/store", () => ({ storePhoto, discardPhoto }));
 vi.mock("@/lib/ai/bedrock", () => ({ runTurn }));
+vi.mock("@/lib/events", () => ({ recordEvents }));
 vi.mock("@/lib/log", () => ({ log: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 
 const { POST } = await import("./route");
@@ -92,6 +94,7 @@ describe("POST /api/turn", () => {
     storePhoto.mockReset().mockResolvedValue(PHOTO_KEY);
     discardPhoto.mockReset().mockResolvedValue(undefined);
     runTurn.mockReset();
+    recordEvents.mockReset().mockResolvedValue(1);
     for (const key of Object.keys(written)) delete written[key];
     writeDoc.mockReset().mockImplementation(async (_db, _user, doc: string, build: (c: unknown) => unknown) => {
       const current = rows.find((row) => row.doc === doc)?.content ?? null;
@@ -124,6 +127,22 @@ describe("POST /api/turn", () => {
     expect(written.groceries).toMatchObject({ items: [{ id: ID, status: "on_list" }] });
     expect(writeDoc).not.toHaveBeenCalledWith(expect.anything(), "u1", "learned", expect.anything());
     expect(takeTurn).toHaveBeenCalledWith("u1", expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
+    expect(recordEvents).toHaveBeenCalledWith("u1", [{ type: "capture" }, { type: "hint_shown", hint: "restock" }]);
+  });
+
+  it("records only the kind of each interaction: a hint taken up, and a meal logged", async () => {
+    runTurn.mockResolvedValue({
+      ok: true,
+      output: {
+        intent: "nutrition",
+        state_updates: [{ doc: "nutrition_log", op: "add", data: { label: "Torta" } }],
+        assistant_reply: { text: "Anotado." },
+      },
+    });
+    expect((await turn({ text: "comí una torta", hint: "meal_gap" })).status).toBe(200);
+    expect(recordEvents).toHaveBeenCalledWith("u1", [{ type: "capture" }, { type: "hint_accepted", hint: "meal_gap" }, { type: "meal_logged" }]);
+    expect(JSON.stringify(recordEvents.mock.calls)).not.toContain("torta");
+    expect((await turn({ text: "x", hint: "not_a_hint" })).status).toBe(400);
   });
 
   it("never hands the model the learned doc or a doc that fails its schema", async () => {
@@ -349,6 +368,7 @@ describe("POST /api/turn", () => {
     expect(capped.status).toBe(429);
     expect(await capped.json()).toEqual({ error: "photo_cap" });
     expect(takeTurn).not.toHaveBeenCalled();
+    expect(recordEvents).not.toHaveBeenCalled();
   });
 
   it("parks the capture when the model is unavailable", async () => {
@@ -356,6 +376,7 @@ describe("POST /api/turn", () => {
     const body = await (await turn({ text: "comprar pilas para el control" })).json();
     expect(body).toEqual({ mode: "parked", parked: true, photo_unread: false });
     expect(written.parking_lot).toMatchObject({ ideas: [{ text: "comprar pilas para el control" }] });
+    expect(recordEvents).toHaveBeenCalledWith("u1", [{ type: "capture" }]);
   });
 
   it("escapes anything in the capture that could close a data block", async () => {

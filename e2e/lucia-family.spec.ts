@@ -53,3 +53,30 @@ test("I6: a call that falls on the school pickup is flagged, and asking why show
   await expect(page.getByText("Llamada con Clínica Sol (mañana a las 13:30): con la ida y la vuelta, te ocupa más o menos de 13:30 a 14:30.")).toBeVisible();
   await expect(page.getByText("Salida de la escuela (mañana a las 14:00): con la ida y la vuelta, te ocupa más o menos de 13:40 a 14:50.")).toBeVisible();
 });
+
+test("I3: opening kooki says what today holds, when to leave and what to pay, with no model call", async ({ page }) => {
+  const today = page.getByRole("region", { name: "Hoy" });
+  await expect(today.getByText("Junta con proveedores a las 12:25")).toBeVisible();
+  await expect(today.getByText("Salida de la escuela de Sofi a las 14:00 · sal a las 13:40")).toBeVisible();
+  await expect(today.getByText("Pago de Festival de invierno ($150): mañana")).toBeVisible();
+  await expect(today.getByRole("listitem")).toHaveCount(3);
+});
+
+test("I7: saying the laundry is done restarts its cycle in Mi memoria", async ({ page }) => {
+  const household = page.locator("section", { has: page.getByRole("heading", { name: "Casa y quehaceres", exact: true }) });
+  const laundry = household.getByRole("listitem").filter({ hasText: "Ropa de color" });
+  await expect(laundry.getByText("Última vez: domingo, 6 de diciembre. Sueles hacerlo cada 3 días.")).toBeVisible();
+
+  await capture(page, "Ya lavé la ropa de color");
+  await expect(page.getByText("Anoté que hoy lavaste la ropa de color.")).toBeVisible();
+  await expect(laundry.getByText("Última vez: miércoles, 9 de diciembre. Sueles hacerlo cada 3 días.")).toBeVisible();
+});
+
+test("a question can be turned down with one tap, and it goes away", async ({ page }) => {
+  await capture(page, "Tengo una llamada el jueves a la 1:30");
+  const question = page.getByText("¿Quieres mover alguna de las dos o pedir apoyo para esa hora?");
+  await expect(question).toBeVisible();
+  await page.getByRole("button", { name: "Ahora no" }).click();
+  await expect(question).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "¿Por qué me preguntas esto?" })).toHaveCount(0);
+});

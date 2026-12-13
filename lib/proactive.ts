@@ -10,7 +10,7 @@ import { addDays, clockToMinutes, daysBetween, localNow, minutesToClock, type Lo
 // `evidence`, never from model text.
 
 export const HINT_TYPES = ["restock", "followup_due", "meal_gap", "idea_review", "chore_due", "school_prep", "payment_due", "schedule_clash"] as const;
-type HintType = (typeof HINT_TYPES)[number];
+export type HintType = (typeof HINT_TYPES)[number];
 export type Evidence = { doc: MemoryDoc; id?: string; fields: Record<string, string | number> };
 export type Hint = { id: string; type: HintType; evidence: Evidence[] };
 export type TurnContext = {

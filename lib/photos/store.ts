@@ -3,14 +3,13 @@ import { DeleteObjectsCommand, GetObjectCommand, PutObjectCommand, S3Client } fr
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { withDatabase } from "@/lib/db/client";
 import { requireEnv } from "@/lib/env";
+import { PHOTO_KEEP_DAYS } from "./retention";
 
 // The private photo bucket (ARCHITECTURE §7), reached through the kooki-photos integration's role: the
 // app holds no AWS keys. Keys are photos/<uuid>.jpg, with nothing personal in them. The `photos`
 // table says whose each one is; only this server code writes it.
 
 const READ_URL_SECONDS = 300;
-// The bucket's lifecycle removes objects after 30 days; their rows go on the next insert.
-const KEEP_DAYS = 30;
 const DELETE_BATCH = 1000;
 
 let client: S3Client | null = null;
@@ -32,7 +31,8 @@ async function deleteObjects(ids: string[]): Promise<void> {
 
 // Stores a cleaned JPEG for this person and returns its key. If the row can't be written, the object
 // is removed again, so the bucket never holds a photo the account deletion wouldn't find. Their rows
-// older than 30 days go too, with their objects (the lifecycle should have taken those already).
+// older than the retention (PHOTO_KEEP_DAYS) go too, with their objects (the lifecycle should have
+// taken those already).
 export async function storePhoto(userId: string, bytes: Uint8Array): Promise<string> {
   const id = randomUUID();
   await s3().send(new PutObjectCommand({ Bucket: requireEnv("BUCKET_NAME"), Key: photoKey(id), Body: bytes, ContentType: "image/jpeg" }));
@@ -51,7 +51,7 @@ async function purgeOld(userId: string): Promise<void> {
   const ids = await withDatabase(async (db) => {
     const { rows } = await db.query<{ id: string }>(
       `select id from public.photos where user_id = $1 and created_at < now() - make_interval(days => $2)`,
-      [userId, KEEP_DAYS],
+      [userId, PHOTO_KEEP_DAYS],
     );
     return rows.map((row) => row.id);
   });
