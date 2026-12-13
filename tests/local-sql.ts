@@ -55,3 +55,9 @@ export function setCap(key: string, value: number): void {
 export function seedEvent(userId: string): void {
   localSql(`insert into public.interaction_events (user_id, type) values ('${safeId(userId)}', 'capture')`);
 }
+
+// Days away (USER-FLOWS D6): every memory document as if it last changed `days` days ago.
+export function ageMemory(userId: string, days: number): void {
+  if (!Number.isInteger(days)) throw new Error("unexpected days");
+  localSql(`update public.memory_docs set updated_at = now() - interval '${days} days' where user_id = '${safeId(userId)}'`);
+}

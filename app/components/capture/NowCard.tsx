@@ -6,6 +6,7 @@ import type { Evidence, Hint } from "@/lib/proactive";
 import { MAX_FREE_MINUTES } from "@/lib/schedule";
 import type { Agenda, Deadline, Reply, Weekly } from "@/lib/turn-result";
 import type { MemorySource } from "../memory/source";
+import { Breakdown, type BreakDown } from "./Breakdown";
 
 const WEEK = 6;
 
@@ -20,13 +21,16 @@ type Props = {
   onMemoryChanged?: () => void;
   // "Not now" on the question: it goes away (and the account counts it, for "Lo que aprendí de ti").
   onDismissHint: () => void;
+  // "Hazlo más pequeño" under the next action, and which of its steps are done.
+  breakDown?: BreakDown;
+  onBreakdownProgress?: (done: readonly boolean[]) => void;
 };
 
 // A weekday (1 = Monday … 7 = Sunday) as a date the formatter can name: 1–7 Jan 2024 run Monday to Sunday.
 const weekdayDate = (day: number) => new Date(Date.UTC(2024, 0, day, 12));
 const dayOf = (date: string) => new Date(`${date}T12:00:00Z`);
 
-export function NowCard({ reply, deadlines, agenda, freeMinutes, memory, onMemoryChanged, onDismissHint }: Props) {
+export function NowCard({ reply, deadlines, agenda, freeMinutes, memory, onMemoryChanged, onDismissHint, breakDown, onBreakdownProgress }: Props) {
   const t = useTranslations("Capture");
   const format = useFormatter();
   const [why, setWhy] = useState(false);
@@ -44,6 +48,9 @@ export function NowCard({ reply, deadlines, agenda, freeMinutes, memory, onMemor
             <span className="block text-base font-normal">{t("freeTime", { minutes: freeMinutes })}</span>
           )}
         </p>
+      )}
+      {reply.next_action && breakDown && (
+        <Breakdown title={reply.next_action.title} breakDown={breakDown} onProgress={onBreakdownProgress} />
       )}
       {/* One action per answer: the time to leave shows when there's no other next step. */}
       {agenda.leave && !reply.next_action && <p className="text-lg">{t("leave", { ...agenda.leave })}</p>}

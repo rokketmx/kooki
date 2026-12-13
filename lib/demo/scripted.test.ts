@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MODEL_DOCS } from "@/lib/ai/apply-turn";
 import { DOC_SCHEMAS, type LoadedDocs } from "@/lib/memory/schema";
-import { pickScripted, playScripted, readDemoAnswer, scriptedFile, type ScriptedEntry } from "./scripted";
+import { fitSteps } from "@/lib/breakdown";
+import { pickScripted, playScripted, readDemoAnswer, readDemoBreakdown, scriptedFile, scriptedSteps, type ScriptedEntry } from "./scripted";
 import { agendaFor } from "@/lib/turn-result";
 import { localNow } from "@/lib/time";
 import { resolveSeed } from "./seed";
@@ -116,5 +117,19 @@ describe("readDemoAnswer", () => {
     expect(readDemoAnswer({ ...answer, reply: { ...answer.reply, text: 42 } })).toBeNull();
     expect(readDemoAnswer({ ...answer, deadlines: [{ kind: "nag" }] })).toBeNull();
     expect(readDemoAnswer(null)).toBeNull();
+  });
+});
+
+describe("scripted steps", () => {
+  it("has 3 steps for each locale that fit the demo's 25 free minutes", () => {
+    const steps = scriptedSteps.parse(JSON.parse(readFileSync("public/demo/breakdown.json", "utf8")));
+    for (const list of [steps.es, steps.en]) expect(fitSteps(list, 25)).toEqual({ steps: list, fits: true });
+  });
+
+  it("reads only a well-formed server answer", () => {
+    const steps = [1, 2, 3].map((n) => ({ title: `Step ${n}`, minutes: n }));
+    expect(readDemoBreakdown({ mode: "ai", steps, fits: true, free_minutes: 25 })).toEqual({ steps, fits: true, freeMinutes: 25 });
+    expect(readDemoBreakdown({ mode: "scripted" })).toBeNull();
+    expect(readDemoBreakdown({ mode: "ai", steps: steps.slice(0, 2), fits: true, free_minutes: 25 })).toBeNull();
   });
 });

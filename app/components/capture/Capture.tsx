@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode, type Ref } from "react";
 import { Link } from "@/i18n/navigation";
 import { MAX_INPUT } from "@/lib/capture";
 import type { DemoSample } from "@/lib/demo/scripted";
@@ -10,6 +10,7 @@ import type { HintType } from "@/lib/proactive";
 import { recodePhoto } from "@/lib/photos/recode";
 import type { Agenda, Deadline, Reply } from "@/lib/turn-result";
 import type { MemorySource } from "../memory/source";
+import type { BreakDown } from "./Breakdown";
 import { NowCard } from "./NowCard";
 
 type ErrorKey = "dailyCap" | "photoCap" | "unavailable" | "invalid" | "invalidPhoto" | "unreadable" | "unreadableKept";
@@ -21,7 +22,14 @@ export type TurnOutcome =
   | { status: "error"; key: ErrorKey }
   | { status: "left" };
 // `hint`: the kind of question on screen when this was sent, so the account counts it as taken up.
-export type SendTurn = (input: { text: string; photo?: string; sample?: DemoSample; hint?: HintType }) => Promise<TurnOutcome>;
+// `firstStepOnly`: of the last "Make it smaller" steps, only the first was marked done.
+export type SendTurn = (input: {
+  text: string;
+  photo?: string;
+  sample?: DemoSample;
+  hint?: HintType;
+  firstStepOnly?: boolean;
+}) => Promise<TurnOutcome>;
 type Result = { status: "idle" } | { status: "sending" } | Exclude<TurnOutcome, { status: "left" }>;
 type Photo = { base64: string; url: string; sample?: DemoSample };
 type Props = {
@@ -38,18 +46,26 @@ type Props = {
   onMemoryChanged?: () => void;
   // The person turned the question down ("Not now"); the account reports it, the demo doesn't.
   onHintDismissed?: (hint: HintType) => void;
+  // "Hazlo más pequeño" on the Now Card's next action.
+  breakDown?: BreakDown;
+  // The text box, so the screen can bring focus to it (the restart's "Yes, one thing").
+  inputRef?: Ref<HTMLTextAreaElement>;
 };
 
 // One box for whatever is on the person's mind (flow C): text, a photo or both. What they typed or
 // chose stays in the box until kooki has it, so nothing is lost to a failed request. Focus stays in
 // the box (the keyboard stays open for the next thought); the answer is announced through the live
 // region.
-export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAnswered, onMemoryChanged, onHintDismissed }: Props) {
+export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAnswered, onMemoryChanged, onHintDismissed, breakDown, inputRef }: Props) {
   const t = useTranslations("Capture");
   const [text, setText] = useState("");
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [preparing, setPreparing] = useState(false);
   const [result, setResult] = useState<Result>({ status: "idle" });
+  // A new Now Card (and its steps) for every answer.
+  const [round, setRound] = useState(0);
+  // Which of the current Now Card's steps are marked done.
+  const stepsDone = useRef<readonly boolean[] | null>(null);
   const inputId = useId();
   const fileInput = useRef<HTMLInputElement>(null);
   const photoButton = useRef<HTMLButtonElement>(null);
@@ -115,12 +131,21 @@ export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAn
     const capture = text.trim();
     if ((!capture && !photo) || sending || preparing) return;
     const hint = result.status === "answered" ? result.reply.hint?.type : undefined;
+    const done = stepsDone.current;
+    const firstStepOnly = !!done && done[0] === true && !done.slice(1).some(Boolean);
     setResult({ status: "sending" });
-    const outcome = await send({ text: capture, ...(photo && { photo: photo.base64, sample: photo.sample }), ...(hint && { hint }) });
+    const outcome = await send({
+      text: capture,
+      ...(photo && { photo: photo.base64, sample: photo.sample }),
+      ...(hint && { hint }),
+      ...(firstStepOnly && { firstStepOnly }),
+    });
     if (outcome.status === "left") return;
     setResult(outcome);
     // Whatever kooki kept leaves the box; a photo it couldn't read stays, ready to try again.
     if (outcome.status === "answered") {
+      setRound((n) => n + 1);
+      stepsDone.current = null;
       setText("");
       setPhoto(null);
       onAnswered?.();
@@ -138,6 +163,7 @@ export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAn
           {t("label")}
         </label>
         <textarea
+          ref={inputRef}
           id={inputId}
           value={text}
           onChange={(event) => setText(event.target.value)}
@@ -210,6 +236,11 @@ export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAn
         {result.status === "answered" && (
           <>
             <NowCard
+              key={round}
+              breakDown={breakDown}
+              onBreakdownProgress={(done) => {
+                stepsDone.current = done;
+              }}
               reply={result.reply}
               deadlines={result.deadlines}
               agenda={result.agenda}

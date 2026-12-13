@@ -21,6 +21,7 @@ export type TurnContext = {
 
 // Most urgent first; at most 2 per type and 6 in all, so the prompt stays small.
 const ORDER: readonly HintType[] = ["meal_gap", "schedule_clash", "payment_due", "school_prep", "followup_due", "restock", "chore_due", "idea_review"];
+const FOG_ORDER: readonly HintType[] = ["meal_gap"];
 const PER_TYPE = 2;
 const MAX_HINTS = 6;
 
@@ -154,7 +155,9 @@ export function turnContext(docs: LoadedDocs, at: Date): TurnContext {
     ...choreDue(docs, now.date),
     ...ideaReview(docs, now.date),
   ];
-  const picked = ORDER.flatMap((type) =>
+  // Fog mode (USER-FLOWS I8): no questions but "did you eat?".
+  const fog = docs.profile_rules?.low_energy === true;
+  const picked = (fog ? FOG_ORDER : ORDER).flatMap((type) =>
     candidates
       .filter((candidate) => candidate.type === type)
       .sort((a, b) => b.weight - a.weight)

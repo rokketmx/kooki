@@ -108,3 +108,34 @@ test("G: with the demo API out of reach, a capture still gets its answer and lan
   await expect(page.getByText("I parked your idea.", { exact: false })).toBeVisible();
   await expect(page.getByText(idea, { exact: true })).toBeVisible();
 });
+
+test("D3: \"Make it smaller\" splits the next action into 3 steps that fit before the meeting", async ({ page }) => {
+  await page.goto("/en/demo");
+  await page.getByRole("textbox", { name: "What's on your mind?" }).fill("I can't start the report");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Next: Open the document and write only the title · 2 min")).toBeVisible();
+  await page.getByRole("button", { name: "Make it smaller" }).click();
+  // Alex's supplier meeting is about 25 minutes away.
+  await expect(page.getByText(/^You have 2\d min free before what's next\.$/)).toBeVisible();
+  await expect(page.getByText("These 3 steps fit in that time.")).toBeVisible();
+  const steps = page.getByRole("list", { name: "These 3 steps fit in that time." }).getByRole("listitem");
+  await expect(steps).toHaveCount(3);
+  const first = page.getByRole("button", { name: "Done: Gather what you need in one place" });
+  await first.click();
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+});
+
+test("I8: fog mode brings the day card down to the minimum, and stays on", async ({ page }) => {
+  await page.goto("/es/demo");
+  const fog = page.getByRole("switch", { name: "Modo niebla" });
+  await expect(fog).toHaveAttribute("aria-checked", "false");
+  await fog.click();
+  await expect(fog).toHaveAttribute("aria-checked", "true");
+  const today = page.getByRole("region", { name: "Hoy, lo mínimo:" });
+  await expect(today).toBeVisible();
+  expect(await today.getByRole("listitem").count()).toBeLessThanOrEqual(2);
+  await page.reload();
+  await expect(page.getByRole("switch", { name: "Modo niebla" })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("switch", { name: "Modo niebla" }).click();
+  await expect(page.getByRole("region", { name: "Hoy", exact: true })).toBeVisible();
+});

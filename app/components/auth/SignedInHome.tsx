@@ -1,14 +1,16 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { backend } from "@/lib/backend/browser";
 import { displayName, focusOf, hasConsented, type Focus } from "@/lib/memory/profile";
-import { useAccountTurn } from "../capture/account-turn";
+import { useAccountBreakdown, useAccountTurn } from "../capture/account-turn";
 import { Capture } from "../capture/Capture";
 import { reportEvent } from "../capture/report-event";
 import { accountSource } from "../memory/source";
+import { FogToggle } from "../today/FogToggle";
+import { RestartCard } from "../today/RestartCard";
 import { TodayCard } from "../today/TodayCard";
 import { useSignedIn } from "./useSignedIn";
 
@@ -26,8 +28,11 @@ export function SignedInHome() {
   const signedIn = useSignedIn();
   const [profile, setProfile] = useState<Profile>({ status: "loading" });
   const send = useAccountTurn();
+  const breakDown = useAccountBreakdown();
   // A new key reads the day card again after a turn ("I did the whites" takes the chore off it).
   const [round, setRound] = useState(0);
+  const captureBox = useRef<HTMLTextAreaElement>(null);
+  const reread = useCallback(() => setRound((n) => n + 1), []);
 
   // Read as the signed-in user: row level security returns only their own row.
   const loadProfile = useCallback(
@@ -90,13 +95,18 @@ export function SignedInHome() {
     <div className="flex flex-col gap-6">
       <p className="text-lg">{profile.name ? t("greeting", { name: profile.name }) : t("signedIn")}</p>
       <Capture
+        inputRef={captureBox}
         focus={profile.focus}
         send={send}
         memory={accountSource}
         onAnswered={() => setRound((n) => n + 1)}
         onMemoryChanged={() => setRound((n) => n + 1)}
         onHintDismissed={(hint) => reportEvent({ type: "hint_dismissed", hint })}
+        breakDown={breakDown}
       />
+      {/* Under the box: it appears after a read and mustn't push the box down while the person types. */}
+      <RestartCard source={accountSource} onDone={() => captureBox.current?.focus()} onArchived={reread} />
+      <FogToggle key={`fog-${round}`} source={accountSource} onChanged={() => setRound((n) => n + 1)} />
       <TodayCard key={round} source={accountSource} />
       <nav aria-label={t("navLabel")} className="flex flex-col gap-3">
         <Link href="/app/memory" className="self-start rounded-xl border px-6 py-3 text-lg">

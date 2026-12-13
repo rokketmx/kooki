@@ -38,6 +38,9 @@
 - H3b: "Ahora no" en la pregunta de la Now Card; capturar con la pregunta en pantalla cuenta como aceptada.
 - H3b: tarjeta "Hoy" (I3, `lib/today.ts`) debajo de la caja de captura, en cuenta y demo, sin llamar al modelo.
 - H3b: Mi memoria muestra la última vez y el ciclo de cada quehacer (I7); respuesta guionizada del demo para "lavé la ropa".
+- H3c: "Hazlo más pequeño" (D3) bajo la acción de la Now Card: `POST /api/breakdown` (herramienta forzada `break_down`, 3 pasos topados a 5 min y recortados al tiempo libre con `fitSteps`; gasta un turno) y `POST /api/demo/breakdown` con pasos guionizados de respaldo (`public/demo/breakdown.json`). Cada paso con "Hecho"; eventos `breakdown_requested` y `breakdown_first_step_only` (lo manda la siguiente captura).
+- H3c: modo niebla (I8): interruptor en la pantalla principal (cuenta y demo) que guarda `low_energy`; tarjeta "Hoy, lo mínimo:", solo la pista `meal_gap`, regla del prompt `2026-12-13.1` (1 tarea de cuidado ≤ 5 min) y ningún evento registrado mientras está activo.
+- H3c: reinicio sin culpa (D6): tras 3 días sin cambios, `POST /api/restart` archiva (con copia) los seguimientos vencidos hace más de 3 días y la cuenta pregunta "¿Arrancamos hoy con una sola cosa?" una vez por ausencia; primer e2e de Mariana.
 
 ### Changed
 - Tarjeta de consentimiento: menciona la agenda y que las fotos de comidas y circulares se borran a los 30 días. Prompt `2026-12-09.4`.

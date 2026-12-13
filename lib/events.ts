@@ -12,6 +12,8 @@ type EventType =
   | "hint_shown"
   | "hint_accepted"
   | "hint_dismissed"
+  | "breakdown_requested"
+  | "breakdown_first_step_only"
   | "meal_logged";
 
 export type NewEvent = { type: Exclude<EventType, `hint_${string}`> } | { type: Extract<EventType, `hint_${string}`>; hint: HintType };
@@ -21,9 +23,10 @@ export type NewEvent = { type: Exclude<EventType, `hint_${string}`> } | { type: 
 const DAILY_EVENT_CAP = 300;
 const KEEP_DAYS = 30;
 
-// All or none of `events` go in, and only for an account with both consents for the current notice
-// and under the daily cap. An app_open is kept at most once an hour, so reloading doesn't skew the
-// learned times. One statement, so a request past the cap costs a single short query. It also drops
+// All or none of `events` go in, and only for an account with both consents for the current notice,
+// not in fog mode (USER-FLOWS I8: nothing is learned from a heavy day) and under the daily cap. An
+// app_open is kept at most once an hour, so reloading doesn't skew the learned times. One statement,
+// so a request past the cap costs a single short query. It also drops
 // the account's events older than 30 days (the privacy notice's retention; an account that stops using
 // kooki is purged by the daily job, H3d). Never throws: losing an event must not cost the person their
 // turn, so a failure is only logged. Returns how many rows went in.
@@ -40,6 +43,8 @@ export async function recordEvents(userId: string, events: readonly NewEvent[]):
          where exists (select 1 from public.consents
                        where user_id = $1 and adult_confirmed_at is not null
                          and sensitive_consent_at is not null and privacy_version = $5)
+           and not exists (select 1 from public.memory_docs
+                           where user_id = $1 and doc = 'profile_rules' and content ->> 'low_energy' = 'true')
            and (select count(*) from public.interaction_events
                 where user_id = $1 and at > now() - interval '1 day') + cardinality($2::text[]) <= $4
            and not (e.type = 'app_open' and exists (

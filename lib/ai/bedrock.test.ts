@@ -21,7 +21,7 @@ vi.mock("@/lib/log", () => ({ log: { error: () => {}, warn: () => {}, info: () =
 vi.stubEnv("BEDROCK_REGION", "us-east-2");
 vi.stubEnv("BEDROCK_MODEL_ID", "test-model");
 
-const { runTurn } = await import("./bedrock");
+const { runBreakdown, runTurn } = await import("./bedrock");
 
 const VALID = { intent: "chat", state_updates: [], assistant_reply: { text: "Hola." } };
 const toolUse = (input: unknown) => ({ output: { message: { content: [{ toolUse: { toolUseId: "t1", name: "apply_turn", input } }] } } });
@@ -72,5 +72,28 @@ describe("runTurn", () => {
   it("reports the model as unavailable when the call fails or times out", async () => {
     failure = new Error("ThrottlingException");
     expect(await runTurn("x")).toEqual({ ok: false, reason: "unavailable" });
+  });
+});
+
+describe("runBreakdown", () => {
+  const STEPS = { steps: [1, 2, 3, 4].map((n) => ({ title: `Paso ${n}`, minutes: n })) };
+
+  beforeEach(() => {
+    send.mockReset();
+    failure = null;
+  });
+
+  it("forces the break_down tool with its own small token cap and keeps 3 steps", async () => {
+    send.mockResolvedValue(toolUse(STEPS));
+    const result = await runBreakdown("<task>\"bodega\"</task>");
+    expect(result).toEqual({ ok: true, output: { steps: STEPS.steps.slice(0, 3) } });
+    const { input } = send.mock.calls[0][0] as { input: Record<string, never> };
+    expect(input).toMatchObject({ inferenceConfig: { maxTokens: 300 }, toolConfig: { toolChoice: { tool: { name: "break_down" } } } });
+  });
+
+  it("retries once when there are fewer than 3 steps, then gives up", async () => {
+    send.mockResolvedValue(toolUse({ steps: STEPS.steps.slice(0, 2) }));
+    expect(await runBreakdown("x")).toEqual({ ok: false, reason: "invalid" });
+    expect(send).toHaveBeenCalledTimes(2);
   });
 });

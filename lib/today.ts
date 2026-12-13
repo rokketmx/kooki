@@ -7,7 +7,8 @@ import { addDays, daysBetween, minutesToClock, type LocalNow } from "./time";
 // and towel) · whites: last time was Thursday". Computed by code from memory when kooki opens, with no
 // model call. At most three lines, so it reads at a glance: what's still ahead today first, then one
 // thing to sort out (a fee due today or tomorrow, else the chore whose usual cycle has come round; it
-// says when it was last done, never how overdue). Nothing to say → no card.
+// says when it was last done, never how overdue). Nothing to say → no card. In fog mode (USER-FLOWS I8)
+// it's the minimum: the next thing ahead and that one thing to sort out.
 
 export type TodayLine =
   | { kind: "event"; title: string; start: string; leave_at: string | null; member: string | null; bring: string[] }
@@ -16,16 +17,18 @@ export type TodayLine =
 
 const MAX_LINES = 3;
 const MAX_EVENTS = 2;
+const FOG_EVENTS = 1;
 
 export function todayCard(docs: LoadedDocs, now: LocalNow): TodayLine[] {
   const calendar = docs.calendar_context;
+  const fog = docs.profile_rules?.low_energy === true;
   const nickname = (id: string | undefined) => docs.family?.members.find((member) => member.id === id)?.nickname ?? null;
   const details = (id: string) => calendar?.events.find((event) => event.id === id) ?? calendar?.recurring.find((event) => event.id === id);
 
   // Still ahead: not yet time to leave (or to start, when there's no trip).
   const events: TodayLine[] = eventsOn(calendar, now.date)
     .filter((event) => event.start - event.leave_minutes > now.minutes)
-    .slice(0, MAX_EVENTS)
+    .slice(0, fog ? FOG_EVENTS : MAX_EVENTS)
     .map((event) => {
       const source = details(event.id);
       return {

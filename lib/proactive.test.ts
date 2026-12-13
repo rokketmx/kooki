@@ -174,3 +174,15 @@ describe("idea_review and limits", () => {
     expect(turnContext({ profile_rules: profile, calendar_context: dinner }, at("18:35")).free_minutes_until_next_event).toBe(25);
   });
 });
+
+describe("fog mode", () => {
+  it("keeps only the meal-gap question", () => {
+    const groceries: DocData["groceries"] = {
+      items: [{ id: ID(1), name: "Café", purchases: ["2026-11-08", "2026-11-22"], avg_cycle_days: 14, status: "ok" }],
+    };
+    const docs = { groceries, nutrition_log: meals(["08:00"]) };
+    expect(types({ ...docs, profile_rules: profile }, "14:00")).toEqual(["meal_gap", "restock"]);
+    expect(types({ ...docs, profile_rules: { ...profile, low_energy: true } }, "14:00")).toEqual(["meal_gap"]);
+    expect(types({ groceries, nutrition_log: meals(["13:00"]), profile_rules: { ...profile, low_energy: true } }, "14:00")).toEqual([]);
+  });
+});

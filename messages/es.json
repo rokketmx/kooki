@@ -350,6 +350,19 @@
     "thinking": "Ordenando lo que escribiste…",
     "readingPhoto": "Leyendo tu foto… tarda unos segundos.",
     "nextAction": "Siguiente: {title} · {minutes} min",
+    "breakdown": {
+      "button": "Hazlo más pequeño",
+      "busy": "Dividiéndolo en pasos…",
+      "fits": "Estos 3 pasos caben en ese tiempo.",
+      "intro": "Tres pasos chiquitos. Con el primero basta para arrancar.",
+      "step": "{title} · {minutes} min",
+      "done": "Hecho",
+      "doneItem": "Hecho: {title}",
+      "errors": {
+        "dailyCap": "Por hoy ya no puedo dividir más pendientes. Mañana seguimos.",
+        "unavailable": "Ahora no pude dividirlo. Puedes intentarlo otra vez."
+      }
+    },
     "deadlines": {
       "label": "Lo que anoté con fecha",
       "payment": "Anotado: el pago de {title} (${amount, number}) vence {in_days, plural, =0 {hoy} =1 {mañana} other {el {day}}}.",
@@ -426,11 +439,25 @@
   },
   "Today": {
     "title": "Hoy",
+    "titleFog": "Hoy, lo mínimo:",
+    "nothing": "Nada urgente hoy.",
     "event": "{title} a las {start}",
     "eventOf": "{title} de {member} a las {start}",
     "leave": "sal a las {leave_at}",
     "bring": "lleva {bring}",
     "payment": "Pago de {title} (${amount, number}): {in_days, plural, =0 {hoy} other {mañana}}",
     "chore": "{name}: la última vez fue el {last}"
+  },
+  "Fog": {
+    "label": "Modo niebla",
+    "off": "Para días pesados: solo lo mínimo.",
+    "on": "Activo: solo lo mínimo de hoy. Apágalo cuando quieras.",
+    "failed": "No pude cambiarlo ahora. Puedes intentarlo otra vez."
+  },
+  "Restart": {
+    "question": "¿Arrancamos hoy con una sola cosa?",
+    "archived": "{count, plural, one {Guardé 1 seguimiento anterior en Archivado. Si lo quieres de vuelta, está en <link>Mi memoria</link>.} other {Guardé # seguimientos anteriores en Archivado. Si quieres alguno de vuelta, están en <link>Mi memoria</link>.}}",
+    "start": "Sí, una cosa",
+    "later": "Ahora no"
   }
 }

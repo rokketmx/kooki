@@ -22,6 +22,8 @@ Lo usan los jueces y el sistema de evaluación por IA. **Nunca debe mostrar un e
 - Se usan cuando: `/api/demo/turn` responde `mode: "scripted"` (tope, Bedrock, backend pausado), tarda más de 8 s o no responde.
 - Mismo formato que `apply_turn` y mismas reglas (`lib/demo/scripted.ts`), para que la UI no distinga. La `agenda` del turno (recurrentes por confirmar, choques nuevos, hora de salida) la calcula el navegador con `agendaFor`, conteste quien conteste. La pregunta usa `hint_type` en vez de `hint_id` y `{campo}` de la evidencia; si esa pista no existe en ese momento, no hay pregunta.
 - Tono: máximo 1 pregunta y 1 acción; sin promesas de "te recuerdo" (llegan con el push).
+- **Hazlo más pequeño (H3c):** el botón llama a `/api/demo/breakdown` con los minutos libres que calcula el navegador sobre los docs de Alex (la junta a 25 min). Si responde `mode: "scripted"`, tarda más de 8 s o no responde, se usan los 3 pasos de `public/demo/breakdown.json` (`{es, en}`, mismo orden), recortados con `fitSteps`. Gasta un turno del demo.
+- **Modo niebla (H3c):** el interruptor cambia `low_energy` en el `profile_rules` de IndexedDB; la tarjeta Hoy y las pistas lo leen de ahí. El reinicio sin culpa no existe en el demo (se vuelve a sembrar cada día).
 
 ## Topes de gasto
 - `demo_session_turn_cap` (20, en `app_settings`) por sesión (`demo_sessions`, 24 h, máximo 3 sesiones nuevas por hora y 6 al día por IP) y `demo_daily_turn_cap` (500) global en `daily_usage`.

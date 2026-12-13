@@ -1,0 +1,12 @@
+{
+  "es": [
+    { "title": "Juntar lo que necesitas en un solo lugar", "minutes": 3 },
+    { "title": "Hacer solo la primera parte, aunque quede fea", "minutes": 5 },
+    { "title": "Anotar dónde te quedaste", "minutes": 2 }
+  ],
+  "en": [
+    { "title": "Gather what you need in one place", "minutes": 3 },
+    { "title": "Do only the first bit, even if it's rough", "minutes": 5 },
+    { "title": "Write down where you stopped", "minutes": 2 }
+  ]
+}

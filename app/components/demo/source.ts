@@ -123,10 +123,12 @@ export function demoSource(locale: string): DemoSource {
     }
   }
 
-  // Same rules as the server (app/api/memory/[doc]/[id] and recurring/[id]): change the document,
-  // validate all of it.
-  async function update(doc: MemoryDoc, build: (content: Record<string, unknown>) => Record<string, unknown> | null): Promise<Outcome> {
-    if (doc === "profile_rules") return "gone";
+  // Same rules as the server (app/api/memory/[doc]/[id], recurring/[id] and profile_rules): change the
+  // document, validate all of it. "Mi memoria" never edits the profile; only fog mode does.
+  const update = (doc: MemoryDoc, build: (content: Record<string, unknown>) => Record<string, unknown> | null) =>
+    doc === "profile_rules" ? Promise.resolve<Outcome>("gone") : rewrite(doc, build);
+
+  async function rewrite(doc: MemoryDoc, build: (content: Record<string, unknown>) => Record<string, unknown> | null): Promise<Outcome> {
     const state = await current();
     const row = state.docs.find((r) => r.doc === doc);
     const next = row && build(row.content);
@@ -203,6 +205,7 @@ export function demoSource(locale: string): DemoSource {
     editItem: (doc, id, changes) => change(doc, id, (item) => applyChanges(doc as ItemDoc, item, changes)),
     deleteItem: (doc, id) => change(doc, id, () => null),
     confirmWeekly: (id) => update("calendar_context", (content) => confirmWeekly(content, id)),
+    setLowEnergy: (on) => rewrite("profile_rules", (content) => ({ ...content, low_energy: on })),
     async exportFile() {
       const { docs } = await current();
       const exportedAt = new Date().toISOString();

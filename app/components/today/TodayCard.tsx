@@ -9,7 +9,7 @@ import type { MemorySource } from "../memory/source";
 
 // USER-FLOWS I3: "Today: …" when kooki opens, from the person's memory (lib/today.ts), with no model
 // call. If memory can't be read or there's nothing for today, there is no card: nothing to fix, nothing
-// to feel behind on.
+// to feel behind on. Fog mode shows the minimum, under its own heading.
 type Props = { source: Pick<MemorySource, "load"> };
 
 export function TodayCard({ source }: Props) {
@@ -17,6 +17,7 @@ export function TodayCard({ source }: Props) {
   const format = useFormatter();
   const headingId = useId();
   const [lines, setLines] = useState<TodayLine[]>([]);
+  const [fog, setFog] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -25,7 +26,9 @@ export function TodayCard({ source }: Props) {
       .then((rows) => {
         const { docs } = parseDocs(rows);
         const tz = docs.profile_rules?.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
-        if (live) setLines(todayCard(docs, localNow(new Date(), tz)));
+        if (!live) return;
+        setLines(todayCard(docs, localNow(new Date(), tz)));
+        setFog(docs.profile_rules?.low_energy === true);
       })
       .catch(() => undefined);
     return () => {
@@ -33,12 +36,14 @@ export function TodayCard({ source }: Props) {
     };
   }, [source]);
 
-  if (lines.length === 0) return null;
+  // In fog mode the card stays, so the minimum is visibly nothing at all.
+  if (lines.length === 0 && !fog) return null;
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-2 rounded-2xl border p-5">
       <h2 id={headingId} className="text-lg font-semibold">
-        {t("title")}
+        {t(fog ? "titleFog" : "title")}
       </h2>
+      {lines.length === 0 && <p className="text-base">{t("nothing")}</p>}
       <ul role="list" className="flex flex-col gap-1 text-base">
         {lines.map((line, index) => (
           <li key={`${line.kind}-${index}`}>{lineText(t, format, line)}</li>
