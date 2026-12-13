@@ -145,6 +145,13 @@ describe("POST /api/turn", () => {
     expect((await turn({ text: "x", hint: "not_a_hint" })).status).toBe(400);
   });
 
+  it("records that the last steps stopped at the first one, and nothing about them otherwise", async () => {
+    runTurn.mockResolvedValue({ ok: true, output: { intent: "chat", state_updates: [], assistant_reply: { text: "Ok." } } });
+    await turn({ text: "listo", first_step_only: true });
+    expect(recordEvents).toHaveBeenLastCalledWith("u1", [{ type: "capture" }, { type: "breakdown_first_step_only" }]);
+    expect((await turn({ text: "x", first_step_only: false })).status).toBe(400);
+  });
+
   it("never hands the model the learned doc or a doc that fails its schema", async () => {
     rows.push({ doc: "family", content: { members: [{ id: ID, nickname: "Sofi", age: 7 }] } });
     runTurn.mockResolvedValue({ ok: true, output: { intent: "chat", state_updates: [], assistant_reply: { text: "Hola." } } });

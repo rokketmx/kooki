@@ -3,7 +3,9 @@ import type { ModelDoc, StateUpdate } from "@/lib/ai/apply-turn";
 import { log } from "@/lib/log";
 import { applyToDoc, planUpdates, type ApplyContext } from "@/lib/memory/apply";
 import { findItem, type ArchiveDoc, type ArchivedItem } from "@/lib/memory/archive";
-import { parseDocs, type LoadedDocs } from "@/lib/memory/schema";
+import { changeItem, type ItemDoc } from "@/lib/memory/docs";
+import { DOC_SCHEMAS, parseDocs, type LoadedDocs } from "@/lib/memory/schema";
+import { hasConsented } from "@/lib/memory/profile";
 import { writeDoc } from "@/lib/memory/write";
 import { toArchive } from "@/lib/turn-result";
 
@@ -13,12 +15,22 @@ import { toArchive } from "@/lib/turn-result";
 type Json = Record<string, unknown>;
 
 // The person's documents, each validated again (parseDocs).
-export async function loadDocs(db: UserBackend): Promise<LoadedDocs> {
+async function loadDocs(db: UserBackend): Promise<LoadedDocs> {
   const { data, error } = await db.from("memory_docs").select("doc, content");
   if (error) throw new Error(error.code ?? "read_failed");
   const { docs, skipped } = parseDocs((data ?? []) as { doc: string; content: unknown }[]);
   if (skipped > 0) log.warn("turn.docs_skipped", { skipped });
   return docs;
+}
+
+// The documents of a person who gave both consents for the current privacy notice (with profile_rules,
+// written by onboarding), or null when they still have to (403 consent_required).
+export async function loadConsentedDocs(db: UserBackend): Promise<LoadedDocs | null> {
+  const consent = await db.from("consents").select("adult_confirmed_at, sensitive_consent_at, privacy_version").maybeSingle();
+  if (consent.error) throw new Error(consent.error.code ?? "consent_read_failed");
+  if (!hasConsented(consent.data)) return null;
+  const docs = await loadDocs(db);
+  return docs.profile_rules ? docs : null;
 }
 
 // `written` holds the content each saved document ended up with.
@@ -92,6 +104,52 @@ export async function saveUpdates(
   const archived = results.reduce((sum, r) => sum + r.archived, 0);
   const written = Object.fromEntries(results.filter((r) => r.result === "ok").map((r) => [r.doc, r.written]));
   return { saved, unsaved, dropped: dropped + skipped, archived, written };
+}
+
+// Files items of one document in Archived outside a turn (the restart, lib/restart.ts), with the same
+// soft delete: the copies first, then the document without the items. `pick` chooses them, and runs
+// again on the content read inside the write, so an item changed meanwhile on another device (marked
+// done, put off) stays. Returns how many landed.
+export async function archiveItems(
+  db: UserBackend,
+  userId: string,
+  doc: ArchiveDoc,
+  content: Json,
+  pick: (content: Json) => readonly string[],
+): Promise<number> {
+  const items = pick(content).flatMap((id) => {
+    const found = findItem(doc, content, id);
+    return found ? [{ doc, place: found.place, item: found.item }] : [];
+  });
+  const copies = await keepCopies(db, items).catch((error: unknown) => {
+    log.error("turn.archive_threw", { error });
+    return null;
+  });
+  if (!copies || copies.length === 0) return 0;
+  let removed = new Set<string>();
+  const result = await writeDoc(db, userId, doc, (current) => {
+    if (!current) return "missing";
+    let next: Json = current;
+    removed = new Set();
+    const still = new Set(pick(current));
+    for (const { itemId } of copies.filter((c) => still.has(c.itemId))) {
+      const changed = changeItem(doc as ItemDoc, next, itemId, () => null);
+      if (changed) {
+        next = changed;
+        removed.add(itemId);
+      }
+    }
+    if (removed.size === 0) return "missing";
+    const valid = DOC_SCHEMAS[doc].safeParse(next);
+    return valid.success ? (valid.data as Json) : "invalid";
+  }).catch((error: unknown) => {
+    log.error("turn.write_threw", { error, doc });
+    return "failed" as const;
+  });
+  // As in saveUpdates: after "failed" the copies stay; otherwise only the items that left the document.
+  const extra = result === "failed" ? [] : copies.filter((c) => result !== "ok" || !removed.has(c.itemId));
+  await dropCopies(db, extra.map((c) => c.id)).catch((error: unknown) => log.warn("turn.archive_cleanup_threw", { error }));
+  return result === "ok" ? copies.length - extra.length : 0;
 }
 
 // Whether any saved document points at the photo stored for this turn (a meal or a flyer's event).

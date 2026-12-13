@@ -18,6 +18,8 @@ export type MemorySource = {
   deleteItem(doc: MemoryDoc, id: string): Promise<Outcome>;
   // The person's OK to a weekly event kooki proposed (USER-FLOWS I2).
   confirmWeekly(id: string): Promise<Outcome>;
+  // Fog mode (USER-FLOWS I8): profile_rules.low_energy.
+  setLowEnergy(on: boolean): Promise<Outcome>;
   exportFile(): Promise<ExportFile | Outcome>;
   // What the assistant archived (soft delete): restore it or delete it for good.
   archive?: {
@@ -67,6 +69,12 @@ export const accountSource: MemorySource = {
     }),
   deleteItem: (doc, id) => send(`/api/memory/${doc}/${id}`, { method: "DELETE" }),
   confirmWeekly: (id) => send(`/api/memory/recurring/${id}`, { method: "POST" }),
+  setLowEnergy: (on) =>
+    send("/api/memory/profile_rules", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ low_energy: on }),
+    }),
   // A fetch rather than a plain link, so an ended session or a backend that doesn't answer shows a
   // notice instead of saving an error as the file.
   async exportFile() {

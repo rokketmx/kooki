@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { applyTurnOutput, stateUpdate, type ApplyTurnOutput, type ModelDoc } from "@/lib/ai/apply-turn";
+import type { Step } from "@/lib/breakdown";
 import type { ApplyContext } from "@/lib/memory/apply";
 import { ARCHIVE_DOCS, type ArchivedItem } from "@/lib/memory/archive";
 import { MEMORY_DOCS } from "@/lib/memory/docs";
@@ -88,6 +89,24 @@ const entry = z.strictObject({
 });
 export type ScriptedEntry = z.infer<typeof entry>;
 export const scriptedFile = z.strictObject({ es: z.array(entry), en: z.array(entry) });
+
+// "Hazlo más pequeño" when the server can't answer (public/demo/breakdown.json): the same 3 steps for
+// any task, fitted to the free time like the model's.
+const scriptedStep = z.strictObject({ title: z.string().min(1).max(80), minutes: z.number().int().min(1).max(15) });
+export const scriptedSteps = z.strictObject({ es: z.array(scriptedStep).length(3), en: z.array(scriptedStep).length(3) });
+
+// What /api/demo/breakdown answers with mode "ai"; anything off plays the scripted steps.
+const demoBreakdownAnswer = z.object({
+  mode: z.literal("ai"),
+  steps: z.array(z.object({ title: z.string().min(1).max(80), minutes: z.number().int().min(1).max(15) })).length(3),
+  fits: z.boolean(),
+  free_minutes: z.number().int().min(0),
+});
+
+export function readDemoBreakdown(body: unknown): { steps: Step[]; fits: boolean; freeMinutes: number } | null {
+  const parsed = demoBreakdownAnswer.safeParse(body);
+  return parsed.success ? { steps: parsed.data.steps, fits: parsed.data.fits, freeMinutes: parsed.data.free_minutes } : null;
+}
 
 export function pickScripted(entries: readonly ScriptedEntry[], input: { text: string; photo: boolean; sample?: DemoSample }): ScriptedEntry {
   const generic = entries.find((e) => e.id === "generic");

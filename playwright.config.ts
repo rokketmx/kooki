@@ -19,6 +19,8 @@ export default defineConfig({
   projects: [
     // Lucía: iPhone SE viewport. Chromium stands in for WebKit until H3's mobile pass.
     { name: "lucia", testMatch: /(lucia|lucia-memory|lucia-capture|lucia-family|demo)\.spec\.ts/, use: { ...devices["iPhone SE"], defaultBrowserType: "chromium" } },
+    // Mariana: a recent iPhone (USER-FLOWS personas).
+    { name: "mariana", testMatch: "mariana.spec.ts", use: { ...devices["iPhone 13"], defaultBrowserType: "chromium" } },
     // Jaime as admin, on a laptop.
     { name: "admin", testMatch: "admin.spec.ts", use: { ...devices["Desktop Chrome"] } },
   ],

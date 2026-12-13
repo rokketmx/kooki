@@ -21,6 +21,14 @@ const docs: LoadedDocs = {
 };
 
 describe("todayCard", () => {
+  it("shows only the next thing ahead and one thing to sort out in fog mode", () => {
+    const profile_rules = { low_energy: true } as NonNullable<LoadedDocs["profile_rules"]>;
+    expect(todayCard({ ...docs, profile_rules }, NOW)).toEqual([
+      { kind: "event", title: "Salida", start: "14:00", leave_at: "13:40", member: null, bring: [] },
+      { kind: "chore", name: "Ropa blanca", last: "2026-12-10" },
+    ]);
+  });
+
   it("says what's ahead today, when to leave and what to bring, then the chore whose turn it is", () => {
     expect(todayCard(docs, NOW)).toEqual([
       { kind: "event", title: "Salida", start: "14:00", leave_at: "13:40", member: null, bring: [] },

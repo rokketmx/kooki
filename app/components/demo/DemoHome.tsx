@@ -5,9 +5,10 @@ import { useMemo, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { Capture } from "../capture/Capture";
 import { MemoryView } from "../memory/MemoryView";
+import { FogToggle } from "../today/FogToggle";
 import { TodayCard } from "../today/TodayCard";
 import { demoSource } from "./source";
-import { demoTurn } from "./turn";
+import { demoBreakdown, demoTurn } from "./turn";
 
 // USER-FLOWS A2a: the sandbox of Alex, a made-up person. No account, no captcha: Alex's memory lives
 // in this browser, each capture goes through /api/demo/turn (or a scripted reply), and "Start over"
@@ -17,6 +18,7 @@ export function DemoHome() {
   const locale = useLocale();
   const source = useMemo(() => demoSource(locale), [locale]);
   const send = useMemo(() => demoTurn(source, locale), [source, locale]);
+  const breakDown = useMemo(() => demoBreakdown(source, locale), [source, locale]);
   // A new key makes "Mi memoria" read again after a reset.
   const [round, setRound] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -67,7 +69,9 @@ export function DemoHome() {
           setRound((n) => n + 1);
         }}
         onMemoryChanged={() => setRound((n) => n + 1)}
+        breakDown={breakDown}
       />
+      <FogToggle key={`fog-${round}`} source={source} onChanged={() => setRound((n) => n + 1)} />
       <TodayCard key={`today-${round}`} source={source} />
       <MemoryView key={`memory-${round}`} source={source} />
     </div>

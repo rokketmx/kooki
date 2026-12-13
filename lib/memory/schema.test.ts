@@ -136,4 +136,9 @@ describe("profilePatch", () => {
     expect(profilePatch.safeParse({}).success).toBe(false);
     expect(profilePatch.safeParse({ push_enabled: true }).success).toBe(false);
   });
+
+  it("turns fog mode on and off, with a boolean only", () => {
+    expect(profilePatch.safeParse({ low_energy: true }).success).toBe(true);
+    expect(profilePatch.safeParse({ low_energy: "yes" }).success).toBe(false);
+  });
 });

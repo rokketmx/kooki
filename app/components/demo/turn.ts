@@ -1,9 +1,13 @@
 "use client";
 
-import { pickScripted, playScripted, readDemoAnswer, scriptedFile, type DemoTurn } from "@/lib/demo/scripted";
+import { fitSteps } from "@/lib/breakdown";
+import { pickScripted, playScripted, readDemoAnswer, readDemoBreakdown, scriptedFile, scriptedSteps, type DemoTurn } from "@/lib/demo/scripted";
+import { freeMinutes, todayEvents } from "@/lib/schedule";
 import { localNow } from "@/lib/time";
 import { agendaFor } from "@/lib/turn-result";
+import breakdownJson from "@/public/demo/breakdown.json";
 import scriptedJson from "@/public/demo/scripted.json";
+import type { BreakDown, BreakdownOutcome } from "../capture/Breakdown";
 import type { SendTurn, TurnOutcome } from "../capture/Capture";
 import type { DemoSource } from "./source";
 
@@ -13,6 +17,7 @@ import type { DemoSource } from "./source";
 
 // Bundled rather than fetched, so the scripted replies work offline too.
 const SCRIPTED = scriptedFile.parse(scriptedJson);
+const SCRIPTED_STEPS = scriptedSteps.parse(breakdownJson);
 const TURN_TIMEOUT_MS = 8_000;
 const SESSION_TIMEOUT_MS = 5_000;
 const SESSION_RETRY_MS = 60_000;
@@ -83,4 +88,40 @@ export function demoTurn(source: DemoSource, locale: string): SendTurn {
       return { status: "error", key: "unavailable" };
     }
   };
+}
+
+// "Hazlo más pequeño" in the demo: /api/demo/breakdown with the free minutes worked out from Alex's
+// documents, or the scripted steps fitted to the same minutes. The demo never shows an error.
+export function demoBreakdown(source: DemoSource, locale: string): BreakDown {
+  const steps = locale === "en" ? SCRIPTED_STEPS.en : SCRIPTED_STEPS.es;
+  return async (title): Promise<BreakdownOutcome> => {
+    let free = 0;
+    try {
+      const docs = await source.turnDocs();
+      const now = localNow(new Date(), docs.profile_rules?.tz ?? "UTC");
+      free = freeMinutes(todayEvents(docs.calendar_context, now), now);
+    } catch {
+      // The demo's documents couldn't be read: the steps come without a time to fit them in.
+    }
+    const answered = await askBreakdown({ title, free_minutes: free, locale });
+    if (answered) return { status: "ok", ...answered };
+    return { status: "ok", ...fitSteps(steps, free), freeMinutes: free };
+  };
+}
+
+async function askBreakdown(input: { title: string; free_minutes: number; locale: string }) {
+  await openSession();
+  if (session !== "open") return null;
+  try {
+    const response = await fetch("/api/demo/breakdown", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(input),
+      signal: AbortSignal.timeout(TURN_TIMEOUT_MS),
+    });
+    if (!response.ok) return null;
+    return readDemoBreakdown(await response.json());
+  } catch {
+    return null;
+  }
 }

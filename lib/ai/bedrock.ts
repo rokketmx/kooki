@@ -3,20 +3,25 @@ import {
   ConverseCommand,
   type ContentBlock,
   type Message,
+  type ToolInputSchema,
 } from "@aws-sdk/client-bedrock-runtime";
 import { z } from "zod";
 import { requireEnv } from "@/lib/env";
 import { log } from "@/lib/log";
 import { APPLY_TURN_TOOL, applyTurnOutput, type ApplyTurnOutput } from "./apply-turn";
+import { BREAK_DOWN_TOOL, BREAKDOWN_PROMPT, BREAKDOWN_PROMPT_VERSION, breakDownOutput, type BreakDownOutput } from "./break-down";
 import { PROMPT_VERSION, SYSTEM_PROMPT } from "./system-prompt";
 
-// One Converse call per turn (no SDK retries: the only retry is the one below, so a turn makes at
-// most 2 calls of 8 s each) with the apply_turn tool forced (CLAUDE §6). Credentials come from the
-// Bedrock integration's role: the app holds no AWS keys. A turn with a photo gets 12 s per call. If the output doesn't fit the schema, the
-// model gets one retry with the validation error; after that the caller falls back.
+// One Converse call per request with one tool forced (CLAUDE §6): apply_turn for a turn, break_down
+// for "Hazlo más pequeño". No SDK retries: the only retry is the one below, so a request makes at most 2
+// calls. Credentials come from the Bedrock integration's role: the app holds no AWS keys. If the output
+// doesn't fit the schema, the model gets one retry with the validation error; after that the caller
+// falls back.
 
 // Fixed. 8 updates plus a 400-character reply in Spanish fit; a cut-off answer counts as invalid.
-const MAX_TOKENS = 900;
+const TURN_MAX_TOKENS = 900;
+// 3 short steps.
+const BREAKDOWN_MAX_TOKENS = 300;
 const TIMEOUT_MS = 8_000;
 // Reading a photo takes the model longer.
 const PHOTO_TIMEOUT_MS = 12_000;
@@ -27,58 +32,58 @@ function bedrock(): BedrockRuntimeClient {
   return client;
 }
 
-type Call = { messages: Message[]; signal: AbortSignal };
+type Tool = { name: string; description: string; inputSchema: NonNullable<ToolInputSchema.JsonMember["json"]> };
+type Request<T> = {
+  // Names the request in the logs ("turn", "breakdown").
+  event: string;
+  prompt: { text: string; version: string };
+  tool: Tool;
+  output: z.ZodType<T>;
+  maxTokens: number;
+  timeoutMs: number;
+  content: ContentBlock[];
+};
 
-async function converse({ messages, signal }: Call): Promise<ContentBlock.ToolUseMember["toolUse"] | null> {
+export type ModelResult<T> = { ok: true; output: T } | { ok: false; reason: "invalid" | "unavailable" };
+
+async function converse<T>(request: Request<T>, messages: Message[]): Promise<ContentBlock.ToolUseMember["toolUse"] | null> {
+  const { tool } = request;
   const response = await bedrock().send(
     new ConverseCommand({
       modelId: requireEnv("BEDROCK_MODEL_ID"),
-      system: [{ text: SYSTEM_PROMPT }],
+      system: [{ text: request.prompt.text }],
       messages,
-      inferenceConfig: { maxTokens: MAX_TOKENS, temperature: 0.2 },
+      inferenceConfig: { maxTokens: request.maxTokens, temperature: 0.2 },
       toolConfig: {
-        tools: [
-          {
-            toolSpec: {
-              name: APPLY_TURN_TOOL.name,
-              description: APPLY_TURN_TOOL.description,
-              inputSchema: { json: APPLY_TURN_TOOL.inputSchema },
-            },
-          },
-        ],
-        toolChoice: { tool: { name: APPLY_TURN_TOOL.name } },
+        tools: [{ toolSpec: { name: tool.name, description: tool.description, inputSchema: { json: tool.inputSchema } } }],
+        toolChoice: { tool: { name: tool.name } },
       },
     }),
-    { abortSignal: signal },
+    { abortSignal: AbortSignal.timeout(request.timeoutMs) },
   );
   if (response.stopReason === "max_tokens") {
-    log.warn("turn.model_max_tokens", { prompt: PROMPT_VERSION });
+    log.warn(`${request.event}.model_max_tokens`, { prompt: request.prompt.version });
     return null;
   }
   const block = response.output?.message?.content?.find((part) => part.toolUse);
   return block?.toolUse ?? null;
 }
 
-export type ModelResult = { ok: true; output: ApplyTurnOutput } | { ok: false; reason: "invalid" | "unavailable" };
-
-// `photo` is a cleaned JPEG (lib/photos/jpeg.ts). It goes to the model as bytes; no S3 link ever does.
-export async function runTurn(userMessage: string, photo?: Uint8Array): Promise<ModelResult> {
-  const content: ContentBlock[] = photo
-    ? [{ image: { format: "jpeg", source: { bytes: photo } } }, { text: userMessage }]
-    : [{ text: userMessage }];
-  const messages: Message[] = [{ role: "user", content }];
-  const timeout = photo ? PHOTO_TIMEOUT_MS : TIMEOUT_MS;
+async function callTool<T>(request: Request<T>): Promise<ModelResult<T>> {
+  const { event, tool } = request;
+  const prompt = request.prompt.version;
+  const messages: Message[] = [{ role: "user", content: request.content }];
   try {
     for (let attempt = 0; attempt < 2; attempt++) {
-      const toolUse = await converse({ messages, signal: AbortSignal.timeout(timeout) });
+      const toolUse = await converse(request, messages);
       if (!toolUse) {
-        log.warn("turn.model_no_tool", { attempt, prompt: PROMPT_VERSION });
+        log.warn(`${event}.model_no_tool`, { attempt, prompt });
         return { ok: false, reason: "invalid" };
       }
-      const parsed = applyTurnOutput.safeParse(toolUse.input);
+      const parsed = request.output.safeParse(toolUse.input);
       if (parsed.success) return { ok: true, output: parsed.data };
 
-      log.warn("turn.model_invalid", { attempt, prompt: PROMPT_VERSION, issues: parsed.error.issues.length });
+      log.warn(`${event}.model_invalid`, { attempt, prompt, issues: parsed.error.issues.length });
       messages.push(
         { role: "assistant", content: [{ toolUse }] },
         {
@@ -88,7 +93,7 @@ export async function runTurn(userMessage: string, photo?: Uint8Array): Promise<
               toolResult: {
                 toolUseId: toolUse.toolUseId,
                 status: "error",
-                content: [{ text: `Invalid apply_turn input. Fix it and call the tool again:\n${z.prettifyError(parsed.error)}` }],
+                content: [{ text: `Invalid ${tool.name} input. Fix it and call the tool again:\n${z.prettifyError(parsed.error)}` }],
               },
             },
           ],
@@ -97,7 +102,33 @@ export async function runTurn(userMessage: string, photo?: Uint8Array): Promise<
     }
     return { ok: false, reason: "invalid" };
   } catch (error) {
-    log.error("turn.model_unavailable", { error, prompt: PROMPT_VERSION });
+    log.error(`${event}.model_unavailable`, { error, prompt });
     return { ok: false, reason: "unavailable" };
   }
+}
+
+// `photo` is a cleaned JPEG (lib/photos/jpeg.ts). It goes to the model as bytes; no S3 link ever does.
+export function runTurn(userMessage: string, photo?: Uint8Array): Promise<ModelResult<ApplyTurnOutput>> {
+  return callTool({
+    event: "turn",
+    prompt: { text: SYSTEM_PROMPT, version: PROMPT_VERSION },
+    tool: APPLY_TURN_TOOL,
+    output: applyTurnOutput,
+    maxTokens: TURN_MAX_TOKENS,
+    timeoutMs: photo ? PHOTO_TIMEOUT_MS : TIMEOUT_MS,
+    content: photo ? [{ image: { format: "jpeg", source: { bytes: photo } } }, { text: userMessage }] : [{ text: userMessage }],
+  });
+}
+
+// `message` comes from breakDownMessage (lib/ai/break-down.ts).
+export function runBreakdown(message: string): Promise<ModelResult<BreakDownOutput>> {
+  return callTool({
+    event: "breakdown",
+    prompt: { text: BREAKDOWN_PROMPT, version: BREAKDOWN_PROMPT_VERSION },
+    tool: BREAK_DOWN_TOOL,
+    output: breakDownOutput,
+    maxTokens: BREAKDOWN_MAX_TOKENS,
+    timeoutMs: TIMEOUT_MS,
+    content: [{ text: message }],
+  });
 }

@@ -6,12 +6,11 @@ import { type NewEvent, recordEvents } from "@/lib/events";
 import { answer, crossSite, readJson, requireUser } from "@/lib/http/json-request";
 import { log } from "@/lib/log";
 import type { ApplyContext } from "@/lib/memory/apply";
-import { hasConsented } from "@/lib/memory/profile";
 import { cleanJpeg, decodePhoto, MAX_PHOTO_BASE64 } from "@/lib/photos/jpeg";
 import { discardPhoto, storePhoto } from "@/lib/photos/store";
 import { HINT_TYPES, type HintType, turnContext } from "@/lib/proactive";
 import { takeGlobalTurn, takePhoto, takeTurn } from "@/lib/quota";
-import { keepsPhoto, loadDocs, saveUpdates } from "@/lib/turn";
+import { keepsPhoto, loadConsentedDocs, saveUpdates } from "@/lib/turn";
 import { agendaFor, cleanReply, deadlinesFor, parkedUpdate } from "@/lib/turn-result";
 
 // One capture → one model call → memory updates → one reply (CLAUDE §6). Same-origin JSON only.
@@ -27,6 +26,8 @@ const turnInput = z
     photo: z.string().max(MAX_PHOTO_BASE64).optional(),
     // The kind of hint on screen when this was captured: the person took it up (hint_accepted).
     hint: z.enum(HINT_TYPES).optional(),
+    // Of the last "Make it smaller" steps, only the first was marked done (breakdown_first_step_only).
+    first_step_only: z.literal(true).optional(),
   })
   .refine((input) => input.text.length > 0 || input.photo !== undefined);
 
@@ -47,19 +48,13 @@ export async function POST(request: Request): Promise<Response> {
 
   let docs;
   try {
-    const consent = await user.db
-      .from("consents")
-      .select("adult_confirmed_at, sensitive_consent_at, privacy_version")
-      .maybeSingle();
-    if (consent.error) throw new Error(consent.error.code ?? "consent_read_failed");
-    if (!hasConsented(consent.data)) return answer(403, { error: "consent_required" });
-    docs = await loadDocs(user.db);
+    docs = await loadConsentedDocs(user.db);
   } catch (error) {
     log.error("turn.read_failed", { error });
     return answer(503, { error: "unavailable" });
   }
-  const profile = docs.profile_rules;
-  if (!profile) return answer(403, { error: "consent_required" });
+  const profile = docs?.profile_rules;
+  if (!docs || !profile) return answer(403, { error: "consent_required" });
 
   const context = turnContext(docs, at);
   try {
@@ -92,7 +87,7 @@ export async function POST(request: Request): Promise<Response> {
     const { saved } = input
       ? await saveUpdates(user.db, user.userId, [parkedUpdate(input)], applyContext, docs)
       : { saved: [] };
-    await recordEvents(user.userId, capturedEvents(parsed.data.hint));
+    await recordEvents(user.userId, capturedEvents(parsed.data));
     log.warn("turn.parked", { reason: model.reason, parked: saved.length === 1, photo: !!photo, ms: Date.now() - started });
     return answer(200, { mode: "parked", parked: saved.length === 1, photo_unread: !!photo });
   }
@@ -124,7 +119,7 @@ export async function POST(request: Request): Promise<Response> {
   const reply = cleanReply(assistant_reply, context.hints);
   const mealAdded = state_updates.some((u) => u.op === "add" && u.doc === "nutrition_log") && "nutrition_log" in result.written;
   await recordEvents(user.userId, [
-    ...capturedEvents(parsed.data.hint),
+    ...capturedEvents(parsed.data),
     ...(reply.hint ? [{ type: "hint_shown", hint: reply.hint.type } as const] : []),
     ...(mealAdded ? [{ type: "meal_logged" } as const] : []),
   ]);
@@ -153,7 +148,12 @@ export async function POST(request: Request): Promise<Response> {
   });
 }
 
-// Every turn that got past the caps is a capture; one sent while a hint was on screen took it up.
-function capturedEvents(hint: HintType | undefined): NewEvent[] {
-  return hint ? [{ type: "capture" }, { type: "hint_accepted", hint }] : [{ type: "capture" }];
+// Every turn that got past the caps is a capture; one sent while a hint was on screen took it up, and
+// it says whether the last steps stopped at the first one.
+function capturedEvents({ hint, first_step_only }: { hint?: HintType; first_step_only?: true }): NewEvent[] {
+  return [
+    { type: "capture" },
+    ...(hint ? [{ type: "hint_accepted", hint } as const] : []),
+    ...(first_step_only ? [{ type: "breakdown_first_step_only" } as const] : []),
+  ];
 }
