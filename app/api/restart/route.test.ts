@@ -28,7 +28,9 @@ const db = {
     select: () =>
       table === "consents"
         ? { maybeSingle: async () => ({ data: consent, error: null }) }
-        : Promise.resolve({ data: rows, error: null }),
+        : Object.assign(Promise.resolve({ data: rows, error: null }), {
+            neq: async (column: "doc", value: string) => ({ data: rows.filter((row) => row[column] !== value), error: null }),
+          }),
     insert: (items: { doc: string; place: string; item: { id: string } }[]) => ({
       select: async () => {
         const added = items.map((item, n) => ({ id: `a${archive.length + n}`, ...item }));
@@ -83,6 +85,11 @@ describe("POST /api/restart", () => {
     expect(archive).toHaveLength(1);
     rows[1].updated_at = "2026-12-12T15:00:00Z";
     expect(await (await restart()).json()).toEqual({ away: false, archived: 0 });
+  });
+
+  it("doesn't take a learned document worked out on opening kooki as being back", async () => {
+    rows.push({ doc: "learned", content: { items: [] }, updated_at: "2026-12-13T14:59:00Z" });
+    expect(await (await restart()).json()).toEqual({ away: true, archived: 1 });
   });
 
   it("leaves a follow-up that was marked done on another device meanwhile", async () => {

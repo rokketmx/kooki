@@ -97,7 +97,8 @@ test("F: Lucía corrects and deletes what kooki remembers, restores an archived 
   await expect(page.getByText("Listo: tu memoria se descargó.")).toBeVisible();
   const exported = JSON.parse(await readFile((await download.path())!, "utf8"));
   expect(exported.consent.privacy_version).toBeTruthy();
-  expect(exported.memory.map((row: { doc: string }) => row.doc).sort()).toEqual(["parking_lot", "profile_rules"]);
+  // learned is worked out when kooki opens (still empty for a new account): it's hers, so it's exported.
+  expect(exported.memory.map((row: { doc: string }) => row.doc).sort()).toEqual(["learned", "parking_lot", "profile_rules"]);
   expect(exported.memory.find((row: { doc: string }) => row.doc === "parking_lot").content).toEqual({ ideas: [ARCHIVED] });
   expect(exported.archive).toEqual([]);
 

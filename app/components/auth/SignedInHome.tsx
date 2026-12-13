@@ -7,7 +7,8 @@ import { backend } from "@/lib/backend/browser";
 import { displayName, focusOf, hasConsented, type Focus } from "@/lib/memory/profile";
 import { useAccountBreakdown, useAccountTurn } from "../capture/account-turn";
 import { Capture } from "../capture/Capture";
-import { reportEvent } from "../capture/report-event";
+import { reportEvent, reportOpen } from "../capture/report-event";
+import { LearnedCard } from "../learned/LearnedCard";
 import { accountSource } from "../memory/source";
 import { FogToggle } from "../today/FogToggle";
 import { RestartCard } from "../today/RestartCard";
@@ -33,6 +34,10 @@ export function SignedInHome() {
   const [round, setRound] = useState(0);
   const captureBox = useRef<HTMLTextAreaElement>(null);
   const reread = useCallback(() => setRound((n) => n + 1), []);
+  // A new key reads the proposal card again once opening kooki worked out what it learned.
+  const [learnedRound, setLearnedRound] = useState(0);
+  // Once a capture is answered the Now Card has the one question on screen: the proposal steps aside.
+  const [captured, setCaptured] = useState(false);
 
   // Read as the signed-in user: row level security returns only their own row.
   const loadProfile = useCallback(
@@ -61,7 +66,10 @@ export function SignedInHome() {
   // Opening kooki, once the person is in (the server keeps at most one an hour).
   const ready = profile.status === "ready";
   useEffect(() => {
-    if (ready) reportEvent({ type: "app_open" });
+    if (!ready) return;
+    void reportOpen().then((learned) => {
+      if (learned) setLearnedRound((n) => n + 1);
+    });
   }, [ready]);
 
   // Leaves even if the backend can't be reached: the local session is dropped either way.
@@ -99,13 +107,24 @@ export function SignedInHome() {
         focus={profile.focus}
         send={send}
         memory={accountSource}
-        onAnswered={() => setRound((n) => n + 1)}
+        onAnswered={() => {
+          setCaptured(true);
+          setRound((n) => n + 1);
+        }}
         onMemoryChanged={() => setRound((n) => n + 1)}
         onHintDismissed={(hint) => reportEvent({ type: "hint_dismissed", hint })}
         breakDown={breakDown}
       />
       {/* Under the box: it appears after a read and mustn't push the box down while the person types. */}
       <RestartCard source={accountSource} onDone={() => captureBox.current?.focus()} onArchived={reread} />
+      {!captured && (
+        <LearnedCard
+          key={`learned-${learnedRound}`}
+          source={accountSource}
+          onChanged={reread}
+          onDone={() => captureBox.current?.focus()}
+        />
+      )}
       <FogToggle key={`fog-${round}`} source={accountSource} onChanged={() => setRound((n) => n + 1)} />
       <TodayCard key={round} source={accountSource} />
       <nav aria-label={t("navLabel")} className="flex flex-col gap-3">

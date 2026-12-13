@@ -5,8 +5,10 @@ import type { ApplyContext } from "@/lib/memory/apply";
 import { ARCHIVE_DOCS, type ArchivedItem } from "@/lib/memory/archive";
 import { MEMORY_DOCS } from "@/lib/memory/docs";
 import type { LoadedDocs } from "@/lib/memory/schema";
-import { HINT_TYPES, turnContext, type Hint } from "@/lib/proactive";
+import { HINT_TYPES } from "@/lib/hint-types";
+import { turnContext, type Hint } from "@/lib/proactive";
 import { applyUpdates, cleanReply, deadlinesFor, parkedUpdate, type Deadline, type Reply } from "@/lib/turn-result";
+import { followupHoursFor } from "@/lib/learning";
 
 // The demo's scripted replies (ARCHITECTURE §6, skill modo-demo). When the model, the backend or a cap
 // says no, the browser plays one of these through the same steps as the server: the updates go through
@@ -139,6 +141,7 @@ export function playScripted(entry: ScriptedEntry, input: { text: string; photo:
     source: input.photo ? "photo" : "text",
     profile,
     familyIds: new Set((docs.family?.members ?? []).map((member) => member.id)),
+    followupHours: followupHoursFor(docs.learned),
   };
   const updates = [...entry.state_updates, ...(entry.park_input && input.text ? [parkedUpdate(input.text)] : [])];
   const result = applyUpdates(updates, applyContext, docs);

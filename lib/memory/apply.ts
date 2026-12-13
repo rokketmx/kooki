@@ -18,6 +18,9 @@ export type ApplyContext = {
   photoKey?: string;
   profile: DocData["profile_rules"];
   familyIds: ReadonlySet<string>;
+  // Hours until a follow-up's check, per contact, learned from how long each one takes to answer
+  // (lib/learning.ts, active followup_hours). Anyone else gets profile.followup_hours.
+  followupHours?: (contact: string | null) => number | undefined;
 };
 
 type Docs = DocData;
@@ -131,27 +134,43 @@ const family: Handler<Docs["family"]> = (doc, op) => {
   return { members: doc.members.map((m) => (m.id === op.id ? { ...m, nickname } : m)) };
 };
 
-const followups: Handler<Docs["followups"]> = (doc, op, { at, profile }) => {
+const followups: Handler<Docs["followups"]> = (doc, op, { at, profile, followupHours }) => {
   if (op.op === "archive") return removeById(doc, "items", op.id);
   const data = followupData.safeParse(op.data);
   if (!data.success) return null;
   const { topic, contact, status } = data.data;
-  const checkAt = new Date(at.getTime() + profile.followup_hours * 3_600_000).toISOString();
+  const checkAt = (who: string | null) =>
+    new Date(at.getTime() + (followupHours?.(who) ?? profile.followup_hours) * 3_600_000).toISOString();
   if (op.op === "add") {
     if (!topic) return null;
-    const item = { id: uuid(), topic, contact: contact ?? null, status: status ?? "pending_send", created_at: at.toISOString(), next_check_at: checkAt };
+    const who = contact ?? null;
+    const next = status ?? "pending_send";
+    const item = {
+      id: uuid(),
+      topic,
+      contact: who,
+      status: next,
+      created_at: at.toISOString(),
+      next_check_at: checkAt(who),
+      ...(next === "done" && { done_at: at.toISOString() }),
+    };
     return { items: [...doc.items, item] };
   }
   const current = doc.items.find((item) => item.id === op.id);
   if (!current) return null;
+  const who = contact === undefined ? current.contact : contact;
+  const next = status ?? current.status;
   // Once it's sent, the wait for a reply starts now.
-  const restart = status === "waiting_reply" && current.status !== "waiting_reply";
+  const restart = next === "waiting_reply" && current.status !== "waiting_reply";
+  const { done_at: doneAt, ...rest } = current;
   const item = {
-    ...current,
+    ...rest,
     topic: topic ?? current.topic,
-    contact: contact === undefined ? current.contact : contact,
-    status: status ?? current.status,
-    next_check_at: restart ? checkAt : current.next_check_at,
+    contact: who,
+    status: next,
+    next_check_at: restart ? checkAt(who) : current.next_check_at,
+    // When it was answered (what followup_hours learns from); reopening it clears that.
+    ...(next === "done" && { done_at: current.status === "done" && doneAt ? doneAt : at.toISOString() }),
   };
   return { items: doc.items.map((i) => (i.id === item.id ? item : i)) };
 };

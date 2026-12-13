@@ -133,6 +133,31 @@ describe("followups", () => {
     const sent = apply("followups", content, [{ op: "update", id: item.id, data: { status: "waiting_reply" } }], later);
     expect((sent.content.items as DocData["followups"]["items"])[0].next_check_at).toBe("2026-12-12T03:00:00.000Z");
   });
+
+  it("notes when it was marked done, keeps that date, and clears it if reopened", () => {
+    const { content } = apply("followups", null, [{ op: "add", data: { topic: "Cotización", status: "waiting_reply" } }]);
+    const [item] = content.items as DocData["followups"]["items"];
+    expect(item).not.toHaveProperty("done_at");
+    const later = ctx({ at: new Date("2026-12-10T15:00:00Z") });
+    const done = apply("followups", content, [{ op: "update", id: item.id, data: { status: "done" } }], later).content;
+    expect((done.items as DocData["followups"]["items"])[0].done_at).toBe("2026-12-10T15:00:00.000Z");
+    const again = apply("followups", done, [{ op: "update", id: item.id, data: { topic: "Cotización final" } }], ctx({ at: new Date("2026-12-11T15:00:00Z") })).content;
+    expect((again.items as DocData["followups"]["items"])[0].done_at).toBe("2026-12-10T15:00:00.000Z");
+    const reopened = apply("followups", done, [{ op: "update", id: item.id, data: { status: "waiting_reply" } }], later).content;
+    expect((reopened.items as DocData["followups"]["items"])[0]).not.toHaveProperty("done_at");
+  });
+
+  it("waits for each contact as long as they usually take (learned followup_hours)", () => {
+    const c = ctx({ followupHours: (contact) => (contact === "Carlos" ? 12 : undefined) });
+    const { content } = apply("followups", null, [
+      { op: "add", data: { topic: "Cotización", contact: "Carlos", status: "waiting_reply" } },
+      { op: "add", data: { topic: "Factura", contact: "Clínica Norte", status: "waiting_reply" } },
+    ], c);
+    expect((content.items as DocData["followups"]["items"]).map((item) => item.next_check_at)).toEqual([
+      "2026-12-10T09:00:00.000Z",
+      "2026-12-11T09:00:00.000Z",
+    ]);
+  });
 });
 
 describe("nutrition_log", () => {

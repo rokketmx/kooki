@@ -7,7 +7,7 @@ description: Contrato de la memoria de kooki - documentos JSON por usuario, oper
 ## Principio: la IA interpreta, el código calcula
 - **Código (determinista, con pruebas):** fechas, ciclos de compra, horas sin comer, tiempo libre antes del siguiente evento, qué seguimiento ya venció, ids, archivado y la **evidencia** de cada pista.
 - **Modelo:** clasificar la entrada, extraer datos, estimar kcal de un plato (solo en modo `calories`), redactar la respuesta y elegir **una** de las pistas proactivas (`hint_id`).
-- **Aprendizaje adaptativo:** `lib/learning.ts` calcula el doc `learned` a partir de `interaction_events` (solo metadatos). Ver ARCHITECTURE §12.
+- **Aprendizaje adaptativo:** `lib/learning.ts` calcula el doc `learned` a partir de `interaction_events` (solo metadatos) y de `followups.done_at`, con el `app_open` (una vez al día, `lib/learned-store.ts`). Ver ARCHITECTURE §12.
 - La pantalla "Mi memoria" usa los mismos esquemas para validar lo que el usuario corrige a mano.
 
 ## Flujo de `/api/turn`

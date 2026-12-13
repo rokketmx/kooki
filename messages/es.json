@@ -201,13 +201,6 @@
       "start": "Hora",
       "text": "Idea"
     },
-    "learned": {
-      "push_hour": "Hora de tu tarjeta del día",
-      "hint_weights": "Qué pistas te sirven más",
-      "step_minutes": "Tamaño de los pasos",
-      "meal_times": "Tus horas de comida",
-      "followup_hours": "Cuándo recordarte un seguimiento"
-    },
     "profile": {
       "name": "Te llamo {name}.",
       "noName": "Todavía no me dices cómo llamarte.",
@@ -387,7 +380,8 @@
       },
       "meal_gap": {
         "nutrition_log": "Tu última comida anotada fue hace {hours_since_last_meal, plural, one {# hora} other {# horas}}; tu ritmo es cada {meal_gap_hours, plural, one {# hora} other {# horas}}.",
-        "calendar_context": "Más tarde tienes {title} a las {start}."
+        "calendar_context": "Más tarde tienes {title} a las {start}.",
+        "learned": "Sueles comer a las {usual_meal} y hoy todavía no anotas esa comida."
       },
       "idea_review": {
         "parking_lot": "Estacionaste esta idea hace {days_parked, plural, one {# día} other {# días}} y hoy toca darle una vuelta."
@@ -459,5 +453,65 @@
     "archived": "{count, plural, one {Guardé 1 seguimiento anterior en Archivado. Si lo quieres de vuelta, está en <link>Mi memoria</link>.} other {Guardé # seguimientos anteriores en Archivado. Si quieres alguno de vuelta, están en <link>Mi memoria</link>.}}",
     "start": "Sí, una cosa",
     "later": "Ahora no"
+  },
+  "Learned": {
+    "heading": "Algo que noté",
+    "intro": "Lo aprendo de cuándo usas kooki (tipo de acción y hora), nunca de lo que escribes. Nada visible cambia sin tu sí.",
+    "title": {
+      "push_hour": "Hora de tu tarjeta del día",
+      "hint_weights": "Qué preguntas te sirven más",
+      "step_minutes": "Tamaño de los pasos",
+      "meal_times": "Tus horas de comida",
+      "followup_hours": "Cuándo revisar cada seguimiento"
+    },
+    "question": {
+      "push_hour": "Noté que casi siempre abres kooki a las {hour}. ¿Muevo tu tarjeta del día a esa hora?",
+      "step_minutes": "Noté que a veces los pasos de \"Hazlo más pequeño\" te quedan grandes. ¿Los hago de {minutes} minutos?",
+      "meal_times": "Noté que sueles comer a estas horas: {times}. ¿Te pregunto si ya comiste cuando pase la hora?"
+    },
+    "value": {
+      "push_hour": "Tu tarjeta del día a las {hour}.",
+      "hint_weights": "Primero te pregunto por lo que más respondes.",
+      "step_minutes": "Pasos de {minutes} minutos cuando pides algo más pequeño.",
+      "meal_times": "{times}.",
+      "followup_hours": "{contacts}."
+    },
+    "slot": {
+      "breakfast": "desayuno {time}",
+      "lunch": "comida {time}",
+      "dinner": "cena {time}"
+    },
+    "contact": "{name}: después de {hours, plural, one {# hora} other {# horas}}",
+    "evidence": {
+      "push_hour": "Lo vi en {events, plural, one {# vez} other {# veces}} que abriste kooki, en {days, plural, one {# día} other {# días}}.",
+      "hint_weights": "Respondiste {accepted} de {shown, plural, one {# pregunta} other {# preguntas}}.",
+      "step_minutes": "Pediste pasos más pequeños {requested, plural, one {# vez} other {# veces}}; {first_step_only, plural, one {# vez} other {# veces}} te quedaste en el primero.",
+      "meal_times": "Lo vi en {meals, plural, one {# comida anotada} other {# comidas anotadas}}, en {days, plural, one {# día} other {# días}}.",
+      "followup_hours": "Lo vi en {followups, plural, one {# seguimiento} other {# seguimientos}} con {contacts, plural, one {# contacto} other {# contactos}}."
+    },
+    "status": {
+      "proposed": "Te lo propongo: no cambia nada hasta que digas que sí.",
+      "active": "Lo estoy usando.",
+      "forgotten": "Lo olvidé y no lo uso."
+    },
+    "yes": "Sí",
+    "notNow": "Ahora no",
+    "why": "¿Por qué?",
+    "accepted": "Listo. Lo puedes cambiar cuando quieras en Mi memoria.",
+    "declined": "Va. No te lo vuelvo a proponer por ahora.",
+    "accept": "Sí, úsalo",
+    "acceptItem": "Sí, úsalo: {item}",
+    "forget": "Olvidar",
+    "forgetItem": "Olvidar: {item}",
+    "reset": "Reiniciar",
+    "resetItem": "Reiniciar: {item}",
+    "resetHelp": "Reiniciar hace que lo aprenda de nuevo solo con lo que pase desde hoy.",
+    "done": {
+      "accept": "Listo, lo estoy usando.",
+      "forget": "Listo, lo olvidé.",
+      "reset": "Listo. Lo aprendo de nuevo desde hoy."
+    },
+    "failed": "No pude guardarlo ahora. Sigue en Mi memoria.",
+    "empty": "Todavía no he notado nada. Lo voy aprendiendo con el uso."
   }
 }

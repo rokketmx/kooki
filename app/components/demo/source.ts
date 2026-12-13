@@ -1,11 +1,12 @@
 "use client";
 
 import { MODEL_DOCS, type ModelDoc } from "@/lib/ai/apply-turn";
-import { localDate, resolveSeed } from "@/lib/demo/seed";
+import { localDate, resolveSeed, seedEvents, type SeedDocs } from "@/lib/demo/seed";
+import { answerLearned, learn, storedLearned, type LearnedKey } from "@/lib/learning";
 import { EMPTY } from "@/lib/memory/apply";
 import { ARCHIVE_DOCS, restoreItem, type ArchivedItem } from "@/lib/memory/archive";
 import { applyChanges, changeItem, confirmWeekly, isItem, MEMORY_DOCS, type ItemDoc, type MemoryDoc } from "@/lib/memory/docs";
-import { DOC_SCHEMAS, type LoadedDocs } from "@/lib/memory/schema";
+import { DOC_SCHEMAS, parseDocs, type LoadedDocs } from "@/lib/memory/schema";
 import type { ArchiveRow, DocRow, MemorySource, Outcome } from "../memory/source";
 
 // The demo's memory lives only in this browser: IndexedDB when it can, plain memory when it can't
@@ -17,6 +18,16 @@ type Archived = ArchiveRow & { place: string };
 type State = { day: string; docs: DocRow[]; archived: Archived[] };
 
 const MAX_ARCHIVED = 500;
+
+// Fixed ids for Alex's learnings: the screens of the demo can seed it at the same moment, and an answer
+// must find the learning whichever seed was kept.
+const DEMO_LEARNED_IDS: Record<LearnedKey, string> = {
+  push_hour: "3a1f6c2e-8b4d-4e7a-9c15-2f6d8e0b4a71",
+  hint_weights: "7c9e2d14-5f3a-4b86-a1d0-6e8f3c2b9d05",
+  step_minutes: "b2e4c6a8-1d3f-4a5b-8c7d-9e0f1a2b3c4d",
+  meal_times: "c3f5d7b9-2e4a-4b6c-9d8e-0f1a2b3c4d5e",
+  followup_hours: "d4a6e8c0-3f5b-4c7d-8e9f-1a2b3c4d5e6f",
+};
 
 const DB_NAME = "kooki-demo";
 const STORE = "state";
@@ -88,7 +99,11 @@ async function seed(locale: string): Promise<State> {
   const response = await fetch(`/demo/seed.${locale}.json`);
   if (!response.ok) throw new Error(`seed ${response.status}`);
   const now = new Date();
-  const docs = resolveSeed(await response.json(), now);
+  const raw: unknown = await response.json();
+  const docs: SeedDocs = resolveSeed(raw, now);
+  // Alex's learnings, worked out from the seed's events as kooki does for an account when it opens.
+  const loaded = parseDocs(Object.entries(docs).map(([doc, content]) => ({ doc, content }))).docs;
+  docs.learned = learn({ events: seedEvents(raw, now), docs: loaded, learned: undefined, at: now, newId: (key) => DEMO_LEARNED_IDS[key] });
   const updatedAt = now.toISOString();
   return {
     day: localDate(now),
@@ -206,6 +221,8 @@ export function demoSource(locale: string): DemoSource {
     deleteItem: (doc, id) => change(doc, id, () => null),
     confirmWeekly: (id) => update("calendar_context", (content) => confirmWeekly(content, id)),
     setLowEnergy: (on) => rewrite("profile_rules", (content) => ({ ...content, low_energy: on })),
+    // Same rules as POST /api/learned/[id]; nothing is recorded.
+    answerLearned: (id, action) => update("learned", (content) => answerLearned(storedLearned(content), id, action, new Date())),
     async exportFile() {
       const { docs } = await current();
       const exportedAt = new Date().toISOString();

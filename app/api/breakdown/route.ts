@@ -3,6 +3,7 @@ import { runBreakdown } from "@/lib/ai/bedrock";
 import { breakDownMessage } from "@/lib/ai/break-down";
 import { fitSteps, STEP_MINUTES } from "@/lib/breakdown";
 import { recordEvents } from "@/lib/events";
+import { activeValue } from "@/lib/learning";
 import { answer, crossSite, readJson, requireUser } from "@/lib/http/json-request";
 import { log } from "@/lib/log";
 import { takeGlobalTurn, takeTurn } from "@/lib/quota";
@@ -55,15 +56,17 @@ export async function POST(request: Request): Promise<Response> {
 
   const now = localNow(at, profile.tz);
   const free = freeMinutes(todayEvents(docs.calendar_context, now), now);
+  // Shorter steps once the person said yes to them (learned step_minutes).
+  const stepMinutes = activeValue(docs.learned, "step_minutes") ?? STEP_MINUTES;
   const model = await runBreakdown(
-    breakDownMessage(parsed.data.title, { locale: profile.locale, free_minutes: free, step_minutes: STEP_MINUTES }),
+    breakDownMessage(parsed.data.title, { locale: profile.locale, free_minutes: free, step_minutes: stepMinutes }),
   );
   if (!model.ok) {
     log.warn("breakdown.failed", { reason: model.reason, ms: Date.now() - started });
     return answer(503, { error: "unavailable" });
   }
 
-  const { steps, fits } = fitSteps(model.output.steps, free);
+  const { steps, fits } = fitSteps(model.output.steps, free, stepMinutes);
   await recordEvents(user.userId, [{ type: "breakdown_requested" }]);
   log.info("breakdown.done", { fits, minutes: steps.reduce((sum, step) => sum + step.minutes, 0), ms: Date.now() - started });
   return answer(200, { steps, fits, free_minutes: free });

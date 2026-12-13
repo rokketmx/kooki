@@ -34,6 +34,7 @@ const EVIDENCE = [
   ["followup_due", "followups"],
   ["meal_gap", "nutrition_log"],
   ["meal_gap", "calendar_context"],
+  ["meal_gap", "learned"],
   ["idea_review", "parking_lot"],
   ["payment_due", "calendar_context"],
   ["school_prep", "calendar_context"],

@@ -1,20 +1,11 @@
 import { withDatabase } from "@/lib/db/client";
 import { log } from "@/lib/log";
 import { PRIVACY_VERSION } from "@/lib/memory/profile";
-import type { HintType } from "@/lib/proactive";
+import type { HintType } from "@/lib/hint-types";
+import type { EventType } from "@/lib/learning";
 
 // interaction_events (ARCHITECTURE §12): what "Lo que aprendí de ti" learns from. Only the kind of
 // interaction and when, never content. Only server code writes them, as the table owner.
-
-type EventType =
-  | "app_open"
-  | "capture"
-  | "hint_shown"
-  | "hint_accepted"
-  | "hint_dismissed"
-  | "breakdown_requested"
-  | "breakdown_first_step_only"
-  | "meal_logged";
 
 export type NewEvent = { type: Exclude<EventType, `hint_${string}`> } | { type: Extract<EventType, `hint_${string}`>; hint: HintType };
 
@@ -28,7 +19,7 @@ const KEEP_DAYS = 30;
 // app_open is kept at most once an hour, so reloading doesn't skew the learned times. One statement,
 // so a request past the cap costs a single short query. It also drops
 // the account's events older than 30 days (the privacy notice's retention; an account that stops using
-// kooki is purged by the daily job, H3d). Never throws: losing an event must not cost the person their
+// kooki is purged by the daily job, lib/purge.ts). Never throws: losing an event must not cost the person their
 // turn, so a failure is only logged. Returns how many rows went in.
 export async function recordEvents(userId: string, events: readonly NewEvent[]): Promise<number> {
   if (events.length === 0) return 0;

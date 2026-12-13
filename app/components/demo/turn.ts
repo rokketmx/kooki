@@ -1,6 +1,7 @@
 "use client";
 
 import { fitSteps } from "@/lib/breakdown";
+import { activeValue } from "@/lib/learning";
 import { pickScripted, playScripted, readDemoAnswer, readDemoBreakdown, scriptedFile, scriptedSteps, type DemoTurn } from "@/lib/demo/scripted";
 import { freeMinutes, todayEvents } from "@/lib/schedule";
 import { localNow } from "@/lib/time";
@@ -96,20 +97,22 @@ export function demoBreakdown(source: DemoSource, locale: string): BreakDown {
   const steps = locale === "en" ? SCRIPTED_STEPS.en : SCRIPTED_STEPS.es;
   return async (title): Promise<BreakdownOutcome> => {
     let free = 0;
+    let stepMinutes: number | undefined;
     try {
       const docs = await source.turnDocs();
       const now = localNow(new Date(), docs.profile_rules?.tz ?? "UTC");
       free = freeMinutes(todayEvents(docs.calendar_context, now), now);
+      stepMinutes = activeValue(docs.learned, "step_minutes") ?? undefined;
     } catch {
       // The demo's documents couldn't be read: the steps come without a time to fit them in.
     }
-    const answered = await askBreakdown({ title, free_minutes: free, locale });
+    const answered = await askBreakdown({ title, free_minutes: free, locale, ...(stepMinutes && { step_minutes: stepMinutes }) });
     if (answered) return { status: "ok", ...answered };
-    return { status: "ok", ...fitSteps(steps, free), freeMinutes: free };
+    return { status: "ok", ...fitSteps(steps, free, stepMinutes), freeMinutes: free };
   };
 }
 
-async function askBreakdown(input: { title: string; free_minutes: number; locale: string }) {
+async function askBreakdown(input: { title: string; free_minutes: number; locale: string; step_minutes?: number }) {
   await openSession();
   if (session !== "open") return null;
   try {

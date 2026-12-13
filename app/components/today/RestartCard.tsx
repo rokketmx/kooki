@@ -58,7 +58,8 @@ export function RestartCard({ source, onDone, onArchived }: Props) {
   useEffect(() => {
     let live = true;
     (async () => {
-      const stamps = (await source.load()).map((row) => row.updated_at);
+      // learned is rewritten when kooki opens: it says nothing about being away.
+      const stamps = (await source.load()).filter((row) => row.doc !== "learned").map((row) => row.updated_at);
       if (!isAway(stamps, new Date())) return;
       const latest = [...stamps].sort().at(-1)!;
       if (seen(latest)) return;

@@ -201,13 +201,6 @@
       "start": "Time",
       "text": "Idea"
     },
-    "learned": {
-      "push_hour": "Time of your daily card",
-      "hint_weights": "Which nudges help you most",
-      "step_minutes": "Size of the steps",
-      "meal_times": "Your meal times",
-      "followup_hours": "When to remind you of a follow-up"
-    },
     "profile": {
       "name": "I call you {name}.",
       "noName": "You haven't told me what to call you yet.",
@@ -387,7 +380,8 @@
       },
       "meal_gap": {
         "nutrition_log": "Your last logged meal was {hours_since_last_meal, plural, one {# hour} other {# hours}} ago; your rhythm is every {meal_gap_hours, plural, one {# hour} other {# hours}}.",
-        "calendar_context": "Later you have {title} at {start}."
+        "calendar_context": "Later you have {title} at {start}.",
+        "learned": "You usually eat at {usual_meal} and haven't logged that meal today."
       },
       "idea_review": {
         "parking_lot": "You parked this idea {days_parked, plural, one {# day} other {# days}} ago and today is its review day."
@@ -459,5 +453,65 @@
     "archived": "{count, plural, one {I put 1 earlier follow-up in Archived. If you want it back, it's in <link>My memory</link>.} other {I put # earlier follow-ups in Archived. If you want any back, they're in <link>My memory</link>.}}",
     "start": "Yes, one thing",
     "later": "Not now"
+  },
+  "Learned": {
+    "heading": "Something I noticed",
+    "intro": "I learn this from when you use kooki (the kind of action and the time), never from what you write. Nothing you see changes without your yes.",
+    "title": {
+      "push_hour": "Time of your daily card",
+      "hint_weights": "Which questions help you most",
+      "step_minutes": "Size of the steps",
+      "meal_times": "Your meal times",
+      "followup_hours": "When to check each follow-up"
+    },
+    "question": {
+      "push_hour": "I noticed you usually open kooki at {hour}. Shall I move your daily card to that time?",
+      "step_minutes": "I noticed the steps of \"Make it smaller\" are sometimes too big for you. Shall I make them {minutes} minutes?",
+      "meal_times": "I noticed you usually eat around these times: {times}. Shall I ask if you ate once that time has passed?"
+    },
+    "value": {
+      "push_hour": "Your daily card at {hour}.",
+      "hint_weights": "I ask first about what you answer most.",
+      "step_minutes": "{minutes}-minute steps when you ask for something smaller.",
+      "meal_times": "{times}.",
+      "followup_hours": "{contacts}."
+    },
+    "slot": {
+      "breakfast": "breakfast {time}",
+      "lunch": "lunch {time}",
+      "dinner": "dinner {time}"
+    },
+    "contact": "{name}: after {hours, plural, one {# hour} other {# hours}}",
+    "evidence": {
+      "push_hour": "I saw it in {events, plural, one {# time} other {# times}} you opened kooki, over {days, plural, one {# day} other {# days}}.",
+      "hint_weights": "You answered {accepted} of {shown, plural, one {# question} other {# questions}}.",
+      "step_minutes": "You asked for smaller steps {requested, plural, one {# time} other {# times}}; {first_step_only, plural, one {# time} other {# times}} you stopped at the first one.",
+      "meal_times": "I saw it in {meals, plural, one {# logged meal} other {# logged meals}}, over {days, plural, one {# day} other {# days}}.",
+      "followup_hours": "I saw it in {followups, plural, one {# follow-up} other {# follow-ups}} with {contacts, plural, one {# contact} other {# contacts}}."
+    },
+    "status": {
+      "proposed": "A suggestion: nothing changes until you say yes.",
+      "active": "I'm using it.",
+      "forgotten": "I forgot it and don't use it."
+    },
+    "yes": "Yes",
+    "notNow": "Not now",
+    "why": "Why?",
+    "accepted": "Done. You can change it any time in My memory.",
+    "declined": "Okay. I won't suggest it again for now.",
+    "accept": "Yes, use it",
+    "acceptItem": "Yes, use it: {item}",
+    "forget": "Forget",
+    "forgetItem": "Forget: {item}",
+    "reset": "Start over",
+    "resetItem": "Start over: {item}",
+    "resetHelp": "Starting over makes me learn it again only from what happens from today.",
+    "done": {
+      "accept": "Done, I'm using it.",
+      "forget": "Done, I forgot it.",
+      "reset": "Done. I'm learning it again from today."
+    },
+    "failed": "I couldn't save it right now. It's still in My memory.",
+    "empty": "I haven't noticed anything yet. I learn as you use kooki."
   }
 }

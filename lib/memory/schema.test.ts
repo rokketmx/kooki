@@ -112,6 +112,17 @@ describe("DOC_SCHEMAS", () => {
     ["an id that isn't a UUID", "parking_lot", { ideas: [{ id: "1", text: "x", created_at: "2026-12-08T09:10:00Z", review_on: "2026-12-13" }] }],
     ["a blank name", "groceries", { items: [{ id: ID, name: " ", purchases: [], avg_cycle_days: null, status: "ok" }] }],
     ["a time that isn't HH:MM", "nutrition_log", { days: { "2026-12-08": { meals: [{ id: ID, time: "2pm", label: "x", source: "text" }] } } }],
+    ["a learning that isn't one of the five", "learned", { items: [{ id: ID, key: "mood", value: "low", status: "active", evidence: {} }] }],
+    ["a learned value of the wrong shape", "learned", { items: [{ id: ID, key: "step_minutes", value: 30, status: "active", evidence: {} }] }],
+    ["the same learning twice", "learned", {
+      items: [
+        { id: ID, key: "step_minutes", value: 3, status: "active", evidence: {} },
+        { id: ID, key: "step_minutes", value: 3, status: "proposed", evidence: {} },
+      ],
+    }],
+    ["more than 8 contacts in followup_hours", "learned", {
+      items: [{ id: ID, key: "followup_hours", value: Object.fromEntries([...Array(9).keys()].map((n) => [`Contacto ${n}`, 24])), status: "active", evidence: {} }],
+    }],
   ] as const)("refuses %s", (_case, doc, content) => {
     expect(DOC_SCHEMAS[doc].safeParse(content).success).toBe(false);
   });

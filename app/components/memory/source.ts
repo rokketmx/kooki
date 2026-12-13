@@ -2,6 +2,7 @@
 
 import { backend } from "@/lib/backend/browser";
 import type { ArchiveDoc } from "@/lib/memory/archive";
+import type { LearnedAction } from "@/lib/learning";
 import type { Item, MemoryDoc } from "@/lib/memory/docs";
 import { photoCutoff } from "@/lib/photos/retention";
 
@@ -18,6 +19,8 @@ export type MemorySource = {
   deleteItem(doc: MemoryDoc, id: string): Promise<Outcome>;
   // The person's OK to a weekly event kooki proposed (USER-FLOWS I2).
   confirmWeekly(id: string): Promise<Outcome>;
+  // "Lo que aprendí de ti" (USER-FLOWS E1–E2): yes to a proposal, forget a learning or start it over.
+  answerLearned(id: string, action: LearnedAction): Promise<Outcome>;
   // Fog mode (USER-FLOWS I8): profile_rules.low_energy.
   setLowEnergy(on: boolean): Promise<Outcome>;
   exportFile(): Promise<ExportFile | Outcome>;
@@ -69,6 +72,12 @@ export const accountSource: MemorySource = {
     }),
   deleteItem: (doc, id) => send(`/api/memory/${doc}/${id}`, { method: "DELETE" }),
   confirmWeekly: (id) => send(`/api/memory/recurring/${id}`, { method: "POST" }),
+  answerLearned: (id, action) =>
+    send(`/api/learned/${id}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action }),
+    }),
   setLowEnergy: (on) =>
     send("/api/memory/profile_rules", {
       method: "PATCH",
