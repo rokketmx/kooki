@@ -429,7 +429,8 @@
       "confirmed": "Done: {title} now counts every week.",
       "removed": "I removed {title}.",
       "failed": "I couldn't save that just now. You can try again, or later in My memory."
-    }
+    },
+    "sharedNote": "I put what you shared in the box. Check it and tap Save."
   },
   "Today": {
     "title": "Today",
@@ -513,5 +514,37 @@
     },
     "failed": "I couldn't save it right now. It's still in My memory.",
     "empty": "I haven't noticed anything yet. I learn as you use kooki."
+  },
+  "Push": {
+    "notification": {
+      "title": "kooki",
+      "body": "Your card for today is ready. Open it whenever you can."
+    },
+    "offer": {
+      "title": "Daily card",
+      "question": "Want me to send you this card every morning, around 8 (Mexico City time)?",
+      "yes": "Yes, every morning",
+      "notNow": "Not now",
+      "install": "To get it on iPhone, first add kooki to your home screen: tap Share, then “Add to Home Screen”. Then open kooki from there.",
+      "ok": "Got it",
+      "on": "Done: you'll get it every morning around 8. You can turn it off in Settings.",
+      "declined": "No problem. If you change your mind, it's in Settings.",
+      "failed": "I couldn't turn it on right now. You can try again from Settings.",
+      "close": "Close"
+    },
+    "settings": {
+      "title": "Daily card by notification",
+      "on": "On: this device gets your card every morning around 8 (Mexico City time).",
+      "off": "Off on this device.",
+      "enable": "Turn on",
+      "disable": "Turn off",
+      "install": "On iPhone, add kooki to your home screen first (Share → “Add to Home Screen”) and open it from there.",
+      "denied": "Notifications are blocked for kooki in this browser. You can allow them in the browser's settings.",
+      "unsupported": "This browser can't get kooki's notifications.",
+      "declined": "Notifications weren't allowed, so nothing changed.",
+      "failed": "That didn't work right now. Try again in a moment.",
+      "enabled": "Done: turned on.",
+      "disabled": "Turned off."
+    }
   }
 }

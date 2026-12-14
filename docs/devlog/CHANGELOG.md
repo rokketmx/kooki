@@ -44,6 +44,9 @@
 - H3d: "Lo que aprendí de ti" (`lib/learning.ts`): `push_hour`, `hint_weights`, `step_minutes`, `meal_times` y `followup_hours` con conteos y medianas; mínimo 5 eventos en 7 días; se recalcula con el `app_open`, una vez al día.
 - H3d: tarjeta "Algo que noté" bajo la caja (una propuesta, Sí / Ahora no / ¿Por qué?; no sale en niebla ni tras una captura) y sección en Mi memoria con Olvidar y Reiniciar (`POST /api/learned/:id`).
 - H3d: purga diaria `POST /api/cron/daily` con `CRON_TOKEN` (eventos, topes y fotos > 30 días de todas las cuentas; sesiones demo y registros > 24 h), llamada por `keepalive.yml`.
+- H3e+f: PWA instalable (`app/manifest.ts`, íconos, `public/sw.js` con caché sin conexión) con entradas `/start` (atajo de captura) y `/share` (Web Share Target, I5: el texto compartido llega a la caja con `source: shared`).
+- H3e+f: push diario opt-in: tabla `push_subscriptions` (RLS sin grants), `POST/DELETE /api/push/subscribe`, `POST /api/push/daily` con `CRON_TOKEN` y paso nuevo en `keepalive.yml`; oferta E3 tras responder una pregunta y sección en Ajustes; evento `push_opened`.
+- H3e+f: pase de móvil: la caja de captura queda en la primera pantalla del iPhone SE en `/app` y en el demo (los botones del demo pasan debajo de la caja).
 
 ### Changed
 - Tarjeta de consentimiento: menciona la agenda y que las fotos de comidas y circulares se borran a los 30 días. Prompt `2026-12-09.4`.

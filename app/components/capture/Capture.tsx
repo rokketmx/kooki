@@ -23,12 +23,14 @@ export type TurnOutcome =
   | { status: "left" };
 // `hint`: the kind of question on screen when this was sent, so the account counts it as taken up.
 // `firstStepOnly`: of the last "Make it smaller" steps, only the first was marked done.
+// `shared`: the text came from another app through the share sheet (USER-FLOWS I5).
 export type SendTurn = (input: {
   text: string;
   photo?: string;
   sample?: DemoSample;
   hint?: HintType;
   firstStepOnly?: boolean;
+  shared?: boolean;
 }) => Promise<TurnOutcome>;
 type Result = { status: "idle" } | { status: "sending" } | Exclude<TurnOutcome, { status: "left" }>;
 type Photo = { base64: string; url: string; sample?: DemoSample };
@@ -41,7 +43,8 @@ type Props = {
   samples?: readonly { sample: DemoSample; label: string; src: string }[];
   // Where "Archived" is: the account's "Mi memoria" page, or a section of the same page (the demo).
   archiveAnchor?: string;
-  onAnswered?: () => void;
+  // `tookHint`: it answered the question on screen; `asks`: the new answer brings a question of its own.
+  onAnswered?: (answer: { tookHint: boolean; asks: boolean }) => void;
   // After a weekly event was confirmed or dropped from the Now Card.
   onMemoryChanged?: () => void;
   // The person turned the question down ("Not now"); the account reports it, the demo doesn't.
@@ -50,13 +53,15 @@ type Props = {
   breakDown?: BreakDown;
   // The text box, so the screen can bring focus to it (the restart's "Yes, one thing").
   inputRef?: Ref<HTMLTextAreaElement>;
+  // Text shared from another app (USER-FLOWS I5): it waits in the box for the person's "Save".
+  shared?: string;
 };
 
 // One box for whatever is on the person's mind (flow C): text, a photo or both. What they typed or
 // chose stays in the box until kooki has it, so nothing is lost to a failed request. Focus stays in
 // the box (the keyboard stays open for the next thought); the answer is announced through the live
 // region.
-export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAnswered, onMemoryChanged, onHintDismissed, breakDown, inputRef }: Props) {
+export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAnswered, onMemoryChanged, onHintDismissed, breakDown, inputRef, shared }: Props) {
   const t = useTranslations("Capture");
   const [text, setText] = useState("");
   const [photo, setPhoto] = useState<Photo | null>(null);
@@ -74,6 +79,16 @@ export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAn
   // getting lost.
   const focusRemove = useRef(false);
   const sending = result.status === "sending";
+  // What was shared goes into the box once, and the turn says so until kooki has it.
+  const [fromShare, setFromShare] = useState(false);
+  const [sharedSeen, setSharedSeen] = useState<string | undefined>();
+  if (shared !== sharedSeen) {
+    setSharedSeen(shared);
+    if (shared) {
+      setText(shared.slice(0, MAX_INPUT));
+      setFromShare(true);
+    }
+  }
 
   // The preview is a blob URL: let it go when it's replaced or the screen closes.
   useEffect(() => () => {
@@ -139,6 +154,7 @@ export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAn
       ...(photo && { photo: photo.base64, sample: photo.sample }),
       ...(hint && { hint }),
       ...(firstStepOnly && { firstStepOnly }),
+      ...(fromShare && { shared: true }),
     });
     if (outcome.status === "left") return;
     setResult(outcome);
@@ -148,9 +164,13 @@ export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAn
       stepsDone.current = null;
       setText("");
       setPhoto(null);
-      onAnswered?.();
+      setFromShare(false);
+      onAnswered?.({ tookHint: !!hint, asks: !!outcome.reply.question });
     }
-    if (outcome.status === "parked" && outcome.parked) setText("");
+    if (outcome.status === "parked" && outcome.parked) {
+      setText("");
+      setFromShare(false);
+    }
   }
 
   // The example in the box follows the first thing the person asked help with in onboarding (B3).
@@ -231,6 +251,7 @@ export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAn
       </form>
 
       <div aria-live="polite">
+        {fromShare && result.status === "idle" && <p className="text-lg">{t("sharedNote")}</p>}
         {preparing && <p>{t("photo.preparing")}</p>}
         {result.status === "sending" && <p>{t(photo ? "readingPhoto" : "thinking")}</p>}
         {result.status === "answered" && (

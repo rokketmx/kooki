@@ -4,11 +4,13 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { backend } from "@/lib/backend/browser";
+import { SHARED_KEY } from "@/lib/shared-text";
 import { displayName, focusOf, hasConsented, type Focus } from "@/lib/memory/profile";
 import { useAccountBreakdown, useAccountTurn } from "../capture/account-turn";
 import { Capture } from "../capture/Capture";
 import { reportEvent, reportOpen } from "../capture/report-event";
 import { LearnedCard } from "../learned/LearnedCard";
+import { PushOffer } from "../push/PushOffer";
 import { accountSource } from "../memory/source";
 import { FogToggle } from "../today/FogToggle";
 import { RestartCard } from "../today/RestartCard";
@@ -19,6 +21,16 @@ type Profile =
   | { status: "loading" }
   | { status: "unavailable" }
   | { status: "ready"; name: string | null; focus: Focus[] };
+
+// How the installed app was opened (/start, /share): takes the shared text and the address's flags once.
+async function openedWith(): Promise<{ text: string | null; focus: boolean }> {
+  const text = sessionStorage.getItem(SHARED_KEY);
+  sessionStorage.removeItem(SHARED_KEY);
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("from") === "push") reportEvent({ type: "push_opened" });
+  if (params.size > 0) window.history.replaceState(null, "", window.location.pathname);
+  return { text, focus: !!text || params.get("capture") === "1" };
+}
 
 // The signed-in shell: capture and the Now Card. Without both onboarding consents (B2, B6) for the
 // current notice it sends the person to onboarding.
@@ -38,6 +50,10 @@ export function SignedInHome() {
   const [learnedRound, setLearnedRound] = useState(0);
   // Once a capture is answered the Now Card has the one question on screen: the proposal steps aside.
   const [captured, setCaptured] = useState(false);
+  // Text shared from another app (/share, USER-FLOWS I5), waiting in the box.
+  const [shared, setShared] = useState<string | undefined>();
+  // The daily push is offered once, right after the person took a question up (E3).
+  const [offerPush, setOfferPush] = useState(false);
 
   // Read as the signed-in user: row level security returns only their own row.
   const loadProfile = useCallback(
@@ -69,6 +85,16 @@ export function SignedInHome() {
     if (!ready) return;
     void reportOpen().then((learned) => {
       if (learned) setLearnedRound((n) => n + 1);
+    });
+  }, [ready]);
+
+  // What the installed app opened with: shared text, the capture shortcut (?capture=1) or the daily
+  // push (?from=push). Read once the person is in, then taken off the address.
+  useEffect(() => {
+    if (!ready) return;
+    void openedWith().then(({ text, focus }) => {
+      if (text) setShared(text);
+      if (focus) captureBox.current?.focus();
     });
   }, [ready]);
 
@@ -107,7 +133,9 @@ export function SignedInHome() {
         focus={profile.focus}
         send={send}
         memory={accountSource}
-        onAnswered={() => {
+        shared={shared}
+        onAnswered={({ tookHint, asks }) => {
+          if (tookHint && !asks) setOfferPush(true);
           setCaptured(true);
           setRound((n) => n + 1);
         }}
@@ -115,6 +143,17 @@ export function SignedInHome() {
         onHintDismissed={(hint) => reportEvent({ type: "hint_dismissed", hint })}
         breakDown={breakDown}
       />
+      {/* Right under the answer that brought it; announced when it appears, without taking focus. */}
+      <div aria-live="polite" className="empty:hidden">
+        {offerPush && (
+          <PushOffer
+            onDone={() => {
+              setOfferPush(false);
+              captureBox.current?.focus();
+            }}
+          />
+        )}
+      </div>
       {/* Under the box: it appears after a read and mustn't push the box down while the person types. */}
       <RestartCard source={accountSource} onDone={() => captureBox.current?.focus()} onArchived={reread} />
       {!captured && (

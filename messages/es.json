@@ -429,7 +429,8 @@
       "confirmed": "Listo: {title} ya cuenta cada semana.",
       "removed": "Quité {title}.",
       "failed": "No pude guardarlo ahora. Puedes intentarlo otra vez, o después en Mi memoria."
-    }
+    },
+    "sharedNote": "Pegué lo que compartiste. Revísalo y toca Guardar."
   },
   "Today": {
     "title": "Hoy",
@@ -513,5 +514,37 @@
     },
     "failed": "No pude guardarlo ahora. Sigue en Mi memoria.",
     "empty": "Todavía no he notado nada. Lo voy aprendiendo con el uso."
+  },
+  "Push": {
+    "notification": {
+      "title": "kooki",
+      "body": "Tu tarjeta de hoy está lista. Ábrela cuando puedas."
+    },
+    "offer": {
+      "title": "Tarjeta del día",
+      "question": "¿Quieres que te mande esta tarjeta cada mañana, como a las 8 (hora del centro de México)?",
+      "yes": "Sí, cada mañana",
+      "notNow": "Ahora no",
+      "install": "Para recibirla en iPhone, primero agrega kooki a tu pantalla de inicio: toca Compartir y luego “Agregar a pantalla de inicio”. Después abre kooki desde ahí.",
+      "ok": "Entendido",
+      "on": "Listo: te llega cada mañana como a las 8. Puedes apagarla en Ajustes.",
+      "declined": "Sin problema. Si cambias de idea, está en Ajustes.",
+      "failed": "No pude activarla ahora. Puedes intentarlo de nuevo desde Ajustes.",
+      "close": "Cerrar"
+    },
+    "settings": {
+      "title": "Tarjeta del día por notificación",
+      "on": "Activada: este dispositivo recibe tu tarjeta cada mañana, como a las 8 (hora del centro de México).",
+      "off": "Apagada en este dispositivo.",
+      "enable": "Activar",
+      "disable": "Apagar",
+      "install": "En iPhone, primero agrega kooki a tu pantalla de inicio (Compartir → “Agregar a pantalla de inicio”) y ábrelo desde ahí.",
+      "denied": "Las notificaciones de kooki están bloqueadas en este navegador. Puedes permitirlas en los ajustes del navegador.",
+      "unsupported": "Este navegador no puede recibir notificaciones de kooki.",
+      "declined": "No se permitieron las notificaciones, así que nada cambió.",
+      "failed": "No funcionó en este momento. Intenta de nuevo en un rato.",
+      "enabled": "Listo: activada.",
+      "disabled": "Apagada."
+    }
   }
 }

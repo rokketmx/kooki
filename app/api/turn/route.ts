@@ -30,6 +30,8 @@ const turnInput = z
     hint: z.enum(HINT_TYPES).optional(),
     // Of the last "Make it smaller" steps, only the first was marked done (breakdown_first_step_only).
     first_step_only: z.literal(true).optional(),
+    // The text came from another app through the share sheet (USER-FLOWS I5: a school group's message).
+    shared: z.literal(true).optional(),
   })
   .refine((input) => input.text.length > 0 || input.photo !== undefined);
 
@@ -78,7 +80,7 @@ export async function POST(request: Request): Promise<Response> {
   const applyContext: ApplyContext = {
     at,
     now: context.now,
-    source: photo ? "photo" : "text",
+    source: photo ? "photo" : parsed.data.shared ? "shared" : "text",
     profile,
     familyIds: new Set((docs.family?.members ?? []).map((member) => member.id)),
     followupHours: followupHoursFor(docs.learned),

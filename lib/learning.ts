@@ -16,6 +16,7 @@ export type EventType =
   | "breakdown_requested"
   | "breakdown_first_step_only"
   | "meal_logged"
+  | "push_opened"
   | "learned_accepted"
   | "learned_rejected";
 export type LearnEvent = { type: EventType; hint_type: string | null; at: string };

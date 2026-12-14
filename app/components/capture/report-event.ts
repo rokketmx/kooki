@@ -2,7 +2,7 @@ import type { HintType } from "@/lib/hint-types";
 
 // Tells the server what happened, for "Lo que aprendí de ti" (POST /api/events): only the kind. Fire
 // and forget: nothing on screen waits on it, and a lost event costs nothing.
-type ClientEvent = { type: "hint_dismissed"; hint: HintType };
+type ClientEvent = { type: "hint_dismissed"; hint: HintType } | { type: "push_opened" };
 
 export function reportEvent(event: ClientEvent): void {
   void fetch("/api/events", {

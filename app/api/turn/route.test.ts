@@ -307,6 +307,26 @@ describe("POST /api/turn", () => {
     ]);
   });
 
+  it("files a message shared from the school group as a shared school notice (I5)", async () => {
+    runTurn.mockResolvedValue({
+      ok: true,
+      output: {
+        intent: "school",
+        state_updates: [
+          { doc: "calendar_context", op: "add", data: { title: "Festival", in_days: 9, kind: "school", payment_amount: 150, payment_due_in_days: 6 } },
+        ],
+        assistant_reply: { text: "Anotado el festival." },
+      },
+    });
+    expect((await turn({ text: "Festival el viernes 18, cuota $150 antes del martes", shared: true })).status).toBe(200);
+    expect(storePhoto).not.toHaveBeenCalled();
+    expect((written.calendar_context as { events: unknown[] }).events).toMatchObject([
+      { title: "Festival", date: "2026-12-18", source: "shared", payment: { amount: 150, due: "2026-12-15", paid: false } },
+    ]);
+    // Only `true` means shared.
+    expect((await turn({ text: "Festival", shared: false })).status).toBe(400);
+  });
+
   it("takes a flyer's photo back when its event couldn't be saved, and keeps none for a weekly event", async () => {
     runTurn.mockResolvedValue({
       ok: true,
