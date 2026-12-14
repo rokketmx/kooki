@@ -42,22 +42,27 @@ export async function storePhoto(userId: string, bytes: Uint8Array): Promise<str
     await deleteObjects([id]).catch(() => undefined);
     throw error;
   }
-  await purgeOld(userId).catch(() => undefined);
+  await purgeOldPhotos(userId).catch(() => undefined);
   return photoKey(id);
 }
 
-// Objects first, then their rows: a row is only dropped once nothing is left behind it.
-async function purgeOld(userId: string): Promise<void> {
+// Photos older than the retention, of one person or (the daily job, lib/purge.ts) of everyone, up to
+// one batch a run. Objects first, then their rows: a row is only dropped once nothing is left behind it.
+// Returns how many went.
+export async function purgeOldPhotos(userId?: string): Promise<number> {
   const ids = await withDatabase(async (db) => {
     const { rows } = await db.query<{ id: string }>(
-      `select id from public.photos where user_id = $1 and created_at < now() - make_interval(days => $2)`,
-      [userId, PHOTO_KEEP_DAYS],
+      `select id from public.photos
+       where created_at < now() - make_interval(days => $1) and ($2::text is null or user_id = $2)
+       limit ${DELETE_BATCH}`,
+      [PHOTO_KEEP_DAYS, userId ?? null],
     );
     return rows.map((row) => row.id);
   });
-  if (ids.length === 0) return;
+  if (ids.length === 0) return 0;
   await deleteObjects(ids);
   await withDatabase((db) => db.query(`delete from public.photos where id = any($1::uuid[])`, [ids]));
+  return ids.length;
 }
 
 // Takes back a photo stored for a turn whose meal didn't end up saved.

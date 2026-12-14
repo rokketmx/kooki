@@ -8,10 +8,12 @@ import { log } from "@/lib/log";
 import type { ApplyContext } from "@/lib/memory/apply";
 import { cleanJpeg, decodePhoto, MAX_PHOTO_BASE64 } from "@/lib/photos/jpeg";
 import { discardPhoto, storePhoto } from "@/lib/photos/store";
-import { HINT_TYPES, type HintType, turnContext } from "@/lib/proactive";
+import { HINT_TYPES, type HintType } from "@/lib/hint-types";
+import { turnContext } from "@/lib/proactive";
 import { takeGlobalTurn, takePhoto, takeTurn } from "@/lib/quota";
 import { keepsPhoto, loadConsentedDocs, saveUpdates } from "@/lib/turn";
 import { agendaFor, cleanReply, deadlinesFor, parkedUpdate } from "@/lib/turn-result";
+import { followupHoursFor } from "@/lib/learning";
 
 // One capture → one model call → memory updates → one reply (CLAUDE §6). Same-origin JSON only.
 // A capture is text, a photo (a cleaned JPEG ≤ 1 MB, as base64) or both. If the model is unavailable
@@ -79,6 +81,7 @@ export async function POST(request: Request): Promise<Response> {
     source: photo ? "photo" : "text",
     profile,
     familyIds: new Set((docs.family?.members ?? []).map((member) => member.id)),
+    followupHours: followupHoursFor(docs.learned),
   };
 
   const model = await runTurn(turnMessage(docs, context, input), photo);

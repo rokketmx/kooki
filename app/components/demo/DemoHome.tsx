@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { Capture } from "../capture/Capture";
 import { MemoryView } from "../memory/MemoryView";
+import { LearnedCard } from "../learned/LearnedCard";
 import { FogToggle } from "../today/FogToggle";
 import { TodayCard } from "../today/TodayCard";
 import { demoSource } from "./source";
@@ -21,6 +22,10 @@ export function DemoHome() {
   const breakDown = useMemo(() => demoBreakdown(source, locale), [source, locale]);
   // A new key makes "Mi memoria" read again after a reset.
   const [round, setRound] = useState(0);
+  // Only a reset brings a proposal back; after an answer the card keeps saying how it went.
+  const [resets, setResets] = useState(0);
+  // Once a capture is answered the Now Card has the one question on screen: the proposal steps aside.
+  const [captured, setCaptured] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -31,6 +36,8 @@ export function DemoHome() {
     try {
       await source.reset();
       setRound((n) => n + 1);
+      setResets((n) => n + 1);
+      setCaptured(false);
       setNotice(t("resetDone"));
     } catch {
       setNotice(t("resetFailed"));
@@ -66,11 +73,13 @@ export function DemoHome() {
         archiveAnchor="doc-archive"
         onAnswered={() => {
           setNotice(null);
+          setCaptured(true);
           setRound((n) => n + 1);
         }}
         onMemoryChanged={() => setRound((n) => n + 1)}
         breakDown={breakDown}
       />
+      {!captured && <LearnedCard key={`learned-${resets}`} source={source} onChanged={() => setRound((n) => n + 1)} />}
       <FogToggle key={`fog-${round}`} source={source} onChanged={() => setRound((n) => n + 1)} />
       <TodayCard key={`today-${round}`} source={source} />
       <MemoryView key={`memory-${round}`} source={source} />

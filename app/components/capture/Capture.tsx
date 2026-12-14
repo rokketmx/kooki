@@ -6,7 +6,7 @@ import { Link } from "@/i18n/navigation";
 import { MAX_INPUT } from "@/lib/capture";
 import type { DemoSample } from "@/lib/demo/scripted";
 import type { Focus } from "@/lib/memory/profile";
-import type { HintType } from "@/lib/proactive";
+import type { HintType } from "@/lib/hint-types";
 import { recodePhoto } from "@/lib/photos/recode";
 import type { Agenda, Deadline, Reply } from "@/lib/turn-result";
 import type { MemorySource } from "../memory/source";

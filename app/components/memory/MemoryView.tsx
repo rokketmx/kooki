@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { Link, useRouter } from "@/i18n/navigation";
 import { EDITABLE, listItems, type Item, type ItemDoc } from "@/lib/memory/docs";
 import { displayName } from "@/lib/memory/profile";
+import { LearnedSection } from "../learned/LearnedSection";
 import type { ArchiveRow, DocRow, MemorySource, Outcome } from "./source";
 
 type State =
@@ -87,14 +88,17 @@ export function MemoryView({ source }: { source: MemorySource }) {
 
   const archive = source.archive;
   const profile = state.docs.find((row) => row.doc === "profile_rules");
-  const others = state.docs.filter((row) => row.doc !== "profile_rules" && listItems(row.doc as ItemDoc, row.content).length > 0);
+  const learned = state.docs.find((row) => row.doc === "learned" && listItems("learned", row.content).length > 0);
+  const others = state.docs.filter(
+    (row) => row.doc !== "profile_rules" && row.doc !== "learned" && listItems(row.doc as ItemDoc, row.content).length > 0,
+  );
 
   return (
     <div className="flex flex-col gap-6">
       <p className="text-lg">{t("intro")}</p>
       <ExportButton source={source} />
       {profile && <ProfileCard row={profile} settingsHref={source.settingsHref} />}
-      {others.length === 0 && <p className="text-lg">{t("empty")}</p>}
+      {others.length === 0 && !learned && <p className="text-lg">{t("empty")}</p>}
       {others.map((row) => (
         <section key={row.doc} aria-labelledby={`doc-${row.doc}`} className="flex flex-col gap-3 rounded-xl border p-4">
           <h2 id={`doc-${row.doc}`} className="text-xl font-semibold">
@@ -120,6 +124,7 @@ export function MemoryView({ source }: { source: MemorySource }) {
           <RawJson row={row} />
         </section>
       ))}
+      <LearnedSection row={learned} onAnswer={async (id, action) => settle(await source.answerLearned(id, action))} />
       {archive && (
         <ArchiveSection
           rows={state.archived}
@@ -394,8 +399,7 @@ function ItemRow({
   }, [mode]);
 
   const primary = PRIMARY_FIELD[doc];
-  const key = `learned.${String(item.key)}`;
-  const title = doc === "learned" ? (t.has(key) ? t(key as "learned.push_hour") : String(item.key)) : titleOf(doc, item);
+  const title = titleOf(doc, item);
   const details = fields
     .filter((field) => field !== primary)
     .map((field) => `${t(`fields.${field}` as "fields.name")}: ${String(item[field])}`);

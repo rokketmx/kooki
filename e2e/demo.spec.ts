@@ -139,3 +139,29 @@ test("I8: fog mode brings the day card down to the minimum, and stays on", async
   await page.getByRole("switch", { name: "Modo niebla" }).click();
   await expect(page.getByRole("region", { name: "Hoy", exact: true })).toBeVisible();
 });
+
+test("E1–E2: kooki proposes what it learned, shows why, and nothing changes without a yes", async ({ page }) => {
+  await page.goto("/es/demo");
+  const card = page.getByRole("region", { name: "Algo que noté" });
+  await expect(card.getByText(/¿Los hago de 3 minutos\?$/)).toBeVisible();
+  await card.getByRole("button", { name: "¿Por qué?", exact: true }).click();
+  await expect(card.getByText("Pediste pasos más pequeños 6 veces; 4 veces te quedaste en el primero.")).toBeVisible();
+
+  const learned = page.getByRole("region", { name: "Lo que aprendí de ti" });
+  await expect(learned.getByText("Te lo propongo: no cambia nada hasta que digas que sí.")).toBeVisible();
+  await card.getByRole("button", { name: "Sí", exact: true }).click();
+  await expect(page.getByText("Listo. Lo puedes cambiar cuando quieras en Mi memoria.")).toBeVisible();
+  await expect(learned.getByText("Pasos de 3 minutos cuando pides algo más pequeño.")).toBeVisible();
+  await expect(learned.getByText("Lo estoy usando.")).toHaveCount(2);
+
+  // Forgetting drops the value and its evidence.
+  await learned.getByRole("button", { name: "Olvidar: Qué preguntas te sirven más" }).click();
+  await expect(learned.getByText("Listo, lo olvidé.")).toBeVisible();
+  await expect(learned.getByText("Lo olvidé y no lo uso.")).toBeVisible();
+  await expect(learned.getByText(/^Respondiste \d+ de 9 preguntas/)).toHaveCount(0);
+
+  // Answered: the card doesn't come back.
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Lo que aprendí de ti" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Algo que noté" })).toHaveCount(0);
+});

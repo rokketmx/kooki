@@ -25,7 +25,7 @@ Lo llena el onboarding (ver `docs/USER-FLOWS.md` §4) con `POST /api/onboarding`
 { "items": [ { "id": "…", "topic": "Cotización de redes", "contact": "Clínica Norte",
   "status": "waiting_reply", "created_at": "…", "next_check_at": "…" } ] }
 ```
-`status`: `pending_send | waiting_reply | done`. `next_check_at` = `created_at` + `followup_hours` (código).
+`status`: `pending_send | waiting_reply | done`. `next_check_at` = `created_at` + `followup_hours` (código). `done_at` (opcional, código): cuándo se marcó como hecho.
 
 ## nutrition_log
 ```json
@@ -70,13 +70,15 @@ Mismo motor que `groceries` (`lib/cycles.ts`).
 ## learned (solo lo escribe el servidor; fuera de la lista blanca de `apply_turn`)
 ```json
 { "items": [
-  { "id": "…", "key": "push_hour", "value": 21, "status": "proposed",
-    "evidence": { "events": 11, "days": 9, "median_hour": 21 }, "updated_at": "…" },
-  { "id": "…", "key": "hint_weights", "value": { "restock": 0.8, "followup_due": 0.6, "meal_gap": 0.3 },
-    "status": "active", "evidence": { "shown": 23, "accepted": 14 } }
-] }
+  { "id": "…", "key": "step_minutes", "value": 3, "status": "proposed",
+    "evidence": { "requested": 6, "first_step_only": 4, "days": 6 }, "updated_at": "…" },
+  { "id": "…", "key": "hint_weights", "value": { "followup_due": 0.8, "restock": 0.5, "chore_due": 0 },
+    "status": "active", "evidence": { "shown": 9, "accepted": 5, "dismissed": 4 } },
+  { "id": "…", "key": "meal_times", "value": null, "status": "forgotten", "evidence": {},
+    "updated_at": "…", "since": "…" }
+], "computed_on": "2026-12-13" }
 ```
-`key` ∈ `push_hour | hint_weights | step_minutes | meal_times | followup_hours`. `status`: `proposed | active | forgotten`. Los aprendizajes que cambian algo visible (`push_hour`, `step_minutes`, `meal_times`) nacen como `proposed` y solo pasan a `active` con el "Sí" del usuario. `hint_weights` y `followup_hours` se aplican directo, pero se ven y se pueden olvidar. Reglas de cálculo: `docs/ARCHITECTURE.md` §12.
+`value` según `key` (esquema por clave en `lib/memory/schema.ts`): `push_hour` 0–23 · `hint_weights` `{tipo de pista: 0–1}` · `step_minutes` 1–5 · `meal_times` `{breakfast|lunch|dinner: "HH:MM"}` · `followup_hours` `{contacto: 1–336}`. `status`: `proposed | active | forgotten`; `forgotten` siempre con `value: null` y `evidence: {}`. `push_hour`, `step_minutes` y `meal_times` nacen como `proposed` y solo pasan a `active` con el "Sí" del usuario. `hint_weights` y `followup_hours` se aplican directo, pero se ven y se pueden olvidar. `since` (tras "Reiniciar"): solo se aprende de lo posterior. `computed_on`: fecha local del último cálculo (uno al día). Máximo 10 items. Reglas de cálculo: `docs/ARCHITECTURE.md` §12.
 
 ## Pistas proactivas (las calcula `lib/proactive.ts`, no el modelo)
 ```json
@@ -88,7 +90,7 @@ Mismo motor que `groceries` (`lib/cycles.ts`).
                   { "doc": "calendar_context", "id": "…", "fields": { "title": "Cena del partido", "start": "20:00" } } ] }
 ], "free_minutes_until_next_event": 25 }
 ```
-Tipos: `restock | followup_due | meal_gap | idea_review | chore_due | school_prep | payment_due | schedule_conflict | leave_by | learned_proposal | kcal_budget`. Hoy existen los 5 primeros más `school_prep` (evento puntual de mañana con `bring`) y `payment_due` (pago sin pagar que vence mañana u hoy; pasada la fecha no se menciona); el texto de cada pista lo arma la UI con i18n a partir de `evidence` (las pistas no llevan `text`). Orden: `meal_gap`, `payment_due`, `school_prep`, `followup_due`, `restock`, `chore_due`, `idea_review`; máximo 2 por tipo y 6 en total. `meal_gap` solo entre `day_start_hour` y las 22:00, con alguna comida anotada hoy o ayer, y también se activa si el próximo evento (≤ 2 h) estiraría el hueco. `leave_by` solo se muestra en la app y en la tarjeta del día (este último solo en modo `calories`). La UI arma "¿Por qué me preguntas esto?" con `evidence`, no con texto del modelo.
+Tipos (`lib/hint-types.ts`): `restock | followup_due | meal_gap | idea_review | chore_due | school_prep | payment_due | schedule_clash`. `leave_by` y `kcal_budget` no son pistas: la hora de salida va en `agenda.leave` y las kcal no se proponen. `school_prep` es un evento puntual de mañana con `bring` y `payment_due` (pago sin pagar que vence mañana u hoy; pasada la fecha no se menciona); el texto de cada pista lo arma la UI con i18n a partir de `evidence` (las pistas no llevan `text`). Orden: primero las de hora fija (`meal_gap`, `schedule_clash`, `payment_due`, `school_prep`); luego `followup_due`, `restock`, `chore_due`, `idea_review`, reordenadas por `learned.hint_weights` si está activo; máximo 2 por tipo y 6 en total. `meal_gap` solo entre `day_start_hour` y las 22:00, con alguna comida anotada hoy o ayer, y también se activa si el próximo evento (≤ 2 h) estiraría el hueco o, con `learned.meal_times` activo, 60 min después de la hora habitual de esa comida si no está anotada (evidencia `{doc: "learned", fields: {usual_meal}}`). `leave_by` solo se muestra en la app y en la tarjeta del día (este último solo en modo `calories`). La UI arma "¿Por qué me preguntas esto?" con `evidence`, no con texto del modelo.
 
 ## Herramienta `apply_turn` (entrada que devuelve el modelo)
 ```json
@@ -112,7 +114,7 @@ Tipos: `restock | followup_due | meal_gap | idea_review | chore_due | school_pre
 - `groceries`: `name`, `on_list`, `bought_today` (el servidor agrega hoy a `purchases` y recalcula ciclo y estado). Un `add` con un nombre que ya existe actualiza ese artículo.
 - `household`: `name`, `done_today` (agrega hoy a `history`).
 - `family`: `nickname`.
-- `followups`: `topic`, `contact`, `status`. El servidor pone `created_at` y `next_check_at` = ahora + `followup_hours`; al pasar a `waiting_reply` reinicia `next_check_at`.
+- `followups`: `topic`, `contact`, `status`. El servidor pone `created_at` y `next_check_at` = ahora + `followup_hours` (o las horas aprendidas de ese contacto, `learned.followup_hours` activo); al pasar a `waiting_reply` reinicia `next_check_at`. Al pasar a `done` pone `done_at` (y lo quita si se reabre): de ahí aprende `followup_hours`.
 - `nutrition_log`: `label`, `time` (si falta o es futura, la hora actual), `kcal_est` (solo en modo `calories`, redondeado a decenas). Va al día de hoy; se guardan 7 días.
 - `calendar_context`: `title`, `kind`, `start`, `bring`, `member_id` (solo si existe en `family`), y la fecha como `in_days` o `weekday` (la resuelve el código) o `date` exacta. Con `repeat_days` + `start` es un recurrente nuevo con `status: "proposed"`. Pago (solo eventos puntuales): `payment_amount` y la fecha límite como `payment_due_in_days`, `payment_due_weekday` o `payment_due_date` (si falta, la del evento); `paid: true` solo en `update` (en un `add` nace sin pagar) y nunca en un turno con foto. `payment_amount` ≤ 20 000; una fecha límite pasada se vuelve hoy.
 - `parking_lot`: `text`. `review_on` = el siguiente sábado (nunca hoy).

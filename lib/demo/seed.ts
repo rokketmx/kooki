@@ -1,3 +1,4 @@
+import type { EventType, LearnEvent } from "@/lib/learning";
 import { MEMORY_DOCS, type MemoryDoc } from "@/lib/memory/docs";
 
 // The demo seed (public/demo/seed.<locale>.json) keeps its dates relative, so the demo looks fresh on
@@ -59,4 +60,22 @@ export function resolveSeed(seed: unknown, now: Date): SeedDocs {
     if (typeof content === "object" && content !== null) out[doc] = resolve(content, now) as Record<string, unknown>;
   }
   return out;
+}
+
+// What the demo learns from: the seed's `events` (kind and time only, like interaction_events), so
+// "Lo que aprendí de ti" works out Alex's learnings in the browser with the same code as an account.
+// Anything that doesn't look like an event is dropped.
+const SEED_EVENT_TYPES: readonly EventType[] = ["app_open", "capture", "hint_shown", "hint_accepted", "hint_dismissed", "breakdown_requested", "breakdown_first_step_only", "meal_logged"];
+
+export function seedEvents(seed: unknown, now: Date): LearnEvent[] {
+  const events = typeof seed === "object" && seed !== null ? (seed as { events?: unknown }).events : null;
+  if (!Array.isArray(events)) return [];
+  return events.flatMap((event: unknown) => {
+    if (typeof event !== "object" || event === null) return [];
+    const { type, hint_type: hint, at } = event as Record<string, unknown>;
+    if (!SEED_EVENT_TYPES.includes(type as EventType) || typeof at !== "string") return [];
+    const when = resolveToken(at, now);
+    if (!Number.isFinite(Date.parse(when))) return [];
+    return [{ type: type as EventType, hint_type: typeof hint === "string" ? hint : null, at: when }];
+  });
 }

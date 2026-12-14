@@ -186,3 +186,37 @@ describe("fog mode", () => {
     expect(types({ groceries, nutrition_log: meals(["13:00"]), profile_rules: { ...profile, low_energy: true } }, "14:00")).toEqual([]);
   });
 });
+
+describe("what was learned (lib/learning.ts)", () => {
+  const learned = (items: DocData["learned"]["items"]): DocData["learned"] => ({ items });
+  const LEARNED_ID = "3a1f6c2e-8b4d-4e7a-9c15-2f6d8e0b4a71";
+
+  it("asks about the kinds the person takes up most first, but keeps the timed ones on top", () => {
+    const docs: LoadedDocs = {
+      profile_rules: profile,
+      groceries: { items: [{ id: ID(1), name: "Café", purchases: ["2026-11-08", "2026-11-22"], avg_cycle_days: 14, status: "ok" }] },
+      parking_lot: { ideas: [{ id: ID(20), text: "Huerto", created_at: "2026-12-01T10:00:00Z", review_on: "2026-12-05" }] },
+      nutrition_log: meals(["08:00"]),
+    };
+    expect(types(docs, "14:00")).toEqual(["meal_gap", "restock", "idea_review"]);
+    const weights = (value: Record<string, number>, status: "active" | "proposed" = "active") =>
+      learned([{ id: LEARNED_ID, key: "hint_weights", value, status, evidence: {} }]);
+    expect(types({ ...docs, learned: weights({ idea_review: 0.8, restock: 0 }) }, "14:00")).toEqual(["meal_gap", "idea_review", "restock"]);
+    // Not in use: the usual order.
+    expect(types({ ...docs, learned: weights({ idea_review: 0.8, restock: 0 }, "proposed") }, "14:00")).toEqual(["meal_gap", "restock", "idea_review"]);
+  });
+
+  it("asks 'did you eat?' an hour after the usual meal time once the person said yes to it", () => {
+    const usual = (status: "active" | "proposed") =>
+      learned([{ id: LEARNED_ID, key: "meal_times", value: { lunch: "13:00" }, status, evidence: {} }]);
+    const docs: LoadedDocs = { profile_rules: profile, nutrition_log: meals(["10:30"]) };
+    // 3.5 h since the last meal: under the 5 h gap.
+    expect(types({ ...docs, learned: usual("proposed") }, "14:00")).toEqual([]);
+    expect(types({ ...docs, learned: usual("active") }, "13:30")).toEqual([]);
+    const { hints } = turnContext({ ...docs, learned: usual("active") }, at("14:00"));
+    expect(hints[0].type).toBe("meal_gap");
+    expect(hints[0].evidence).toContainEqual({ doc: "learned", fields: { usual_meal: "13:00" } });
+    // Lunch already logged: nothing.
+    expect(types({ ...docs, nutrition_log: meals(["10:30", "12:45"]), learned: usual("active") }, "14:00")).toEqual([]);
+  });
+});

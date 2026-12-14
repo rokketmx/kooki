@@ -85,8 +85,8 @@ Aceptación: de la primera captura a la Now Card, < 8 s con Bedrock; si falla, r
 
 | Paso | Qué pasa | Regla |
 |---|---|---|
-| E1 | Tras 7 días y 5 o más eventos, aparece en la Now Card: *"Noté que casi siempre abres kooki a las 21:00. ¿Muevo tu tarjeta del día a esa hora?"* | Nada cambia sin "Sí" |
-| E2 | En **Mi memoria → Lo que aprendí de ti**: cada aprendizaje con su evidencia y los botones **Olvidar** y **Reiniciar** | Solo metadatos (tipo de evento y hora), nunca contenido |
+| E1 | Con 5 o más eventos en al menos 7 días, al abrir kooki aparece bajo la caja de captura la tarjeta **"Algo que noté"** con una propuesta a la vez, p. ej. *"Noté que muchas veces te quedas en el primer paso de 'Hazlo más pequeño'. ¿Hago pasos de 3 minutos?"*, con **Sí**, **Ahora no** y **¿Por qué?** (la evidencia en números). "Ahora no" la olvida y no vuelve en 14 días. La de la hora de la tarjeta del día (*"¿Muevo tu tarjeta del día a las 21:00?"*) solo sale con push activo (H3f) | Nada visible cambia sin "Sí" |
+| E2 | En **Mi memoria → Lo que aprendí de ti**: cada aprendizaje con lo que es, si está en uso y su evidencia; **Sí, úsalo** (propuestas), **Olvidar** (quita valor y evidencia) y **Reiniciar** (lo aprende de nuevo solo con lo que pase desde hoy) | Solo metadatos (tipo de evento y hora) y cuándo se cerró cada seguimiento, nunca contenido |
 | E3 | El push se ofrece **después** de un momento de valor (p. ej. justo tras aceptar una pregunta proactiva): *"¿Quieres que te mande esta tarjeta cada mañana?"* | En iPhone, solo si la PWA está instalada; si no, primero se muestra cómo instalarla |
 | E4 | 1 push al día con la Now Card | Sin push de culpa ("no has entrado en 3 días" está prohibido) |
 

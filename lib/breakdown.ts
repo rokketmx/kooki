@@ -3,7 +3,7 @@
 
 export type Step = { title: string; minutes: number };
 
-// The longest a step may be. "Lo que aprendí de ti" may lower it to 3 (step_minutes, H3d).
+// The longest a step may be. "Lo que aprendí de ti" may lower it (learned step_minutes, lib/learning.ts).
 export const STEP_MINUTES = 5;
 
 // Each step is capped at `stepMinutes`; while the steps don't fit in `free`, the longest one loses a

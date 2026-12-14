@@ -276,37 +276,138 @@
           "review_on": "@weekday:6"
         }
       ]
-    },
-    "learned": {
-      "items": [
-        {
-          "id": "3a1f6c2e-8b4d-4e7a-9c15-2f6d8e0b4a71",
-          "key": "push_hour",
-          "value": 21,
-          "status": "proposed",
-          "evidence": {
-            "events": 11,
-            "days": 9,
-            "median_hour": 21
-          },
-          "updated_at": "@hours:-12"
-        },
-        {
-          "id": "7c9e2d14-5f3a-4b86-a1d0-6e8f3c2b9d05",
-          "key": "hint_weights",
-          "value": {
-            "restock": 0.8,
-            "followup_due": 0.6,
-            "meal_gap": 0.3
-          },
-          "status": "active",
-          "evidence": {
-            "shown": 23,
-            "accepted": 14
-          },
-          "updated_at": "@hours:-12"
-        }
-      ]
     }
-  }
+  },
+  "events": [
+    {
+      "type": "hint_shown",
+      "at": "@hours:-320",
+      "hint_type": "restock"
+    },
+    {
+      "type": "hint_accepted",
+      "at": "@hours:-319",
+      "hint_type": "restock"
+    },
+    {
+      "type": "breakdown_requested",
+      "at": "@hours:-315"
+    },
+    {
+      "type": "breakdown_first_step_only",
+      "at": "@hours:-314"
+    },
+    {
+      "type": "hint_shown",
+      "at": "@hours:-294",
+      "hint_type": "followup_due"
+    },
+    {
+      "type": "hint_accepted",
+      "at": "@hours:-293",
+      "hint_type": "followup_due"
+    },
+    {
+      "type": "hint_shown",
+      "at": "@hours:-273",
+      "hint_type": "chore_due"
+    },
+    {
+      "type": "hint_dismissed",
+      "at": "@hours:-272",
+      "hint_type": "chore_due"
+    },
+    {
+      "type": "breakdown_requested",
+      "at": "@hours:-267"
+    },
+    {
+      "type": "breakdown_first_step_only",
+      "at": "@hours:-266"
+    },
+    {
+      "type": "hint_shown",
+      "at": "@hours:-248",
+      "hint_type": "restock"
+    },
+    {
+      "type": "hint_dismissed",
+      "at": "@hours:-247",
+      "hint_type": "restock"
+    },
+    {
+      "type": "breakdown_requested",
+      "at": "@hours:-219"
+    },
+    {
+      "type": "hint_shown",
+      "at": "@hours:-198",
+      "hint_type": "followup_due"
+    },
+    {
+      "type": "hint_accepted",
+      "at": "@hours:-197",
+      "hint_type": "followup_due"
+    },
+    {
+      "type": "breakdown_requested",
+      "at": "@hours:-171"
+    },
+    {
+      "type": "breakdown_first_step_only",
+      "at": "@hours:-170"
+    },
+    {
+      "type": "hint_shown",
+      "at": "@hours:-152",
+      "hint_type": "restock"
+    },
+    {
+      "type": "hint_accepted",
+      "at": "@hours:-151",
+      "hint_type": "restock"
+    },
+    {
+      "type": "hint_shown",
+      "at": "@hours:-126",
+      "hint_type": "followup_due"
+    },
+    {
+      "type": "hint_accepted",
+      "at": "@hours:-125",
+      "hint_type": "followup_due"
+    },
+    {
+      "type": "hint_shown",
+      "at": "@hours:-105",
+      "hint_type": "chore_due"
+    },
+    {
+      "type": "hint_dismissed",
+      "at": "@hours:-104",
+      "hint_type": "chore_due"
+    },
+    {
+      "type": "breakdown_requested",
+      "at": "@hours:-99"
+    },
+    {
+      "type": "hint_shown",
+      "at": "@hours:-80",
+      "hint_type": "restock"
+    },
+    {
+      "type": "hint_dismissed",
+      "at": "@hours:-79",
+      "hint_type": "restock"
+    },
+    {
+      "type": "breakdown_requested",
+      "at": "@hours:-51"
+    },
+    {
+      "type": "breakdown_first_step_only",
+      "at": "@hours:-50"
+    }
+  ]
 }

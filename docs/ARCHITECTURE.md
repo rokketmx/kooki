@@ -13,7 +13,7 @@ Navegador (PWA, Next.js)
         ├─ Better Auth (sesión) ──► Data API / Postgres con RLS (memory_docs, archive_docs, …)
         ├─ Integración Bedrock ──► Amazon Nova 2 Lite (Converse, herramienta forzada)
         └─ Integración S3 ──► bucket privado kooki-photos (lifecycle 30 días)
-GitHub Actions: ci.yml (verificación + gitleaks) · keepalive.yml (diario → /api/health y, si está activo, /api/push/daily)
+GitHub Actions: ci.yml (verificación + gitleaks) · keepalive.yml (diario → /api/health y, con `CRON_TOKEN`, /api/cron/daily; /api/push/daily llega con H3f)
 Service Worker: caché de la última vista, share target y recepción de Web Push
 ```
 
@@ -70,8 +70,10 @@ create table public.memory_docs (
 --   hint_type (palabra de `lib/proactive.ts`) solo y siempre en los hint_*. Cada quien lee sus filas (el export las lleva); nadie
 --   inserta, edita ni borra por la Data API: solo el servidor (`lib/events.ts`, db-js), en una sola sentencia que exige los dos
 --   consentimientos vigentes, tope de 300 al día por cuenta y app_open máximo 1 por hora. Retención 30 días: esa misma sentencia
---   borra los de más de 30 días de la cuenta; los de cuentas sin actividad los borra el job diario (H3d).
---   Hoy se registran capture, hint_shown, hint_accepted y meal_logged (`/api/turn`), y app_open y hint_dismissed (`/api/events`).
+--   borra los de más de 30 días de la cuenta; los de todas las cuentas los borra el job diario (`POST /api/cron/daily`).
+--   Se registran capture, hint_shown, hint_accepted, breakdown_first_step_only y meal_logged (`/api/turn`), app_open y
+--   hint_dismissed (`/api/events`), breakdown_requested (`/api/breakdown`) y learned_accepted/learned_rejected (`/api/learned/:id`).
+--   followup_replied y push_opened siguen en el check, sin uso: los seguimientos aprenden de `followups.done_at` y push es H3f.
 -- app_admins (20261209175138): user_id (pk, cascade). Cada quien lee solo su fila (así la app sabe si es admin); sin grants
 --   de escritura. La da de alta Jaime con SQL desde su terminal (nunca en una migración: no hay correos ni ids en el repo).
 -- admin_audit: admin_id (set null), action ∈ block | unblock | delete, target_id (sin FK: sobrevive al borrado), at.
@@ -100,8 +102,8 @@ La columna **Hito** dice cuándo existe cada ruta: las marcadas solo H3 (sin sub
 | `POST /api/demo/session` | JSON same-origin | Abre una sesión demo de 24 h (`demo_sessions`, tope de 3 por hora y 6 al día por IP) y pone la cookie `kooki_demo` (id + HMAC; `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/demo`). Con una cookie válida no abre otra. 429 `too_many_sessions`; 503 si el backend no responde (el demo sigue con respuestas guionizadas) | H2 |
 | `POST /api/demo/turn` | Cookie `kooki_demo` + JSON same-origin (`{text?, photo?, docs}`; docs revalidados con `DOC_SCHEMAS`, ≤ 24 KB, con `profile_rules`) | Mismo modelo y mismas reglas que `/api/turn` (`applyUpdates` en memoria) sin escribir en la base ni guardar la foto. Responde `mode: "ai"` con los docs como quedaron, los items archivados, la respuesta, `deadlines` y `free_minutes`; o `mode: "scripted"` (200) sin sesión, pasado un tope, con el backend pausado o si el modelo falla. 400 si los docs no pasan el esquema. La cookie se revisa antes de leer el cuerpo y el turno se toma después de validarlo | H2 |
 | `GET /api/photos/:id` | Sesión (no cross-site) | "Mi memoria" → Ver foto: comprueba la fila como el usuario (RLS), y que tenga menos de 30 días, y responde 302 a una URL firmada de lectura de 5 min, `no-store`. "Ver foto" solo aparece mientras la foto existe | H2 |
-| `POST /api/breakdown` | Sesión + consentimiento vigente + JSON same-origin (`{title}`, ≤ 120) | "Hazlo más pequeño" (D3): una llamada a Bedrock con la herramienta forzada `break_down` (`lib/ai/break-down.ts`) → 3 pasos físicos. El código calcula los minutos libres antes del siguiente evento de hoy, topa cada paso a 5 min y recorta el más largo hasta que quepan (`fitSteps` de `lib/breakdown.ts`). Gasta un turno de los topes diarios (cuenta y global), aunque el modelo falle, como un turno estacionado. Responde `{steps, fits, free_minutes}` y registra `breakdown_requested`; no escribe memoria. 429 `daily_cap`; 503 si el modelo falla | H3c |
-| `POST /api/demo/breakdown` | Cookie `kooki_demo` + JSON same-origin (`{title, free_minutes, locale}`) | Lo mismo para el demo: los minutos libres los calcula el navegador con los docs de Alex. Toma un turno del demo (`takeDemoTurn`). `mode: "scripted"` sin sesión, pasado un tope, con el backend pausado o si el modelo falla: el navegador usa `public/demo/breakdown.json` recortado con `fitSteps`. No registra nada | H3c |
+| `POST /api/breakdown` | Sesión + consentimiento vigente + JSON same-origin (`{title}`, ≤ 120) | "Hazlo más pequeño" (D3): una llamada a Bedrock con la herramienta forzada `break_down` (`lib/ai/break-down.ts`) → 3 pasos físicos. El código calcula los minutos libres antes del siguiente evento de hoy, topa cada paso a 5 min (3 con `step_minutes` aceptado, §12) y recorta el más largo hasta que quepan (`fitSteps` de `lib/breakdown.ts`). Gasta un turno de los topes diarios (cuenta y global), aunque el modelo falle, como un turno estacionado. Responde `{steps, fits, free_minutes}` y registra `breakdown_requested`; no escribe memoria. 429 `daily_cap`; 503 si el modelo falla | H3c |
+| `POST /api/demo/breakdown` | Cookie `kooki_demo` + JSON same-origin (`{title, free_minutes, locale, step_minutes?}`) | Lo mismo para el demo: los minutos libres (y `step_minutes` 3 o 5, si Alex aceptó pasos más cortos) los calcula el navegador con los docs de Alex. Toma un turno del demo (`takeDemoTurn`). `mode: "scripted"` sin sesión, pasado un tope, con el backend pausado o si el modelo falla: el navegador usa `public/demo/breakdown.json` recortado con `fitSteps`. No registra nada | H3c |
 | `POST /api/restart` | Sesión + consentimiento vigente + JSON same-origin (`{}`) | Reinicio sin culpa (D6): el navegador lo llama al abrir si ningún doc cambió en 3 días. El servidor revisa la ausencia (`updated_at` de `memory_docs`) y archiva sin preguntar (copia en `archive_docs` antes, como un turno) los seguimientos abiertos cuyo `next_check_at` pasó hace más de 3 días (`lib/restart.ts`, `archiveItems` de `lib/turn.ts`, que vuelve a elegirlos sobre el doc que lee la escritura: uno marcado como hecho en otro dispositivo se queda). Idempotente. Responde `{away, archived}` | H3c |
 | `GET /api/export` | Sesión | Descarga JSON con todos los docs del usuario, lo archivado (`archive_docs`) su fila de `consents` y sus `interaction_events` (tipo y hora; lectura como el usuario, RLS) | H1 |
 | `PATCH /api/memory/:doc/:id` · `DELETE /api/memory/:doc/:id` | Sesión + JSON same-origin (`Sec-Fetch-Site`) | "Mi memoria": corregir o borrar un item. Solo los campos de `EDITABLE` (`lib/memory/docs.ts`); valida el doc completo con `DOC_SCHEMAS` y escribe con `writeDoc` (versión, 1 reintento, 409). `learned` solo se borra. La lectura la hace el navegador directo con la Data API (RLS), sin ruta de servidor | H1 |
@@ -113,8 +115,9 @@ La columna **Hito** dice cuándo existe cada ruta: las marcadas solo H3 (sin sub
 | `DELETE /api/account` | Sesión + JSON same-origin + `{"confirm":"delete-my-account"}` | Borra la cuenta con `deleteUser` del admin del backend; las filas se van por `on delete cascade` (toda tabla nueva con `user_id` debe declararlo). La UI pide escribir BORRAR/DELETE. Antes borra sus fotos de S3 (`deleteUserPhotos`); si falla, 503 y la cuenta se queda. El borrado del admin hace lo mismo. Push se agrega en H3 | H1 |
 | `POST /api/auth/sign-up` | Turnstile + tope por IP | Única vía para crear cuentas (el backend tiene el registro cerrado). Responde 201 también si el correo ya existe | H1 |
 | `POST /api/onboarding` | Sesión + JSON same-origin (`Sec-Fetch-Site`) | B1 y B3–B5 en `profile_rules` (como el usuario, con versión); después B2 y B6 en `consents` (servidor, con `now()`). Sin una fila en `consents` con la versión vigente del aviso no se puede capturar | H1 |
-| `POST /api/events` | Sesión y consentimiento, mismo origen, JSON | Un evento del navegador: `app_open`, o `hint_accepted`/`hint_dismissed` con su `hint`. Lo demás lo registra el servidor. Responde 200 aunque el tope lo descarte | H3b |
-| `GET /api/learned` · `POST /api/learned/:id/accept` · `DELETE /api/learned/:id` | Sesión | "Lo que aprendí de ti": ver, aceptar u olvidar | H3 |
+| `POST /api/events` | Sesión y consentimiento, mismo origen, JSON | Un evento del navegador: `app_open`, o `hint_accepted`/`hint_dismissed` con su `hint`. Lo demás lo registra el servidor. Responde 200 aunque el tope lo descarte. Con `app_open` además recalcula `learned` (máximo una vez al día, `lib/learned-store.ts`) y responde `learned: true` si lo hizo, para que la pantalla lea la propuesta nueva | H3b · H3d |
+| `POST /api/learned/:id` | Sesión + JSON same-origin (`{action: "accept" \| "forget" \| "reset"}`) | "Lo que aprendí de ti" (E1–E2): aceptar una propuesta, olvidar (sin valor ni evidencia; no se recalcula en 14 días) o reiniciar (se aprende de nuevo solo con lo que pase desde ese momento). `answerLearned` de `lib/learning.ts` + `DOC_SCHEMAS` + `writeDoc`, como el usuario. Registra `learned_accepted` o `learned_rejected` (solo el tipo). 404 si no existe o no es una propuesta. La lectura la hace el navegador con la Data API | H3d |
+| `POST /api/cron/daily` | `Authorization: Bearer <CRON_TOKEN>` (comparación de tiempo constante sobre SHA-256). Sin `CRON_TOKEN` en el servidor responde 404 | Purga diaria (`lib/purge.ts`, como dueño de las tablas, solo por antigüedad): `interaction_events` > 30 días (también de cuentas que ya no entran), `user_quota` y `daily_usage` > 30 días, `demo_sessions` y `signup_attempts` > 24 h, y fotos > 30 días (objeto y fila, hasta 1000 por corrida). Responde solo conteos. Lo llama el workflow diario | H3d |
 | `POST /api/admin/users` | Sesión + fila en `app_admins` + JSON same-origin | Buscar una cuenta por correo exacto (solo estado: activa o bloqueada, y fecha de alta) y bloquearla, desbloquearla o borrarla (borrar pide el correo dos veces). No actúa sobre la propia cuenta. Cada cambio queda en `admin_audit`. Las métricas las lee el navegador con `rpc('admin_metrics')`, sin ruta de servidor (§11). Los topes se leen de `app_settings`; `PATCH /api/admin/settings` para editarlos llega en H2c·4 | H1 |
 | `GET /api/health` | Público | `select 1` a Postgres con `@aws-amplifygen3/db-js` (relay, sin Data API) → 200 / 503. Sin datos de usuario | H0 |
 
@@ -155,7 +158,9 @@ Cliente (`lib/photos/recode.ts`): `createImageBitmap` (respeta la orientación) 
 | Cómputo agotado (builds incluidos) | Static-first, deploys agrupados, cero deploys durante la evaluación salvo correcciones |
 | Gasto de Bedrock por abuso del demo | Topes del §6 + alerta de AWS Budgets en 5 USD |
 
-**Push diario (extra de H3):** el mismo workflow, después del health check, llama `POST /api/push/daily` con `CRON_TOKEN` (secreto de GitHub y variable de Amplify). Corre una vez al día a las 8:00 de Ciudad de México: una sola hora para todos en el MVP. Así se despierta el backend una sola vez al día. GitHub puede retrasar los cron cuando hay carga, y para un resumen diario eso es aceptable. La tarjeta del push se arma en código (sin Bedrock), así que no cuesta tokens.
+**Purga diaria (H3d):** el mismo workflow, después del health check, llama `POST /api/cron/daily` con `CRON_TOKEN` (secreto de GitHub y secreto de Amplify con el mismo valor). Sin `CRON_TOKEN` el paso se salta y la ruta no existe.
+
+**Push diario (extra de H3, H3f):** el mismo workflow, después de la purga, llamará `POST /api/push/daily` con `CRON_TOKEN` (secreto de GitHub y variable de Amplify). Corre una vez al día a las 8:00 de Ciudad de México: una sola hora para todos en el MVP. Así se despierta el backend una sola vez al día. GitHub puede retrasar los cron cuando hay carga, y para un resumen diario eso es aceptable. La tarjeta del push se arma en código (sin Bedrock), así que no cuesta tokens.
 
 **Por verificar en H0–H1** (registrar el resultado en `DECISIONS.md`; lo resuelto en H0 está en la entrada "H0: esqueleto"): que el ping por la Data API cuente como "uso" para la pausa por inactividad; el SDK y adaptador recomendados por el skill para Next.js en Gen 3; el ID exacto del modelo que acepta la integración; que el Web Share Target funcione en el hosting de Gen 3; si el Better Auth administrado permite el plugin de captcha y el envío de correos.
 
@@ -194,20 +199,20 @@ Cliente (`lib/photos/recode.ts`): `createImageBitmap` (respeta la orientación) 
 
 ## 12. Aprendizaje adaptativo ("Lo que aprendí de ti")
 
-**Principio:** el código aprende (contadores y medianas con pruebas), el modelo solo redacta la frase. No se entrena ningún modelo ni cuesta tokens extra.
+**Principio:** el código aprende (contadores y medianas con pruebas, `lib/learning.ts`), el modelo no lo ve ni lo escribe. No se entrena ningún modelo ni cuesta tokens.
 
-| Aprendizaje | Señal (`interaction_events`) | Cálculo | Efecto (solo si el usuario acepta) |
+| Aprendizaje | Señal | Cálculo | Efecto |
 |---|---|---|---|
-| `push_hour` | `app_open`, `capture` | Hora mediana de los últimos 14 días | Mueve la tarjeta del día |
-| `hint_weights` | `hint_accepted` / `hint_dismissed` por tipo | (aceptadas + 1) / (mostradas + 2) | Ordena qué pregunta proactiva se elige. 3 rechazos seguidos de un tipo → baja prioridad |
-| `step_minutes` | `breakdown_requested` repetido, `breakdown_first_step_only` | Si ≥ 50 % de los desgloses se quedan en el primer paso → 5 → 3 min | Pasos por defecto más cortos |
-| `meal_times` | `meal_logged` | Horas medianas por franja | `meal_gap` a su hora y no a las 5 h fijas |
-| `followup_hours` por contacto | `followup_replied` | Mediana de horas hasta la respuesta | Umbral de seguimiento por contacto |
+| `push_hour` | `app_open`, `capture` (14 días) | Hora mediana local | Propuesta: mover la tarjeta del día. Solo se propone con `push_enabled` (push es H3f) |
+| `hint_weights` | `hint_shown`, `hint_accepted`, `hint_dismissed` por tipo | (aceptadas + 1) / (mostradas + 2). Un "aceptada" o "Ahora no" solo cuenta si antes hubo un `hint_shown` de ese tipo. 3 "Ahora no" seguidos → 0 | Directo: ordena las pistas flexibles (`followup_due`, `restock`, `chore_due`, `idea_review`). Las de hora fija (`meal_gap`, `schedule_clash`, `payment_due`, `school_prep`) siempre van primero |
+| `step_minutes` | `breakdown_requested`, `breakdown_first_step_only` | Si ≥ 50 % de los desgloses se quedaron en el primer paso → 3 | Propuesta: `/api/breakdown` (y el demo) topan cada paso a 3 min en vez de 5 |
+| `meal_times` | `meal_logged` | Hora mediana por franja (desayuno 5–11, comida 11–17, cena 17–23), redondeada a 15 min | Propuesta: `meal_gap` también sale 60 min después de la hora habitual si esa comida no está anotada; su "¿Por qué?" lo dice |
+| `followup_hours` | `followups.done_at` (lo pone el código al marcar un seguimiento como hecho) | Mediana de horas de `created_at` a `done_at` por contacto, con ≥ 3 respuestas; máximo 8 contactos | Directo: `next_check_at` de ese contacto usa sus horas en vez de `profile_rules.followup_hours` |
 
-- **Señales del navegador:** `hint_accepted` y `hint_dismissed` los declara el cliente; al aprender solo cuentan si antes hubo un `hint_shown` del mismo tipo.
-- **Mínimo de evidencia:** 5 eventos en al menos 7 días. Antes de eso no se propone nada.
-- **Se calcula** al abrir la app (como mucho una vez al día por usuario) y en el job diario para quien tenga push.
-- **Se guarda** en el doc `learned` (lo escribe solo el servidor; el modelo no puede tocarlo).
+- **Mínimo de evidencia:** 5 eventos repartidos en al menos 7 días (de la primera a la última fecha). Antes de eso no se propone nada.
+- **Se calcula** con el `app_open` de `POST /api/events`, máximo una vez al día por usuario (`learned.computed_on`, fecha local), leyendo como el usuario sus eventos de 30 días y escribiendo `learned` con `writeDoc`. Un doc `learned` que no pase el esquema se vuelve a empezar. El demo lo calcula en el navegador con el mismo código sobre los eventos del seed. `learned` no cuenta como "uso" para el reinicio sin culpa (`isAway`).
+- **Estados:** lo que cambia algo visible nace `proposed` y pasa a `active` solo con el "Sí" (tarjeta "Algo que noté" bajo la caja de captura, una propuesta a la vez, o Mi memoria). Uno activo conserva su valor. Una propuesta sin evidencia se va. "Ahora no" y **Olvidar** dejan `forgotten` sin valor ni evidencia y no se recalcula en 14 días. **Reiniciar** hace lo mismo y además guarda `since`: se vuelve a aprender solo con lo que pase después.
+- **Se guarda** en el doc `learned` (fuera de la lista blanca de `apply_turn`).
 - **No se aprende:** ánimo, salud, patrones de uso del modo niebla (con el modo activo no se registra ningún evento), contenido de capturas ni nada que permita inferir una condición.
 
 ## 13. Casa, hijos y escuela (F5)

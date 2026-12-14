@@ -4,6 +4,7 @@ import { runBreakdown } from "@/lib/ai/bedrock";
 import { breakDownMessage } from "@/lib/ai/break-down";
 import { fitSteps, STEP_MINUTES } from "@/lib/breakdown";
 import { demoCookie, readSession } from "@/lib/demo/session";
+import { SHORT_STEP_MINUTES } from "@/lib/learning";
 import { answer, crossSite, readJson } from "@/lib/http/json-request";
 import { log } from "@/lib/log";
 import { takeDemoTurn } from "@/lib/quota";
@@ -20,6 +21,8 @@ const demoBreakdownInput = z.strictObject({
   title: z.string().trim().min(1).max(120),
   free_minutes: z.number().int().min(0).max(MAX_FREE_MINUTES),
   locale: z.enum(routing.locales),
+  // Shorter steps, when Alex's learned step_minutes is in use in the browser.
+  step_minutes: z.union([z.literal(SHORT_STEP_MINUTES), z.literal(STEP_MINUTES)]).optional(),
 });
 
 const scripted = (reason: string) => {
@@ -40,7 +43,7 @@ export async function POST(request: Request): Promise<Response> {
 
   const parsed = demoBreakdownInput.safeParse(await readJson(request, MAX_BODY_BYTES));
   if (!parsed.success) return answer(400, { error: "invalid_input" });
-  const { title, free_minutes: free, locale } = parsed.data;
+  const { title, free_minutes: free, locale, step_minutes: stepMinutes = STEP_MINUTES } = parsed.data;
   const at = new Date();
   const started = Date.now();
 
@@ -52,10 +55,10 @@ export async function POST(request: Request): Promise<Response> {
     return scripted("unavailable");
   }
 
-  const model = await runBreakdown(breakDownMessage(title, { locale, free_minutes: free, step_minutes: STEP_MINUTES }));
+  const model = await runBreakdown(breakDownMessage(title, { locale, free_minutes: free, step_minutes: stepMinutes }));
   if (!model.ok) return scripted(`model_${model.reason}`);
 
-  const { steps, fits } = fitSteps(model.output.steps, free);
+  const { steps, fits } = fitSteps(model.output.steps, free, stepMinutes);
   log.info("demo.breakdown", { fits, ms: Date.now() - started });
   return answer(200, { mode: "ai", steps, fits, free_minutes: free });
 }

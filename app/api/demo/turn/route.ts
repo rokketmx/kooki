@@ -12,6 +12,7 @@ import { cleanJpeg, decodePhoto, MAX_PHOTO_BASE64 } from "@/lib/photos/jpeg";
 import { turnContext } from "@/lib/proactive";
 import { takeDemoTurn } from "@/lib/quota";
 import { applyUpdates, cleanReply, deadlinesFor } from "@/lib/turn-result";
+import { followupHoursFor } from "@/lib/learning";
 
 // A demo turn (ARCHITECTURE §6): the same model call and checks as POST /api/turn, on the documents of
 // Alex that the browser keeps. Nothing is written anywhere and no photo is kept: the answer carries the
@@ -84,6 +85,7 @@ export async function POST(request: Request): Promise<Response> {
     source: photo ? "photo" : "text",
     profile,
     familyIds: new Set((docs.family?.members ?? []).map((member) => member.id)),
+    followupHours: followupHoursFor(docs.learned),
   };
   const model = await runTurn(turnMessage(docs, context, input), photo);
   if (!model.ok) return scripted(`model_${model.reason}`);

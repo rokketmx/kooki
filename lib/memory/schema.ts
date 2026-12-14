@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { routing } from "@/i18n/routing";
+import { HINT_TYPES } from "@/lib/hint-types";
 import { EDITABLE, MEMORY_DOCS, type ItemDoc, type MemoryDoc } from "./docs";
 import { DAY_START_HOURS, FOCUS, OVERWHELM } from "./profile";
 
@@ -146,6 +147,8 @@ const followups = z.strictObject({
       status: z.enum(["pending_send", "waiting_reply", "done"]),
       created_at: instant,
       next_check_at: instant,
+      // When it was marked done, set by the code (lib/memory/apply.ts): what followup_hours learns from.
+      done_at: instant.optional(),
     }),
   ),
 });
@@ -207,19 +210,40 @@ const parkingLot = z.strictObject({
   ideas: list(z.strictObject({ id, text: text(280), created_at: instant, review_on: day })),
 });
 
+// "Lo que aprendí de ti" (lib/learning.ts). Only server code (or the demo, in the browser) computes it;
+// the model never writes it. A forgotten item keeps no value; `since` marks a reset: what came before
+// it isn't learned from again. `computed_on` (the person's local date) keeps it to one run a day.
+const LEARNED_STATUS = z.enum(["proposed", "active", "forgotten"]);
+const learnedBase = {
+  id,
+  status: LEARNED_STATUS,
+  evidence: z.record(z.string().max(30), z.number()),
+  updated_at: instant.optional(),
+  since: instant.optional(),
+};
+export const MEAL_SLOTS = ["breakfast", "lunch", "dinner"] as const;
+const learnedItem = z.discriminatedUnion("key", [
+  z.strictObject({ ...learnedBase, key: z.literal("push_hour"), value: z.number().int().min(0).max(23).nullable() }),
+  z.strictObject({ ...learnedBase, key: z.literal("hint_weights"), value: z.partialRecord(z.enum(HINT_TYPES), z.number().min(0).max(1)).nullable() }),
+  z.strictObject({ ...learnedBase, key: z.literal("step_minutes"), value: z.number().int().min(1).max(5).nullable() }),
+  z.strictObject({ ...learnedBase, key: z.literal("meal_times"), value: z.partialRecord(z.enum(MEAL_SLOTS), clock).nullable() }),
+  z.strictObject({
+    ...learnedBase,
+    key: z.literal("followup_hours"),
+    // At most the 8 contacts lib/learning.ts keeps.
+    value: z
+      .record(text(60), z.number().int().min(1).max(336))
+      .refine((value) => Object.keys(value).length <= 8)
+      .nullable(),
+  }),
+]);
 const learned = z.strictObject({
+  // One item per kind of learning.
   items: z
-    .array(
-      z.strictObject({
-        id,
-        key: z.enum(["push_hour", "hint_weights", "step_minutes", "meal_times", "followup_hours"]),
-        value: z.json(),
-        status: z.enum(["proposed", "active", "forgotten"]),
-        evidence: z.record(z.string().max(30), z.number()),
-        updated_at: instant.optional(),
-      }),
-    )
-    .max(10),
+    .array(learnedItem)
+    .max(10)
+    .refine((items) => new Set(items.map((item) => item.key)).size === items.length),
+  computed_on: day.optional(),
 });
 
 export const DOC_SCHEMAS = {

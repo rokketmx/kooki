@@ -74,6 +74,18 @@ describe("POST /api/breakdown", () => {
     expect(recordEvents).toHaveBeenCalledWith("u1", [{ type: "breakdown_requested" }]);
   });
 
+  it("makes the steps shorter once the person said yes to it (learned step_minutes)", async () => {
+    const learned = (status: string) => ({
+      doc: "learned",
+      content: { items: [{ id: "3a1f6c2e-8b4d-4e7a-9c15-2f6d8e0b4a71", key: "step_minutes", value: 3, status, evidence: {} }] },
+    });
+    rows.push(learned("proposed"));
+    expect((await (await breakdown({ title: "x" })).json()).steps.map((s: { minutes: number }) => s.minutes)).toEqual([3, 5, 5]);
+    rows[2] = learned("active");
+    expect((await (await breakdown({ title: "x" })).json()).steps.map((s: { minutes: number }) => s.minutes)).toEqual([3, 3, 3]);
+    expect(runBreakdown.mock.calls[1][0]).toContain('"step_minutes":3');
+  });
+
   it("spends a turn of the account's and the global cap", async () => {
     takeTurn.mockResolvedValue(false);
     expect((await breakdown({ title: "x" })).status).toBe(429);

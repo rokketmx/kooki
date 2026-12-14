@@ -24,7 +24,8 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const docs = await loadConsentedDocs(user.db);
     if (!docs) return answer(403, { error: "consent_required" });
-    const { data, error } = await user.db.from("memory_docs").select("updated_at");
+    // learned is rewritten when kooki opens (lib/learned-store.ts): it says nothing about being away.
+    const { data, error } = await user.db.from("memory_docs").select("updated_at").neq("doc", "learned");
     if (error) throw new Error(error.code ?? "read_failed");
     if (!isAway(((data ?? []) as { updated_at: string }[]).map((row) => row.updated_at), at)) {
       return answer(200, { away: false, archived: 0 });
