@@ -6,6 +6,7 @@ import { useRouter } from "@/i18n/navigation";
 import { backend } from "@/lib/backend/browser";
 import { DAY_START_HOURS, FOCUS, OVERWHELM, type Focus, type Overwhelm } from "@/lib/memory/profile";
 import { useSignedIn } from "../auth/useSignedIn";
+import { DailyPushSetting } from "../push/DailyPushSetting";
 
 type Answers = { name: string; focus: Focus[]; dayStart: number | null; overwhelm: Overwhelm | null };
 type State = { status: "loading" } | { status: "unavailable" } | { status: "ready"; answers: Answers };
@@ -23,7 +24,7 @@ function answersFrom(content: unknown): Answers {
   };
 }
 
-// USER-FLOWS F: change the onboarding answers, and delete the account.
+// USER-FLOWS F: change the onboarding answers, turn the daily push on or off, and delete the account.
 export function Settings() {
   const t = useTranslations("Settings");
   const tOnboarding = useTranslations("Onboarding");
@@ -168,6 +169,7 @@ export function Settings() {
         </button>
       </form>
 
+      <DailyPushSetting />
       <DeleteAccount />
     </div>
   );

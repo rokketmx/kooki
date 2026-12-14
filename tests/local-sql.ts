@@ -61,3 +61,10 @@ export function ageMemory(userId: string, days: number): void {
   if (!Number.isInteger(days)) throw new Error("unexpected days");
   localSql(`update public.memory_docs set updated_at = now() - interval '${days} days' where user_id = '${safeId(userId)}'`);
 }
+
+export function seedPushSubscription(userId: string): void {
+  localSql(
+    `insert into public.push_subscriptions (endpoint, user_id, p256dh, auth, locale)
+     values ('https://fcm.googleapis.com/fcm/send/rls-${safeId(userId)}', '${safeId(userId)}', 'p', 'a', 'es')`,
+  );
+}

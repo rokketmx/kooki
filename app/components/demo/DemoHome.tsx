@@ -47,21 +47,8 @@ export function DemoHome() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <p className="rounded-xl border p-4 text-lg">{t("notice")}</p>
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={() => void reset()} aria-busy={busy} className="rounded-xl border px-5 py-3 text-lg aria-busy:opacity-80">
-            {t("reset")}
-          </button>
-          <Link href="/signup" className="min-h-11 py-2 text-lg underline">
-            {t("createAccount")}
-          </Link>
-        </div>
-        <p role="status" aria-live="polite" className="min-h-6 text-base">
-          {notice}
-        </p>
-      </div>
+    <div className="flex flex-col gap-4 sm:gap-6">
+      <p className="rounded-xl border p-3 text-base sm:p-4 sm:text-lg">{t("notice")}</p>
       <Capture
         focus={["kids_school"]}
         send={send}
@@ -79,6 +66,20 @@ export function DemoHome() {
         onMemoryChanged={() => setRound((n) => n + 1)}
         breakDown={breakDown}
       />
+      {/* Under the box, so on a small phone the box is on the first screen. */}
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" onClick={() => void reset()} aria-busy={busy} className="rounded-xl border px-5 py-3 text-lg aria-busy:opacity-80">
+            {t("reset")}
+          </button>
+          <Link href="/signup" className="min-h-11 py-2 text-lg underline">
+            {t("createAccount")}
+          </Link>
+        </div>
+        <p role="status" aria-live="polite" className="text-base empty:hidden">
+          {notice}
+        </p>
+      </div>
       {!captured && <LearnedCard key={`learned-${resets}`} source={source} onChanged={() => setRound((n) => n + 1)} />}
       <FogToggle key={`fog-${round}`} source={source} onChanged={() => setRound((n) => n + 1)} />
       <TodayCard key={`today-${round}`} source={source} />

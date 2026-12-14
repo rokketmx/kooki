@@ -13,8 +13,8 @@ Navegador (PWA, Next.js)
         ├─ Better Auth (sesión) ──► Data API / Postgres con RLS (memory_docs, archive_docs, …)
         ├─ Integración Bedrock ──► Amazon Nova 2 Lite (Converse, herramienta forzada)
         └─ Integración S3 ──► bucket privado kooki-photos (lifecycle 30 días)
-GitHub Actions: ci.yml (verificación + gitleaks) · keepalive.yml (diario → /api/health y, con `CRON_TOKEN`, /api/cron/daily; /api/push/daily llega con H3f)
-Service Worker: caché de la última vista, share target y recepción de Web Push
+GitHub Actions: ci.yml (verificación + gitleaks) · keepalive.yml (diario → /api/health y, con `CRON_TOKEN`, /api/cron/daily y /api/push/daily)
+Service Worker (`public/sw.js`): caché de páginas (red primero) y de `/_next/static`, nunca `/api` ni otro origen; recibe el Web Push. Manifest (`app/manifest.ts`): entradas `/start` (atajo `?capture=1`) y `/share` (share target GET)
 ```
 
 ## 2. Configuración de Amplify (`amplify.jsonc`)
@@ -85,8 +85,10 @@ create table public.memory_docs (
 --   RLS sin grants ni políticas: solo el servidor (db-js, `lib/quota.ts`) toma un turno con un único
 --   `insert … on conflict … where turns < tope returning`, así dos turnos simultáneos no pasan el tope.
 -- Bloqueo de cuentas: `banUser` / `unbanUser` del admin del backend (sin tabla propia).
--- push_subscriptions: user_id, endpoint, keys (p256dh, auth), created_at; política "own rows".
---   El envío diario lo hace el servidor con su propio rol, nunca el cliente.
+-- push_subscriptions (20261213190000): endpoint (pk), user_id (cascade), p256dh, auth, locale, created_at.
+--   RLS sin grants ni políticas: solo el servidor (db-js, `lib/push/store.ts`) guarda, borra y lee para el
+--   envío diario. Máximo 5 dispositivos por cuenta. El endpoint debe ser de un servicio de push conocido
+--   (FCM, Mozilla, Apple, WNS: `lib/push/subscription.ts`), para que el job diario no llame otro host.
 -- heartbeat: función `ping()` con execute para anon, la usa /api/health
 ```
 
@@ -110,9 +112,9 @@ La columna **Hito** dice cuándo existe cada ruta: las marcadas solo H3 (sin sub
 | `POST /api/memory/archive/:id/restore` · `DELETE /api/memory/archive/:id` | Sesión + same-origin (`Sec-Fetch-Site`) | "Mi memoria" → Archivado: devolver el item a su lista (`restoreItem` de `lib/memory/archive.ts` + `DOC_SCHEMAS` + `writeDoc`; idempotente; luego borra la fila) o borrarlo para siempre. La lista la lee el navegador por la Data API (RLS) | H2 |
 | `POST /api/memory/recurring/:id` | Sesión + same-origin (`Sec-Fetch-Site`) | Confirmar con un toque un recurrente que el modelo dejó en `proposed` (I2): pasa a `active` con `confirmWeekly` + `DOC_SCHEMAS` + `writeDoc`; idempotente. Descartarlo es el `DELETE` de arriba | H3a |
 | `PATCH /api/memory/profile_rules` | Sesión + JSON same-origin | Ajustes: cambiar las respuestas B1 y B3–B5 del onboarding (no toca `consents`). Desde H3c también `low_energy`, del interruptor de modo niebla | H1 |
-| `POST /api/push/subscribe` · `DELETE /api/push/subscribe` | Sesión | Guarda o borra la suscripción Web Push (opt-in con un toque) | H3 |
-| `POST /api/push/daily` | Header `Authorization: Bearer $CRON_TOKEN` | Calcula la Now Card de cada usuario suscrito y manda 1 push. Lo llama solo el workflow diario | H3 |
-| `DELETE /api/account` | Sesión + JSON same-origin + `{"confirm":"delete-my-account"}` | Borra la cuenta con `deleteUser` del admin del backend; las filas se van por `on delete cascade` (toda tabla nueva con `user_id` debe declararlo). La UI pide escribir BORRAR/DELETE. Antes borra sus fotos de S3 (`deleteUserPhotos`); si falla, 503 y la cuenta se queda. El borrado del admin hace lo mismo. Push se agrega en H3 | H1 |
+| `POST /api/push/subscribe` · `DELETE /api/push/subscribe` | Sesión + JSON same-origin + ambos consentimientos (POST) | Guarda o borra la suscripción Web Push de este dispositivo (opt-in con un toque en la oferta E3 o en Ajustes) | H3f |
+| `POST /api/push/daily` | Header `Authorization: Bearer $CRON_TOKEN` | Manda 1 push a cada dispositivo suscrito: "Tu tarjeta de hoy está lista" en su idioma, que abre `/start?from=push`. Sin contenido de la memoria. Borra las suscripciones que el servicio da por muertas (404/410). Sin llaves VAPID responde `configured: false`. Lo llama solo el workflow diario | H3f |
+| `DELETE /api/account` | Sesión + JSON same-origin + `{"confirm":"delete-my-account"}` | Borra la cuenta con `deleteUser` del admin del backend; las filas se van por `on delete cascade` (toda tabla nueva con `user_id` debe declararlo). La UI pide escribir BORRAR/DELETE. Antes borra sus fotos de S3 (`deleteUserPhotos`); si falla, 503 y la cuenta se queda. El borrado del admin hace lo mismo. Las suscripciones de push se van por cascada | H1 |
 | `POST /api/auth/sign-up` | Turnstile + tope por IP | Única vía para crear cuentas (el backend tiene el registro cerrado). Responde 201 también si el correo ya existe | H1 |
 | `POST /api/onboarding` | Sesión + JSON same-origin (`Sec-Fetch-Site`) | B1 y B3–B5 en `profile_rules` (como el usuario, con versión); después B2 y B6 en `consents` (servidor, con `now()`). Sin una fila en `consents` con la versión vigente del aviso no se puede capturar | H1 |
 | `POST /api/events` | Sesión y consentimiento, mismo origen, JSON | Un evento del navegador: `app_open`, o `hint_accepted`/`hint_dismissed` con su `hint`. Lo demás lo registra el servidor. Responde 200 aunque el tope lo descarte. Con `app_open` además recalcula `learned` (máximo una vez al día, `lib/learned-store.ts`) y responde `learned: true` si lo hizo, para que la pantalla lea la propuesta nueva | H3b · H3d |
@@ -160,7 +162,7 @@ Cliente (`lib/photos/recode.ts`): `createImageBitmap` (respeta la orientación) 
 
 **Purga diaria (H3d):** el mismo workflow, después del health check, llama `POST /api/cron/daily` con `CRON_TOKEN` (secreto de GitHub y secreto de Amplify con el mismo valor). Sin `CRON_TOKEN` el paso se salta y la ruta no existe.
 
-**Push diario (extra de H3, H3f):** el mismo workflow, después de la purga, llamará `POST /api/push/daily` con `CRON_TOKEN` (secreto de GitHub y variable de Amplify). Corre una vez al día a las 8:00 de Ciudad de México: una sola hora para todos en el MVP. Así se despierta el backend una sola vez al día. GitHub puede retrasar los cron cuando hay carga, y para un resumen diario eso es aceptable. La tarjeta del push se arma en código (sin Bedrock), así que no cuesta tokens.
+**Push diario (H3f):** el mismo workflow, después de la purga, llama `POST /api/push/daily` con `CRON_TOKEN`, sin reintento (un segundo intento tras un envío parcial notificaría dos veces). Corre una vez al día a las 8:17 de Ciudad de México: una sola hora para todos en el MVP. Así se despierta el backend una sola vez al día. GitHub puede retrasar los cron cuando hay carga, y para un resumen diario eso es aceptable. El texto es fijo (ver DECISIONS 13 dic): no lee la memoria ni llama a Bedrock. Llaves: `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` y `VAPID_SUBJECT` en Amplify.
 
 **Por verificar en H0–H1** (registrar el resultado en `DECISIONS.md`; lo resuelto en H0 está en la entrada "H0: esqueleto"): que el ping por la Data API cuente como "uso" para la pausa por inactividad; el SDK y adaptador recomendados por el skill para Next.js en Gen 3; el ID exacto del modelo que acepta la integración; que el Web Share Target funcione en el hosting de Gen 3; si el Better Auth administrado permite el plugin de captcha y el envío de correos.
 
@@ -203,7 +205,7 @@ Cliente (`lib/photos/recode.ts`): `createImageBitmap` (respeta la orientación) 
 
 | Aprendizaje | Señal | Cálculo | Efecto |
 |---|---|---|---|
-| `push_hour` | `app_open`, `capture` (14 días) | Hora mediana local | Propuesta: mover la tarjeta del día. Solo se propone con `push_enabled` (push es H3f) |
+| `push_hour` | `app_open`, `capture` (14 días) | Hora mediana local | Propuesta: mover la tarjeta del día. Solo se propone con `push_enabled`, que sigue en `false`: el push sale a una sola hora para todos (DECISIONS 13 dic) |
 | `hint_weights` | `hint_shown`, `hint_accepted`, `hint_dismissed` por tipo | (aceptadas + 1) / (mostradas + 2). Un "aceptada" o "Ahora no" solo cuenta si antes hubo un `hint_shown` de ese tipo. 3 "Ahora no" seguidos → 0 | Directo: ordena las pistas flexibles (`followup_due`, `restock`, `chore_due`, `idea_review`). Las de hora fija (`meal_gap`, `schedule_clash`, `payment_due`, `school_prep`) siempre van primero |
 | `step_minutes` | `breakdown_requested`, `breakdown_first_step_only` | Si ≥ 50 % de los desgloses se quedaron en el primer paso → 3 | Propuesta: `/api/breakdown` (y el demo) topan cada paso a 3 min en vez de 5 |
 | `meal_times` | `meal_logged` | Hora mediana por franja (desayuno 5–11, comida 11–17, cena 17–23), redondeada a 15 min | Propuesta: `meal_gap` también sale 60 min después de la hora habitual si esa comida no está anotada; su "¿Por qué?" lo dice |

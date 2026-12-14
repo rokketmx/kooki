@@ -13,7 +13,7 @@ import { DOC_SCHEMAS, text, type DocData } from "./schema";
 export type ApplyContext = {
   at: Date;
   now: LocalNow;
-  source: "text" | "voice" | "photo";
+  source: "text" | "voice" | "photo" | "shared";
   // The stored photo of this turn, if any: set by the server, never by the model.
   photoKey?: string;
   profile: DocData["profile_rules"];

@@ -6,9 +6,9 @@ import { log } from "@/lib/log";
 import { loadConsentedDocs } from "@/lib/turn";
 import { HINT_TYPES } from "@/lib/hint-types";
 
-// The events the browser may report for "Lo que aprendí de ti" (ARCHITECTURE §12): opening kooki and
-// taking a hint up or turning it down; the rest come from the server's own routes. Only the kind and the
-// time are kept, never content. Same-origin JSON only. recordEvents keeps nothing without both
+// The events the browser may report for "Lo que aprendí de ti" (ARCHITECTURE §12): opening kooki,
+// opening it from the daily push, and taking a hint up or turning it down; the rest come from the
+// server's own routes. Only the kind and the time are kept, never content. Same-origin JSON only. recordEvents keeps nothing without both
 // consents, and takes one statement either way: a script past the cap costs a single short query.
 // A capped, refused or lost event still answers 200: the screen doesn't wait on it.
 // Opening kooki is also when "Lo que aprendí de ti" works itself out again, at most once a day
@@ -17,7 +17,7 @@ import { HINT_TYPES } from "@/lib/hint-types";
 export const dynamic = "force-dynamic";
 
 const eventInput = z.discriminatedUnion("type", [
-  z.strictObject({ type: z.literal("app_open") }),
+  z.strictObject({ type: z.enum(["app_open", "push_opened"]) }),
   z.strictObject({ type: z.enum(["hint_accepted", "hint_dismissed"]), hint: z.enum(HINT_TYPES) }),
 ]);
 
