@@ -55,6 +55,15 @@ describe("resolveDay", () => {
     expect(resolveDay(today, said)).toBe(date);
   });
 
+  it("finds the next day with that number, in the month that has it", () => {
+    expect(resolveDay(today, "day_9")).toBe("2026-12-09");
+    expect(resolveDay(today, "day_30")).toBe("2026-12-30");
+    expect(resolveDay(today, "day_5")).toBe("2027-01-05");
+    expect(resolveDay("2027-02-01", "day_30")).toBe("2027-03-30");
+    expect(resolveDay(today, "day_0")).toBeNull();
+    expect(resolveDay(today, "day_32")).toBeNull();
+  });
+
   it("picks the year itself: the coming one, or the one that just passed", () => {
     expect(resolveDay(today, "january_12")).toBe("2027-01-12");
     expect(resolveDay(today, "2026-01-12")).toBe("2027-01-12");

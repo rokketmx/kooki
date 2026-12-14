@@ -59,8 +59,14 @@ function monthDay(today: string, month: number, day: number): string | null {
   return dates.find((date) => daysBetween(today, date) >= -JUST_PASSED_DAYS) ?? null;
 }
 
+// The next date with that number, today included ("el 30" said on the 31st is next month's).
+function dayOfMonth(today: string, day: number): string | null {
+  if (day < 1 || day > 31) return null;
+  for (let date = today; ; date = addDays(date, 1)) if (Number(date.slice(8)) === day) return date;
+}
+
 // A day as the model copies it from what the person said: "today", "tomorrow", "friday" (the next one,
-// today included), "friday_next_week", "in_3_days" or "december_23". Null when it's none of them.
+// today included), "friday_next_week", "in_3_days" or "december_23"; "day_30" is what the code writes for "el 30" (lib/ai/apply-turn.ts). Null when it's none of them.
 // The model names the day and the code does the arithmetic, because the model gets it wrong. It still
 // writes some calendar dates as "2026-01-12": the month and day are the person's, the year is its guess.
 export function resolveDay(today: string, said: string): string | null {
@@ -69,6 +75,8 @@ export function resolveDay(today: string, said: string): string | null {
   if (word === "tomorrow") return addDays(today, 1);
   const inDays = /^in_(\d{1,2})_days?$/.exec(word);
   if (inDays) return addDays(today, Number(inDays[1]));
+  const number = /^day_(\d{1,2})$/.exec(word);
+  if (number) return dayOfMonth(today, Number(number[1]));
   const named = /^([a-z]+)_(\d{1,2})$/.exec(word);
   if (named) return monthDay(today, MONTHS.indexOf(named[1]) + 1, Number(named[2]));
   const numbers = /^\d{4}-(\d{2})-(\d{2})$/.exec(word);

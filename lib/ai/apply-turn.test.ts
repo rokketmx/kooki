@@ -51,6 +51,21 @@ describe("how it was said", () => {
     expect(settled({ ...call, data: { topic: "Call", day: "soon", start: "13:30" } }).doc).toBe("followups");
   });
 
+  it("takes the number the person said over a weekday they didn't", () => {
+    const day = (words: string, said = "thursday_next_week") =>
+      settled({ words, said_as: "still_to_do", doc: "calendar_context", op: "add", data: { title: "Junta", day: said } }).data?.day;
+    expect(day("el 30 junta con el contador a las 9")).toBe("day_30");
+    expect(day("meeting on the 30th at 9", "Wednesday")).toBe("day_30");
+    // Another day is named, it has its month, it isn't a day, or there are two.
+    expect(day("kermés el viernes, el pago es el 30", "friday")).toBe("friday");
+    expect(day("el 6 de enero es la rosca", "wednesday")).toBe("wednesday");
+    expect(day("the 3 kids have a game", "saturday")).toBe("saturday");
+    expect(day("del 28 al 30, o el 28 o el 30", "monday")).toBe("monday");
+    expect(day("el 99 algo", "monday")).toBe("monday");
+    // The model's own reading stays when it isn't a weekday.
+    expect(day("el 30 junta", "december_30")).toBe("december_30");
+  });
+
   it("names a new grocery after the person's words when the model gave it no name", () => {
     expect(settled({ words: "we're out of coffee", said_as: "still_to_do", doc: "groceries", op: "add" }).data).toEqual({ name: "we're out of coffee" });
     expect(settled({ words: "café", said_as: "still_to_do", doc: "groceries", op: "add", data: { name: "Café" } }).data).toEqual({ name: "Café" });

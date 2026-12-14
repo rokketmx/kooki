@@ -56,6 +56,19 @@ function followupStatus(saidAs: SaidAs | undefined, status: unknown): unknown {
   return saidAs === "already_done" && status !== "done" ? "waiting_reply" : status;
 }
 
+// "El 30 junta con el contador": the model sometimes turns the number into a weekday nobody said. When the
+// words have one bare day number and name no other day, that number is the day.
+const WEEKDAY = /^(?:mon|tues|wednes|thurs|fri|satur|sun)day(?:[_ ]next[_ ]week)?$/i;
+const NAMES_DAY =
+  /lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo|(?:mon|tues|wednes|thurs|fri|satur|sun)day|semana|week|hoy|today|tonight|ma[nñ]ana|tomorrow/i;
+const DAY_NUMBER = /(?<![\p{L}\d])(?:el\s+(\d{1,2})|the\s+(\d{1,2})(?:st|nd|rd|th))(?![\p{L}\d:%]|\s+(?:de|of)\s)/giu;
+function saidDay(day: unknown, words: string | undefined): unknown {
+  if (typeof day !== "string" || !words || !WEEKDAY.test(day.trim()) || NAMES_DAY.test(words)) return day;
+  const numbers = [...words.matchAll(DAY_NUMBER)].map((match) => match[1] ?? match[2]);
+  const said = `day_${numbers[0]}`;
+  return numbers.length === 1 && readableDay(said) ? said : day;
+}
+
 type Update = { doc: string; op: string; id?: string; words?: string; said_as?: SaidAs; data?: Record<string, unknown> };
 function settle({ said_as, ...update }: Update): Omit<Update, "said_as"> {
   const { doc, op } = update;
@@ -63,7 +76,8 @@ function settle({ said_as, ...update }: Update): Omit<Update, "said_as"> {
   const given = update.data ?? {};
   // What's still to do isn't bought, paid or finished.
   const data =
-    said_as === "still_to_do" ? Object.fromEntries(Object.entries(given).filter(([field]) => !DONE_FIELDS.includes(field))) : given;
+    said_as === "still_to_do" ? Object.fromEntries(Object.entries(given).filter(([field]) => !DONE_FIELDS.includes(field))) : { ...given };
+  if (data.day !== undefined) data.day = saidDay(data.day, update.words);
   if (doc === "household" && said_as === "already_done") return { ...update, data: { ...data, done_today: true } };
   // A new item the model left without a name keeps the person's words, instead of being dropped.
   if (doc === "groceries" && op === "add" && !data.name && update.words) return { ...update, data: { ...data, name: update.words.slice(0, 60) } };
