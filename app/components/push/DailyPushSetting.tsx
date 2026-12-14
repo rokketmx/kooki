@@ -1,8 +1,8 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
-import { currentSubscription, pushSupport, turnOff, turnOn, type PushSupport } from "./push";
+import { useEffect, useRef, useState } from "react";
+import { currentSubscription, pushSupport, stillOn, turnOff, turnOn, type PushSupport } from "./push";
 
 type State = { status: "loading" } | { status: "ready"; support: PushSupport; on: boolean };
 
@@ -20,17 +20,32 @@ export function DailyPushSetting() {
   const [state, setState] = useState<State>({ status: "loading" });
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const checking = useRef<Promise<void>>(Promise.resolve());
 
+  // What the browser knows shows at once; then the server says whether it has this device, and keeps this
+  // language for it.
   useEffect(() => {
-    void firstState().then(setState);
-  }, []);
+    let left = false;
+    checking.current = firstState().then(async (first) => {
+      if (left) return;
+      setState(first);
+      if (first.status !== "ready" || !first.on || (await stillOn(locale)) || left) return;
+      setState({ ...first, on: false });
+      setNotice(t("settings.lost"));
+    });
+    return () => {
+      left = true;
+    };
+  }, [locale, t]);
 
   if (state.status === "loading") return null;
 
   async function toggle(on: boolean) {
     if (busy) return;
     setBusy(true);
-    setNotice(null);
+    setNotice(on ? t("settings.working") : null);
+    // So the check can't put back what this tap turns off.
+    await checking.current;
     if (on) {
       const result = await turnOn(locale);
       if (result === "on") setState({ status: "ready", support: "ready", on: true });

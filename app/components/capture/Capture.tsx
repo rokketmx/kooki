@@ -9,6 +9,7 @@ import type { Focus } from "@/lib/memory/profile";
 import type { HintType } from "@/lib/hint-types";
 import { recodePhoto } from "@/lib/photos/recode";
 import type { Agenda, Deadline, Reply } from "@/lib/turn-result";
+import { useCarried } from "../carried";
 import type { MemorySource } from "../memory/source";
 import type { BreakDown } from "./Breakdown";
 import { useDictation } from "./dictation";
@@ -104,6 +105,13 @@ export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAn
     if (!words) return;
     setText([beforeVoice.current, words].filter(Boolean).join(" ").slice(0, MAX_INPUT));
     setFromVoice(true);
+  });
+
+  // Text on its way to kooki isn't handed over: it would come back as if it hadn't been sent.
+  useCarried("capture", text && !sending ? { text, fromShare, fromVoice } : null, (kept) => {
+    setText(kept.text);
+    setFromShare(kept.fromShare);
+    setFromVoice(kept.fromVoice);
   });
 
   function toggleDictation() {

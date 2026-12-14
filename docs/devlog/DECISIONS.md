@@ -210,3 +210,10 @@
 - **Protección en la app:** solo manda de 7:00 a 11:00 de Ciudad de México y una vez al día (`daily_usage`, scope `push`). Así, un reintento o una corrida tardía no molesta a nadie.
 - **Riesgo aceptado:** si el envío se corta a la mitad, ese día algunos no reciben la tarjeta. Es mejor que recibirla dos veces.
 - **Descartado:** Lambda con EventBridge Scheduler (más piezas para una sola llamada) y un servicio de cron externo (otro tercero con el token).
+
+## 2026-12-14 · Idioma a la vista, dictado y alta del push
+- **Problema:** Jaime usó kooki en Android y en PC y todo le salió en inglés, sin forma de cambiarlo: el idioma salía del navegador o de la URL. El dictado escucha en el idioma de la pantalla, así que su español se transcribió como si fuera inglés.
+- **Decisión:** el otro idioma está en el pie de todas las páginas, con su nombre en su propio idioma. Lo último que se usó en ese navegador manda sobre el idioma del navegador, también en `/`. El dictado dice en qué idioma escucha. **Descartado:** un selector aparte para el dictado (otra decisión para la persona) y detectar el idioma de la voz (la Web Speech API no lo hace).
+- **Lo escrito no se pierde:** cambiar de idioma abre la página de nuevo, así que el texto de la caja y las respuestas del onboarding pasan a la otra en memoria (`carried.ts`), sin guardarse. El consentimiento no pasa: se da otra vez, para el texto que se leyó. Una foto sin enviar sí se pierde.
+- **Push:** al abrir Ajustes, el navegador pregunta si el servidor tiene ese dispositivo en esa cuenta (`PATCH /api/push/subscribe`) y guarda el idioma en uso. Si no lo tiene, la pantalla dice "Apagada" y por qué; sin conexión vale lo que sabe el navegador. **Descartado:** volver a registrarlo en silencio, porque en un navegador con dos cuentas pasaba el aviso de una a otra sin un toque (hallazgo de `seguridad`).
+- **Primer intento de activar:** a Jaime le falló una vez y no quedó rastro en los logs. Ahora reintenta una vez desde cero; si vuelve a fallar, el navegador manda solo el paso y el tipo de error, de una lista fija. **Causa sin confirmar.**

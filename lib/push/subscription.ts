@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { routing } from "@/i18n/routing";
+import { PUSH_REASONS, PUSH_STEPS } from "./problem";
 
 // A browser's Web Push subscription as PushSubscription.toJSON() gives it (POST /api/push/subscribe).
 // The server will POST to the endpoint every day, so it must belong to a push service the browsers use:
@@ -28,5 +29,10 @@ export const subscriptionInput = z.strictObject({
 });
 
 export type SubscriptionInput = z.infer<typeof subscriptionInput>;
+
+// What stopped a device from turning the daily card on (POST /api/push/problem).
+export const problemInput = z.strictObject({ step: z.enum(PUSH_STEPS), reason: z.enum(PUSH_REASONS) });
+
+export const localeInput = z.strictObject({ endpoint: z.string().max(1000), locale: z.enum(routing.locales) });
 
 export const unsubscribeInput = z.strictObject({ endpoint: z.string().max(1000) });

@@ -65,7 +65,7 @@ Al terminar no hay tutorial: va directo a la primera captura con un placeholder 
 | C3 | Now Card: *"Mañana 9:00 · 10 min: enviar cotización a Clínica Sol"* | Now Card: *"Súper: café y leche anotados"* + *"Idea guardada para el sábado"* |
 | C4 | Toca **"¿Por qué?"** en la tarjeta → ve el dato que la generó | Toca **"Mi memoria"** → ve sus documentos y el JSON |
 
-**Con voz:** "Dictar" junto a Guardar, si el navegador lo ofrece. Lo que oye aparece en la caja, después de lo que ya había, y espera el **Guardar** de la persona; se detiene solo en una pausa o con "Detener". Mientras escucha dice que el navegador convierte la voz en texto y que kooki no recibe el audio. Se guarda con `source: voice`.
+**Con voz:** "Dictar" junto a Guardar, si el navegador lo ofrece. Lo que oye aparece en la caja, después de lo que ya había, y espera el **Guardar** de la persona; se detiene solo en una pausa o con "Detener". Escucha en el idioma de la pantalla y lo dice ("Te escucho en español…"). También dice que el navegador convierte la voz en texto y que kooki no recibe el audio. Se guarda con `source: voice`.
 
 Junto a "¿Por qué?" está **"Ahora no"**: quita la pregunta con un toque, sin confirmar, y el foco pasa a la tarjeta. Si en cambio captura algo con la pregunta en pantalla, cuenta como aceptada. Ambas cosas solo se anotan como tipo y hora (`interaction_events`), para "Lo que aprendí de ti"; el demo no anota nada.
 
@@ -106,6 +106,7 @@ Aceptación: de la primera captura a la Now Card, < 8 s con Bedrock; si falla, r
 | Exportar | Mi memoria → Exportar | JSON con todos sus docs, lo archivado y su registro de consentimiento |
 | Cambiar hora de arranque, foco o qué agobia | Ajustes → Guardar cambios | Efecto en la siguiente captura |
 | Activar calorías aproximadas (apagadas por defecto) o la tarjeta del día por notificación | Ajustes, un interruptor cada una | Efecto inmediato. Con calorías, cada comida nueva lleva *"Unas 640 kcal (estimación)"* en Mi memoria; al apagarlas dejan de verse |
+| Cambiar el idioma | Pie de todas las páginas: "English" o "Español" | La misma pantalla en el otro idioma, también para el dictado. kooki abre así la próxima vez en ese navegador. El aviso de la tarjeta del día cambia de idioma al abrir Ajustes |
 | Cerrar sesión | Pantalla principal | Si hay capturas en espera en el teléfono, avisa antes de borrarlas: **Quedarme** / **Cerrar sesión y borrarlas** |
 | Borrar cuenta | Ajustes → Borrar cuenta → escribir BORRAR (DELETE en inglés) | Filas, eventos, fotos y suscripción de push eliminadas (cascada), también lo que esperaba en el teléfono; sesión cerrada y vuelta a la landing |
 
