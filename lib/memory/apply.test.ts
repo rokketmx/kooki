@@ -160,6 +160,52 @@ describe("followups", () => {
   });
 });
 
+describe("a follow-up the person didn't name", () => {
+  const item = (n: number, topic: string, contact: string | null, status: "pending_send" | "waiting_reply") => ({
+    id: ID(n),
+    topic,
+    contact,
+    status,
+    created_at: "2026-12-08T15:00:00.000Z",
+    next_check_at: "2026-12-10T15:00:00.000Z",
+  });
+  const items = (content: unknown) => (content as DocData["followups"]).items.map(({ topic, status }) => [topic, status]);
+  const report = { items: [item(1, "Monthly report", null, "pending_send")] };
+
+  it("isn't changed: what they said becomes its own item", () => {
+    const { content } = apply("followups", report, [{ op: "update", id: ID(1), words: "I sent Carlos the proposal", data: { status: "waiting_reply" } }]);
+    expect(items(content)).toEqual([
+      ["Monthly report", "pending_send"],
+      ["I sent Carlos the proposal", "waiting_reply"],
+    ]);
+  });
+
+  it("is changed when their words name its topic or its contact, accents aside", () => {
+    const sent = apply("followups", report, [{ op: "update", id: ID(1), words: "ya mandé el reporte", data: { status: "waiting_reply" } }]);
+    expect(items(sent.content)).toEqual([["Monthly report", "waiting_reply"]]);
+    const clinic = { items: [item(1, "Cotización", "Clínica Norte", "pending_send")] };
+    expect(items(apply("followups", clinic, [{ op: "update", id: ID(1), words: "ya le mande a la clinica", data: { status: "waiting_reply" } }]).content)).toEqual([["Cotización", "waiting_reply"]]);
+  });
+
+  it("takes \"I already sent it\" for the only one still to send", () => {
+    const sent = (current: unknown) => items(apply("followups", current, [{ op: "update", id: ID(1), words: "ya se la mandé", data: { status: "waiting_reply" } }]).content);
+    expect(sent(report)).toEqual([["Monthly report", "waiting_reply"]]);
+    expect(sent({ items: [...report.items, item(2, "Contrato", null, "pending_send")] })).toEqual([
+      ["Monthly report", "pending_send"],
+      ["Contrato", "pending_send"],
+      ["ya se la mandé", "waiting_reply"],
+    ]);
+  });
+
+  it("takes an answer without a name only when one thing waits for it", () => {
+    const one = { items: [item(1, "Cotización", "Clínica Norte", "waiting_reply"), item(2, "Contrato", null, "pending_send")] };
+    const answered = [{ op: "update", id: ID(1), words: "ya me contestaron", data: { status: "done" } }];
+    expect(items(apply("followups", one, answered).content)).toEqual([["Cotización", "done"], ["Contrato", "pending_send"]]);
+    const two = { items: [...one.items.slice(0, 1), item(2, "Contrato", null, "waiting_reply")] };
+    expect(items(apply("followups", two, answered).content).slice(0, 2)).toEqual([["Cotización", "waiting_reply"], ["Contrato", "waiting_reply"]]);
+  });
+});
+
 describe("nutrition_log", () => {
   it("logs today's meal at the current time and drops kcal in meals mode", () => {
     const { content } = apply("nutrition_log", null, [{ op: "add", data: { label: "Chilaquiles", kcal_est: 640 } }]);

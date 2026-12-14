@@ -24,7 +24,7 @@ export type ApplyContext = {
 };
 
 type Docs = DocData;
-type Op = { op: "add" | "update" | "archive"; id?: string; data: Record<string, unknown> };
+type Op = { op: "add" | "update" | "archive"; id?: string; words?: string; data: Record<string, unknown> };
 
 const OPS = ["add", "update", "archive"] as const;
 const clock = z.iso.time({ precision: -1 });
@@ -131,14 +131,43 @@ const family: Handler<Docs["family"]> = (doc, op) => {
   return { members: doc.members.map((m) => (m.id === op.id ? { ...m, nickname } : m)) };
 };
 
+// Words that tell one follow-up from another: no accents, cut to a stem, without the ones any of them has
+// ("I already sent it to her", "ya me contestaron").
+const FILLER =
+  /^(?:the|and|for|her|him|his|she|they|them|their|our|with|from|about|this|that|have|has|already|just|got|back|still|today|yesterday|sen[dt]|repl\w+|answer\w*|wait\w*|con|por|del|los|las|les|una|uno|que|para|sobre|esta|este|eso|esa|hoy|ayer|sigo|todavia|mand\w+|envi\w+|contest\w+|respond\w+|respuesta|esper\w+)$/;
+const stems = (value: string) =>
+  (value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().match(/[\p{L}\d]{3,}/gu) ?? []).filter((word) => !FILLER.test(word)).map((word) => word.slice(0, 5));
+const shareWords = (a: string, b: string) => {
+  const known = new Set(stems(a));
+  return stems(b).some((word) => known.has(word));
+};
+
+// The model files "I sent Carlos the proposal" under the only report still to send, and the report is lost.
+// So an item only changes when the person's words name it. Without a name ("ya la mandé", "they said yes") it
+// has to be the only one that was waiting for that.
+type Followup = Docs["followups"]["items"][number];
+function namesItem(words: string, item: Followup, items: readonly Followup[], answered: boolean): boolean {
+  if (shareWords(words, `${item.topic} ${item.contact ?? ""}`)) return true;
+  if (!answered && stems(words).length > 0) return false;
+  const before = answered ? "waiting_reply" : "pending_send";
+  return item.status === before && items.filter((other) => other.status === before).length === 1;
+}
+
 const followups: Handler<Docs["followups"]> = (doc, op, { at, profile, followupHours }) => {
   if (op.op === "archive") return removeById(doc, "items", op.id);
   const data = followupData.safeParse(op.data);
   if (!data.success) return null;
-  const { topic, contact, status } = data.data;
+  const { contact, status } = data.data;
+  const { words } = op;
+  const current = op.op === "update" ? doc.items.find((item) => item.id === op.id) : undefined;
+  if (op.op === "update" && !current) return null;
+  const other = !!current && !!words && !namesItem(words, current, doc.items, status === "done");
+  // A new one is named by the model when that fits what the person said, otherwise by their words.
+  const named = data.data.topic && (!other || shareWords(words, data.data.topic)) ? data.data.topic : undefined;
+  const topic = named ?? (!current || other ? words : undefined);
   const checkAt = (who: string | null) =>
     new Date(at.getTime() + (followupHours?.(who) ?? profile.followup_hours) * 3_600_000).toISOString();
-  if (op.op === "add") {
+  if (!current || other) {
     if (!topic) return null;
     const who = contact ?? null;
     const next = status ?? "pending_send";
@@ -153,8 +182,6 @@ const followups: Handler<Docs["followups"]> = (doc, op, { at, profile, followupH
     };
     return { items: [...doc.items, item] };
   }
-  const current = doc.items.find((item) => item.id === op.id);
-  if (!current) return null;
   const who = contact === undefined ? current.contact : contact;
   const next = status ?? current.status;
   // Once it's sent, the wait for a reply starts now.
@@ -356,7 +383,7 @@ export function planUpdates(updates: readonly StateUpdate[]): { planned: Planned
       dropped++;
       continue;
     }
-    byDoc.set(doc, [...(byDoc.get(doc) ?? []), { op, id: op === "add" ? undefined : update.id, data: update.data ?? {} }]);
+    byDoc.set(doc, [...(byDoc.get(doc) ?? []), { op, id: op === "add" ? undefined : update.id, words: update.words, data: update.data ?? {} }]);
   }
   return { planned: [...byDoc].map(([doc, ops]) => ({ doc, ops })), dropped };
 }

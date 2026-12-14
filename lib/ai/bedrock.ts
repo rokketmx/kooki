@@ -18,8 +18,9 @@ import { PROMPT_VERSION, SYSTEM_PROMPT } from "./system-prompt";
 // doesn't fit the schema, the model gets one retry with the validation error; after that the caller
 // falls back.
 
-// Fixed. 8 updates plus a 400-character reply in Spanish fit; a cut-off answer counts as invalid.
-const TURN_MAX_TOKENS = 900;
+// Fixed. 8 updates with the person's words plus a 400-character reply in Spanish fit; a cut-off answer
+// counts as invalid.
+const TURN_MAX_TOKENS = 1_200;
 // 3 short steps.
 const BREAKDOWN_MAX_TOKENS = 300;
 const TIMEOUT_MS = 8_000;

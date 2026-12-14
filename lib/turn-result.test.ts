@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { clashKey } from "./clashes";
 import type { LoadedDocs } from "./memory/schema";
 import type { LocalNow } from "./time";
-import { agendaFor } from "./turn-result";
+import { agendaFor, cleanReply } from "./turn-result";
 
 const ID = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 // Wednesday 9 Dec 2026, 12:00.
@@ -60,5 +60,28 @@ describe("agendaFor", () => {
 
   it("is empty without a calendar", () => {
     expect(agendaFor({}, {}, NOW)).toEqual({ weekly: [], clashes: [], leave: null });
+  });
+});
+
+describe("cleanReply", () => {
+  const text = (value: string, said: string | null) => cleanReply({ text: value }, [], said).text;
+
+  it("drops a currency the person didn't write, and keeps the one they did", () => {
+    expect(text("Anotado: 80 euros para el miércoles", "cooperación de 80 para el miércoles")).toBe("Anotado: 80 para el miércoles");
+    expect(text("Noted: €80 and 20€", "80 and 20")).toBe("Noted: 80 and 20");
+    expect(text("Anotado: 80 pesos", "son 80 pesos")).toBe("Anotado: 80 pesos");
+    expect(text("Anotado: 500 pesos", "son $500")).toBe("Anotado: 500 pesos");
+    expect(text("Anotado: 500 euros", "son $500")).toBe("Anotado: 500");
+    expect(text("Noted: $80", "80")).toBe("Noted: $80");
+    expect(cleanReply({ text: "Ok", next_action: { title: "Pagar 80 EUR", minutes: 5 } }, [], "80").next_action).toEqual({ title: "Pagar 80", minutes: 5 });
+  });
+
+  it("touches no amount when there's no text to compare, and no word that isn't a currency", () => {
+    expect(text("Cuota de 80 euros", null)).toBe("Cuota de 80 euros");
+    expect(text("Anotado: 3 europeos y 2 librerías", "hola")).toBe("Anotado: 3 europeos y 2 librerías");
+  });
+
+  it("leaves the text empty when the model gave none, so the card says it", () => {
+    expect(text("", "pan")).toBe("");
   });
 });

@@ -70,13 +70,28 @@ export type Reply = {
 // is the code's, never the model's. Exclamation marks go too (calm tone, kooki's rules).
 const calm = (value: string) => value.replace(/[¡!]/g, "").trim();
 
-export function cleanReply(reply: ApplyTurnOutput["assistant_reply"], hints: readonly Hint[]): Reply {
+// A currency next to a number ("80 euros", "€80"). "$" stays: it's how the app writes every amount.
+const CURRENCY = /[€£]\s?(?=\d)|(?<=\d)\s?(?:[€£]|(?:euros?|eur|pounds?|libras?|gbp|dollars?|dólares?|usd|pesos?|mxn)(?![\p{L}\d]))/giu;
+
+// The model adds a currency nobody mentioned. Only one the person wrote stays; without words of theirs to
+// compare (a photo, a scripted reply) nothing is touched.
+function ownCurrency(value: string, said: string | null): string {
+  if (said === null) return value;
+  const words = said.toLocaleLowerCase();
+  // "$500" may come back as "500 pesos" or "500 dollars": that's the person's own "$".
+  const theirs = (match: string) => words.includes(match.trim().toLocaleLowerCase()) || (words.includes("$") && /peso|mxn|d[oó]l|usd/i.test(match));
+  return value.replace(CURRENCY, (match) => (theirs(match) ? match : ""));
+}
+
+// `said`: what the person wrote this turn, or null when there's a photo or nothing to compare.
+export function cleanReply(reply: ApplyTurnOutput["assistant_reply"], hints: readonly Hint[], said: string | null): Reply {
+  const clean = (value: string) => calm(ownCurrency(value, said));
   const hint = reply.hint_id ? (hints.find((h) => h.id === reply.hint_id) ?? null) : null;
-  const question = hint && reply.question ? calm(reply.question) : "";
+  const question = hint && reply.question ? clean(reply.question) : "";
   return {
-    text: calm(reply.text) || reply.text,
+    text: clean(reply.text) || reply.text,
     question: question || null,
-    next_action: reply.next_action ?? null,
+    next_action: reply.next_action ? { ...reply.next_action, title: ownCurrency(reply.next_action.title, said) } : null,
     hint: question ? hint : null,
   };
 }

@@ -40,7 +40,7 @@ export function NowCard({ reply, deadlines, agenda, freeMinutes, memory, onMemor
 
   return (
     <div ref={card} tabIndex={-1} className="flex flex-col gap-4 rounded-2xl border p-5">
-      <p className="text-lg">{reply.text}</p>
+      <p className="text-lg">{reply.text || t("noted")}</p>
       {reply.next_action && (
         <p className="text-lg font-semibold">
           {t("nextAction", { title: reply.next_action.title, minutes: reply.next_action.minutes })}
