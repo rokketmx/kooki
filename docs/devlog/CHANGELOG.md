@@ -41,6 +41,9 @@
 - H3c: "Hazlo más pequeño" (D3) bajo la acción de la Now Card: `POST /api/breakdown` (herramienta forzada `break_down`, 3 pasos topados a 5 min y recortados al tiempo libre con `fitSteps`; gasta un turno) y `POST /api/demo/breakdown` con pasos guionizados de respaldo (`public/demo/breakdown.json`). Cada paso con "Hecho"; eventos `breakdown_requested` y `breakdown_first_step_only` (lo manda la siguiente captura).
 - H3c: modo niebla (I8): interruptor en la pantalla principal (cuenta y demo) que guarda `low_energy`; tarjeta "Hoy, lo mínimo:", solo la pista `meal_gap`, regla del prompt `2026-12-13.1` (1 tarea de cuidado ≤ 5 min) y ningún evento registrado mientras está activo.
 - H3c: reinicio sin culpa (D6): tras 3 días sin cambios, `POST /api/restart` archiva (con copia) los seguimientos vencidos hace más de 3 días y la cuenta pregunta "¿Arrancamos hoy con una sola cosa?" una vez por ausencia; primer e2e de Mariana.
+- H3d: "Lo que aprendí de ti" (`lib/learning.ts`): `push_hour`, `hint_weights`, `step_minutes`, `meal_times` y `followup_hours` con conteos y medianas; mínimo 5 eventos en 7 días; se recalcula con el `app_open`, una vez al día.
+- H3d: tarjeta "Algo que noté" bajo la caja (una propuesta, Sí / Ahora no / ¿Por qué?; no sale en niebla ni tras una captura) y sección en Mi memoria con Olvidar y Reiniciar (`POST /api/learned/:id`).
+- H3d: purga diaria `POST /api/cron/daily` con `CRON_TOKEN` (eventos, topes y fotos > 30 días de todas las cuentas; sesiones demo y registros > 24 h), llamada por `keepalive.yml`.
 
 ### Changed
 - Tarjeta de consentimiento: menciona la agenda y que las fotos de comidas y circulares se borran a los 30 días. Prompt `2026-12-09.4`.
@@ -61,9 +64,13 @@
 - H3a: `lib/schedule.ts` expande la agenda de cualquier fecha (`eventsOn`); prompt `2026-12-10.1`.
 - H3b: "Ver foto" solo aparece mientras la foto existe (`PHOTO_KEEP_DAYS` en `lib/photos/retention.ts`) y `/api/photos/:id` rechaza las de más de 30 días.
 - H3b: `parseDocs` (`lib/memory/schema.ts`) valida la memoria para `/api/turn` y la tarjeta "Hoy"; las suites RLS corren en serie con `hookTimeout` de 30 s.
+- H3d: las pistas de hora fija van primero y las demás siguen `hint_weights`; pasos de 3 min con `step_minutes` aceptado; `meal_gap` una hora después de la comida habitual; espera de seguimientos por contacto; `followups.done_at`.
+- H3d: el demo calcula `learned` en el navegador desde 14 días de eventos del seed (ya no trae un `learned` fijo); esquema de `learned` tipado por clave; `HINT_TYPES` pasa a `lib/hint-types.ts`.
+- H3d: `learned` no cuenta como uso para el reinicio sin culpa.
 
 ### Removed
 - Variables de entorno de topes (`USER_DAILY_TURN_CAP`, `USER_DAILY_PHOTO_CAP`, `GLOBAL_DAILY_TURN_CAP`, `DEMO_SESSION_TURN_CAP`, `DEMO_DAILY_TURN_CAP`) y `intEnv` (ver REMOVED.md).
+- H3d: paso "Send daily push" de `keepalive.yml` (llamaba a una ruta que aún no existe; vuelve con H3f).
 
 ### Fixed
 - Tope de registros por IP: usa la dirección del visitante (entrada `len − 4` de X-Forwarded-For) y no la salida de Amplify que todos comparten.
