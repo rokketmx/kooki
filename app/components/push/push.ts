@@ -5,6 +5,7 @@
 // /api/push/subscribe); nothing else about it is kept.
 
 import { PUSH_REASONS, type PushProblem } from "@/lib/push/problem";
+import { appleMobile, standalone } from "../install/install";
 
 export type PushSupport = "ready" | "install" | "denied" | "unsupported";
 
@@ -15,17 +16,9 @@ const ASK_AGAIN_MS = 14 * 24 * 3600 * 1000;
 const READY_MS = 8_000;
 const RETRY_MS = 1_000;
 
-function standalone(): boolean {
-  return window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
-}
-
-// iPhone and iPad (iPadOS says it's a Mac with touch) only get push once kooki is on the home screen.
-function appleMobile(): boolean {
-  return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
-}
-
 export function pushSupport(): PushSupport {
   if (!PUBLIC_KEY || !("serviceWorker" in navigator)) return "unsupported";
+  // iPhone and iPad only get push once kooki is on the home screen.
   if (appleMobile() && !standalone()) return "install";
   if (!("PushManager" in window) || !("Notification" in window)) return "unsupported";
   return Notification.permission === "denied" ? "denied" : "ready";

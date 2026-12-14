@@ -11,6 +11,7 @@ import { Capture } from "../capture/Capture";
 import { clearOutbox, knownAccount, rememberAccount, waitingFor } from "../capture/outbox";
 import { reportEvent, reportOpen } from "../capture/report-event";
 import { WaitingCaptures } from "../capture/WaitingCaptures";
+import { InstallApp } from "../install/InstallApp";
 import { LearnedCard } from "../learned/LearnedCard";
 import { PushOffer } from "../push/PushOffer";
 import { accountSource } from "../memory/source";
@@ -56,12 +57,17 @@ export function SignedInHome() {
   const [learnedRound, setLearnedRound] = useState(0);
   // Once a capture is answered the Now Card has the one question on screen: the proposal steps aside.
   const [captured, setCaptured] = useState(false);
+  // Installing kooki is offered after an answer that asks nothing, not right after another offer, and never
+  // in fog mode (E5).
+  const [asked, setAsked] = useState(false);
+  const [fog, setFog] = useState<boolean | null>(null);
   // Text shared from another app (/share, USER-FLOWS I5), waiting in the box.
   const [shared, setShared] = useState<string | undefined>();
   // The daily push is offered once, right after the person took a question up (E3).
   const [offerPush, setOfferPush] = useState(false);
   // The school schedule is asked for once, after a capture (I1).
   const [askSchool, setAskSchool] = useState(false);
+  const skipSchool = useCallback(() => setAskSchool(false), []);
   // Each capture is another chance to send the ones waiting on this phone.
   const [attempt, setAttempt] = useState(0);
   // Logging out with captures still waiting asks first: they'd be gone.
@@ -177,6 +183,7 @@ export function SignedInHome() {
           // One question at a time: not next to the answer's own, nor next to the push offer.
           setAskSchool(!asks && !tookHint && !offerPush && ready && profile.focus.includes("kids_school"));
           setCaptured(true);
+          setAsked(asks);
           setRound((n) => n + 1);
           setAttempt((n) => n + 1);
         }}
@@ -192,6 +199,7 @@ export function SignedInHome() {
           <PushOffer
             onDone={() => {
               setOfferPush(false);
+              setAsked(true);
               captureBox.current?.focus();
             }}
           />
@@ -199,8 +207,10 @@ export function SignedInHome() {
         {askSchool && (
           <SchoolAsk
             source={accountSource}
+            onSkip={skipSchool}
             onDone={() => {
               setAskSchool(false);
+              setAsked(true);
               captureBox.current?.focus();
             }}
           />
@@ -216,7 +226,8 @@ export function SignedInHome() {
           onDone={() => captureBox.current?.focus()}
         />
       )}
-      {ready && <FogToggle key={`fog-${round}`} source={accountSource} onChanged={() => setRound((n) => n + 1)} />}
+      {ready && captured && !asked && !offerPush && !askSchool && fog === false && <InstallApp place="home" />}
+      {ready && <FogToggle key={`fog-${round}`} source={accountSource} onChanged={() => setRound((n) => n + 1)} onRead={setFog} />}
       {ready && <TodayCard key={round} source={accountSource} />}
       <nav aria-label={t("navLabel")} className="flex flex-col gap-3">
         <Link href="/app/memory" className="self-start rounded-xl border px-6 py-3 text-lg">

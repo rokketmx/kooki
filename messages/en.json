@@ -552,6 +552,20 @@
     "failed": "I couldn't save it right now. It's still in My memory.",
     "empty": "I haven't noticed anything yet. I learn as you use kooki."
   },
+  "Install": {
+    "title": "kooki on your home screen",
+    "what": "You can have kooki on your home screen: it opens with one tap, straight to the box where you write.",
+    "install": "Install kooki",
+    "how": "How to install kooki",
+    "notNow": "Not now",
+    "steps": {
+      "share": "Tap Share, the square with an arrow pointing up. If you don't see it, tap the three dots.",
+      "add": "Scroll down and choose “Add to Home Screen”.",
+      "open": "Open kooki from there. If it asks you to log in, just log in again."
+    },
+    "manual": "Open your browser's menu and look for “Install” or “Add to Home Screen”. If it isn't there, try Chrome, Edge or Safari. If you already installed kooki, open it from its icon.",
+    "done": "Done. In a few seconds you'll find kooki among your apps."
+  },
   "Push": {
     "notification": {
       "title": "kooki",

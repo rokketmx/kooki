@@ -31,6 +31,9 @@ test("I1: after the first capture, kooki asks once for the school schedule", asy
   await ask.getByRole("button", { name: "Sí, te cuento" }).click();
   await expect(ask).toHaveCount(0);
   await expect(box).toBeFocused();
+  // Installing kooki waits for the next answer: one thing at a time.
+  const install = page.getByRole("button", { name: "Cómo instalar kooki" });
+  await expect(install).toHaveCount(0);
 
   const answered = page.waitForResponse("**/api/turn");
   await box.fill("Otra cosa");
@@ -39,4 +42,9 @@ test("I1: after the first capture, kooki asks once for the school schedule", asy
   await expect(box).toHaveValue("");
   await page.waitForTimeout(500);
   await expect(ask).toHaveCount(0);
+  await expect(install).toBeVisible();
+
+  // Fog mode pauses it.
+  await page.getByRole("switch", { name: "Modo niebla" }).click();
+  await expect(install).toHaveCount(0);
 });

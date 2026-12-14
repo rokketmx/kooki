@@ -226,3 +226,9 @@
 - **Nunca decir "anotado" sin nada guardado:** si todo se descarta, la captura se estaciona.
 - **Costo de medir:** las mediciones de esta tarde fueron 4,286 llamadas, cerca de USD 9.85, contra 1 aprobado. **Regla:** antes de cada corrida, llamadas × USD 0.0023, sumado a lo ya gastado ese día; si pasa de lo aprobado, se pregunta.
 - **Medición final (304 llamadas, USD 0.77 aprobados y sin rebasar):** encargos 39 de 42, choque 17 de 18, y 129 de 129 en lo demás. Fechas: 66 de 70; después de corregir "el 19" y "en una semana", 22 de 24 en las frases afectadas. **Fallas conocidas:** "lava la ropa" queda como hecha, y con una idea suelta el modelo pregunta si ya comiste.
+
+## 2026-12-14 · Instalar kooki se ofrece, no se adivina
+- **Problema:** kooki ya era instalable, pero nada se lo decía a la persona.
+- **Decisión:** se guarda la oferta del navegador (`beforeinstallprompt`) y se abre con un toque. iPhone no da ese botón, así que ahí van los pasos. "Ahora no" vale 14 días, como el push; Ajustes siempre lo tiene.
+- **No sale en la demo:** la app instalada abre `/app`, que pide una cuenta. Quien venga de la demo terminaría en el inicio de sesión.
+- **Límite:** en Android, una pestaña del navegador no sabe si kooki ya está instalado. Por eso, sin oferta del navegador, solo Ajustes explica dónde buscarla.

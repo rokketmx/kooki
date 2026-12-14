@@ -70,6 +70,16 @@ test("the demo's capture box is on the first screen of an iPhone SE", async ({ p
   expect(await box.evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(page.viewportSize()!.height);
 });
 
+test("A1: on an iPhone the landing says how to install kooki, step by step", async ({ page }) => {
+  await page.goto("/es");
+  const how = page.getByRole("button", { name: "Cómo instalar kooki" });
+  await expect(how).toHaveAttribute("aria-expanded", "false");
+  await how.click();
+  await expect(page.getByText("Desliza y elige “Agregar a pantalla de inicio”.")).toBeVisible();
+  await how.click();
+  await expect(page.getByText("Desliza y elige “Agregar a pantalla de inicio”.")).toBeHidden();
+});
+
 test("kooki is installable: the manifest names its entry points, share target and icons", async ({ request }) => {
   const manifest = await (await request.get("/manifest.webmanifest")).json();
   expect(manifest).toMatchObject({
