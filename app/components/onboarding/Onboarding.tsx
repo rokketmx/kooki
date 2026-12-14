@@ -1,10 +1,13 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useRouter } from "@/i18n/navigation";
-import { DAY_START_HOURS, FOCUS, OVERWHELM, type Focus, type Overwhelm } from "@/lib/memory/profile";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useRouter } from "@/i18n/navigation";
+import { backend } from "@/lib/backend/browser";
+import { DAY_START_HOURS, FOCUS, hasConsented, OVERWHELM, savedAnswers, type Focus, type Overwhelm, type SavedAnswers } from "@/lib/memory/profile";
 import { useSignedIn } from "../auth/useSignedIn";
+import { Checkbox, ConsentTerms } from "./ConsentTerms";
+import { RenewConsent } from "./RenewConsent";
 
 type Answers = {
   name: string;
@@ -21,23 +24,64 @@ const PRIMARY = "rounded-xl bg-foreground px-6 py-3 text-lg text-background aria
 const SECONDARY = "rounded-xl border px-6 py-3 text-lg";
 const CHOICE = "rounded-xl border px-5 py-3 text-left text-lg aria-pressed:bg-foreground aria-pressed:text-background";
 
-// USER-FLOWS §4: six cards, one question each, a progress bar and big buttons. Every card can be
-// skipped except B2 (18+) and B6 (consent). Nothing is sent until the last card.
+type Stage = { show: "loading" } | { show: "unavailable" } | { show: "renew" } | { show: "cards"; saved: SavedAnswers };
+
+// A new account goes through the six cards. Someone who already did, and whose consent is for an older
+// privacy notice, sees only the consent card (USER-FLOWS §4).
 export function Onboarding() {
-  const t = useTranslations("Onboarding");
   const tAuth = useTranslations("Auth");
-  const locale = useLocale();
+  const tSettings = useTranslations("Settings");
   const router = useRouter();
   const signedIn = useSignedIn();
+  const [stage, setStage] = useState<Stage>({ show: "loading" });
+
+  // Read as the signed-in user: row level security returns only their own rows.
+  const load = useCallback(
+    () =>
+      Promise.all([
+        backend().from("consents").select("adult_confirmed_at, sensitive_consent_at, privacy_version").maybeSingle(),
+        backend().from("memory_docs").select("content").eq("doc", "profile_rules").maybeSingle(),
+      ])
+        .then(([consent, profile]) => {
+          if (consent.error || profile.error) setStage({ show: "unavailable" });
+          else if (!consent.data || !profile.data) setStage({ show: "cards", saved: savedAnswers(profile.data?.content) });
+          else if (hasConsented(consent.data)) router.replace("/app");
+          else setStage({ show: "renew" });
+        })
+        .catch(() => setStage({ show: "unavailable" })),
+    [router],
+  );
+
+  useEffect(() => {
+    if (signedIn) void load();
+  }, [signedIn, load]);
+
+  if (!signedIn || stage.show === "loading") return <p role="status">{tAuth("checking")}</p>;
+  if (stage.show === "unavailable") {
+    return (
+      <div className="flex flex-col gap-4">
+        <p role="status" className="text-lg">
+          {tAuth("errors.unavailable")}
+        </p>
+        <button type="button" onClick={() => void load()} className="self-start rounded-xl border px-6 py-3 text-lg">
+          {tSettings("retry")}
+        </button>
+      </div>
+    );
+  }
+  if (stage.show === "cards") return <Cards saved={stage.saved} />;
+  return <RenewConsent onMissing={() => void load()} />;
+}
+
+// Six cards, one question each, a progress bar and big buttons. Every card can be skipped except B2
+// (18+) and B6 (consent). Nothing is sent until the last card. `saved`: answers kept from an onboarding
+// that didn't get to record the consent.
+function Cards({ saved }: { saved: SavedAnswers }) {
+  const t = useTranslations("Onboarding");
+  const locale = useLocale();
+  const router = useRouter();
   const [step, setStep] = useState(0);
-  const [answers, setAnswers] = useState<Answers>({
-    name: "",
-    adult: false,
-    focus: [],
-    dayStart: null,
-    overwhelm: null,
-    consent: false,
-  });
+  const [answers, setAnswers] = useState<Answers>({ ...saved, adult: false, consent: false });
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -96,8 +140,6 @@ export function Onboarding() {
     }
     go(step + 1);
   }
-
-  if (!signedIn) return <p role="status">{tAuth("checking")}</p>;
 
   const skippable = step !== 1 && step !== TOTAL - 1;
   const titles = ["name.title", "adult.title", "focus.title", "dayStart.title", "overwhelm.title", "consent.title"] as const;
@@ -192,22 +234,7 @@ export function Onboarding() {
       </div>
     );
   } else {
-    body = (
-      <>
-        <ul className="flex list-disc flex-col gap-1 pl-6 text-lg">
-          <li>{t("consent.line1")}</li>
-          <li>{t("consent.line2")}</li>
-          <li>{t("consent.line3")}</li>
-          <li>{t("consent.line4")}</li>
-        </ul>
-        {/* A new tab, so the answers on this page aren't lost. */}
-        <Link href="/privacy" target="_blank" rel="noopener" className="inline-block min-h-11 py-2 text-lg underline">
-          {t("consent.privacyLink")}
-          <span className="sr-only"> {t("consent.newTab")}</span>
-        </Link>
-        <Checkbox checked={answers.consent} onChange={(consent) => update({ consent })} label={t("consent.label")} />
-      </>
-    );
+    body = <ConsentTerms accepted={answers.consent} onChange={(consent) => update({ consent })} />;
   }
 
   // Cards 4 and 5 answer with one tap, so their only buttons are Back and Skip.
@@ -255,19 +282,5 @@ export function Onboarding() {
         )}
       </div>
     </form>
-  );
-}
-
-function Checkbox({ checked, onChange, label }: { checked: boolean; onChange: (value: boolean) => void; label: string }) {
-  return (
-    <label className="flex items-start gap-3 rounded-xl border px-4 py-3 text-lg">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-        className="mt-1 size-6 shrink-0"
-      />
-      {label}
-    </label>
   );
 }

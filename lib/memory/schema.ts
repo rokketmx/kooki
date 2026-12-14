@@ -44,6 +44,9 @@ export const onboardingInput = z.strictObject({
 });
 export type OnboardingInput = z.infer<typeof onboardingInput>;
 
+// B6 again, for someone who already has a profile, when the privacy notice changes.
+export const consentRenewal = z.strictObject({ sensitive_consent: z.literal(true) });
+
 type Json = Record<string, unknown>;
 
 // The profile_rules document after onboarding. The consents themselves live in public.consents

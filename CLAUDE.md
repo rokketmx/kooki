@@ -62,7 +62,7 @@ PWA que hace de **memoria de trabajo externa** para personas con TDAH y mentes s
 - `gitleaks` corre en pre-commit (`/verify`) y en CI.
 - **Licencia AGPL-3.0-only:** `package.json` lleva `"license": "AGPL-3.0-only"`. La app muestra en el pie de página un link **"Source code"** al repo (AGPL §13). No agregues dependencias con licencias incompatibles (propietarias, SSPL, BSL, "non-commercial"). No aceptes PRs externos: solo Jaime es autor, para poder relicenciar después.
 - **Qué sube a GitHub:** código, README, LICENSE, SECURITY, CLAUDE.md, `.claude/` (agentes, skills, hooks y `settings.json`), `docs/` (SPEC, ARCHITECTURE, USER-FLOWS, evidence) y en `docs/devlog/` solo DECISIONS, CHANGELOG y REMOVED.
-- **Solo local (en `.gitignore`):** `docs/SETUP.md`, `docs/HACKATHON.md`, `docs/devlog/STATUS.md`, `docs/devlog/BLOCKED.md`, `.claude/settings.local.json` y el skill `aws-amplify` del toolkit (se instala, no se copia). Nunca uses `git add -f` con ellos.
+- **Solo local (en `.gitignore`):** `docs/SETUP.md`, `docs/HACKATHON.md`, `docs/devlog/STATUS.md`, `docs/devlog/BLOCKED.md`, `docs/drafts/` (borradores del artículo y del video), `.claude/settings.local.json` y el skill `aws-amplify` del toolkit (se instala, no se copia). Nunca uses `git add -f` con ellos.
 
 ## 4. Limpieza (que nada parezca error)
 
