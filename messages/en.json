@@ -112,8 +112,8 @@
     },
     "renew": {
       "title": "The privacy notice changed",
-      "intro": "Your memory and your answers are just as you left them. To keep going, read what kooki keeps and confirm you agree.",
-      "needed": "Tick the box to keep going. Without it, kooki can't keep anything new for you.",
+      "intro": "Your memory and your answers are just as you left them. One thing left: confirm the new notice.",
+      "needed": "Tick the box to continue. Without it, kooki can't keep anything new for you.",
       "submit": "Continue"
     },
     "errors": {

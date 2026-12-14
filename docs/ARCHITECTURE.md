@@ -47,8 +47,8 @@ create table public.memory_docs (
 
 -- consents (20261209145958_create_consents.sql): user_id (pk, cascade), adult_confirmed_at, sensitive_consent_at,
 --   privacy_version. B2 y B6 del onboarding como evidencia (LFPDPPP). El usuario solo puede leer su fila (select own);
---   no hay grant de escritura para nadie de la Data API: la escribe POST /api/onboarding con db-js (dueño) y now().
---   La app pide el onboarding otra vez si privacy_version no es la vigente (lib/memory/profile.ts).
+--   no hay grant de escritura para nadie de la Data API: la escriben POST y PATCH /api/onboarding con db-js (dueño) y now().
+--   Si privacy_version no es la vigente (lib/memory/profile.ts), la app pide solo B6 a quien ya tiene perfil, con PATCH.
 -- signup_attempts: ip_hmac (HMAC de la IP con RATE_LIMIT_SECRET, nunca la IP), ventana de 1 h y conteo.
 --   RLS sin políticas ni grants: solo el servidor (db-js) la usa. Lo de más de 24 h se borra al escribir.
 -- archive_docs (20261209194951): borrado blando, una fila por item: id, user_id (cascade), doc (sin profile_rules ni learned),

@@ -10,7 +10,7 @@ Dónde vive cada lista de items y qué campos puede corregir el usuario en "Mi m
   "locale": "es", "tz": "America/Mexico_City", "push_enabled": false, "push_hour": 8,
   "low_energy": false, "last_seen_at": "2026-12-08T09:10:00-06:00" }
 ```
-Lo llena el onboarding (ver `docs/USER-FLOWS.md` §4) con `POST /api/onboarding`. `focus` ⊂ `work | groceries | home | kids_school | meals | ideas` (las 6 opciones de B3); `day_start_hour` ∈ 6–10 o `null` (Varía o saltada); `overwhelm` ∈ `long_lists | starting | forgetting | all` o `null`; `display_name` ≤ 30 o `null`. Los consentimientos (B2 y B6) **no** viven aquí: están en la tabla `consents`, que solo escribe el servidor; si su `privacy_version` no es la vigente, la app vuelve a pedir el onboarding. El modelo **no** puede escribir `display_name`, `push_*` ni `kcal_goal`.
+Lo llena el onboarding (ver `docs/USER-FLOWS.md` §4) con `POST /api/onboarding`. `focus` ⊂ `work | groceries | home | kids_school | meals | ideas` (las 6 opciones de B3); `day_start_hour` ∈ 6–10 o `null` (Varía o saltada); `overwhelm` ∈ `long_lists | starting | forgetting | all` o `null`; `display_name` ≤ 30 o `null`. Los consentimientos (B2 y B6) **no** viven aquí: están en la tabla `consents`, que solo escribe el servidor; si su `privacy_version` no es la vigente, la app pide solo el consentimiento (`PATCH /api/onboarding`, que no toca este documento). El modelo **no** puede escribir `display_name`, `push_*` ni `kcal_goal`.
 `nutrition_mode`: `meals` (por defecto: regularidad, sin calorías) o `calories` (opt-in). `kcal_goal` solo existe en modo `calories`, y solo lo cambia el usuario desde ajustes, nunca el modelo.
 
 ## groceries

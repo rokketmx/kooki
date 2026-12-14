@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { ConsentTerms } from "./ConsentTerms";
 
@@ -14,6 +14,10 @@ export function RenewConsent({ onMissing }: { onMissing: () => void }) {
   const [accepted, setAccepted] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  // The card comes in after a check, so focus goes to its title and a screen reader announces it.
+  useEffect(() => heading.current?.focus(), []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -40,7 +44,9 @@ export function RenewConsent({ onMissing }: { onMissing: () => void }) {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-6">
-      <h1 className="text-3xl font-semibold">{t("title")}</h1>
+      <h1 ref={heading} tabIndex={-1} className="text-3xl font-semibold outline-none">
+        {t("title")}
+      </h1>
       <p className="text-lg">{t("intro")}</p>
       <ConsentTerms
         accepted={accepted}

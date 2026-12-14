@@ -3,6 +3,7 @@
 
 ## [Unreleased]
 ### Added
+- H5a: README completo en inglés con sección corta en español, capturas del demo en `docs/assets/` y diagrama.
 - Kit del arquitecto: CLAUDE.md, docs, agentes, skills, hooks, CI y keep-alive.
 - App Next.js 16.5 en Amplify Gen 3 (preview) con home estática y link "Source code" en el pie.
 - `GET /api/health`: `select 1` a Postgres por `@aws-amplifygen3/db-js` (200/503).

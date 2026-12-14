@@ -85,14 +85,14 @@ test("B6: when the privacy notice changes, she only sees the consent card and ke
 
   await page.goto("/es/app");
   await expect(page).toHaveURL(/\/es\/app\/onboarding$/);
-  await expect(page.getByRole("heading", { name: "Cambió el aviso de privacidad" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Cambió el aviso de privacidad" })).toBeFocused();
   await expect(page.getByText(/^Paso/)).toHaveCount(0);
   const consent = page.getByLabel("Acepto que kooki guarde lo que capturo, incluidas comidas y fotos");
   await expect(consent).not.toBeChecked();
-  await page.getByRole("button", { name: "Seguir" }).click();
-  await expect(page.getByText(/Marca la casilla para seguir/)).toBeVisible();
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await expect(page.getByText(/Marca la casilla para continuar/)).toBeVisible();
   await consent.check();
-  await page.getByRole("button", { name: "Seguir" }).click();
+  await page.getByRole("button", { name: "Continuar" }).click();
 
   await expect(page).toHaveURL(/\/es\/app$/);
   await expect(page.getByText("Hola, Lucía. Tu memoria empieza aquí.")).toBeVisible();
