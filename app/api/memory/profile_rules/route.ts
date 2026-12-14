@@ -5,7 +5,7 @@ import { writeDoc } from "@/lib/memory/write";
 
 // Settings: change the onboarding answers (name, focus, start hour, what overwhelms) in
 // profile_rules, as the signed-in person; the main screen's switch turns fog mode (low_energy) on and
-// off. The profile exists once onboarding is done.
+// off, and the one in Settings turns calorie estimates on and off (nutrition_mode). The profile exists once onboarding is done.
 export const dynamic = "force-dynamic";
 
 const MAX_BODY_BYTES = 1_024;

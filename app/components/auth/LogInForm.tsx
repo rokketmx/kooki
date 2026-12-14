@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { signInErrorKey } from "@/lib/auth/error-key";
 import { backend } from "@/lib/backend/browser";
+import { forgetAccount } from "../capture/outbox";
 import { AuthFields, AuthNotice } from "./AuthFields";
 
 // Signs in straight against the backend (its own per-address limits apply); no account is created here.
@@ -21,6 +22,8 @@ export function LogInForm() {
     const form = new FormData(event.currentTarget);
     setBusy(true);
     setNotice(null);
+    // It may be someone else's turn on this phone.
+    forgetAccount();
     try {
       const { error } = await backend().auth.signIn.email({
         email: String(form.get("email")),

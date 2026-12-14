@@ -95,12 +95,14 @@ export function changeItem(
 }
 
 // A correction from "Mi memoria": only the fields EDITABLE allows, and only ones the item already has
-// (a recurring event has no date). The caller validates the whole document afterwards.
+// (a recurring event has no date). A meal's calorie estimate was about the old text, so it goes with it.
+// The caller validates the whole document afterwards.
 export function applyChanges(doc: ItemDoc, item: Item, changes: Record<string, string | undefined>): Item {
   const next = { ...item };
   for (const [field, value] of Object.entries(changes)) {
     if (value !== undefined && EDITABLE[doc].includes(field) && field in item) next[field] = value;
   }
+  if (doc === "nutrition_log" && next.label !== item.label) delete next.kcal_est;
   return next;
 }
 

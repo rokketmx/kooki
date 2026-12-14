@@ -53,6 +53,12 @@ describe("applyChanges", () => {
       title: "Nado",
     });
   });
+
+  it("drops a meal's calorie estimate with the text it was about", () => {
+    const meal = { id: A, label: "Torta", time: "14:00", kcal_est: 640 };
+    expect(applyChanges("nutrition_log", meal, { time: "15:00" })).toEqual({ ...meal, time: "15:00" });
+    expect(applyChanges("nutrition_log", meal, { label: "Ensalada" })).toEqual({ id: A, label: "Ensalada", time: "14:00" });
+  });
 });
 
 describe("confirmWeekly", () => {

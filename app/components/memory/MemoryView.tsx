@@ -88,6 +88,7 @@ export function MemoryView({ source }: { source: MemorySource }) {
 
   const archive = source.archive;
   const profile = state.docs.find((row) => row.doc === "profile_rules");
+  const calories = profile?.content.nutrition_mode === "calories";
   const learned = state.docs.find((row) => row.doc === "learned" && listItems("learned", row.content).length > 0);
   const others = state.docs.filter(
     (row) => row.doc !== "profile_rules" && row.doc !== "learned" && listItems(row.doc as ItemDoc, row.content).length > 0,
@@ -111,6 +112,7 @@ export function MemoryView({ source }: { source: MemorySource }) {
                 doc={row.doc as ItemDoc}
                 item={item}
                 photos={state.photos}
+                calories={calories}
                 onEdit={async (changes) => settle(await source.editItem(row.doc, item.id, changes))}
                 onDelete={async () => settle(await source.deleteItem(row.doc, item.id))}
                 onConfirm={
@@ -367,6 +369,7 @@ function ItemRow({
   doc,
   item,
   photos,
+  calories,
   onEdit,
   onDelete,
   onConfirm,
@@ -374,6 +377,8 @@ function ItemRow({
   doc: ItemDoc;
   item: Item;
   photos: ReadonlySet<string>;
+  // Calories show only while the person has them on.
+  calories: boolean;
   onEdit: (changes: Record<string, string>) => Promise<Outcome>;
   onDelete: () => Promise<Outcome>;
   // Only for a weekly event kooki proposed and the person hasn't confirmed yet.
@@ -485,6 +490,7 @@ function ItemRow({
       <p className="text-lg">{title}</p>
       {details.length > 0 && <p className="text-base">{details.join(" · ")}</p>}
       {cycle && <p className="text-base">{cycle}</p>}
+      {calories && typeof item.kcal_est === "number" && <p className="text-base">{t("calories", { kcal: item.kcal_est })}</p>}
       {onConfirm && <p className="text-base">{t("weekly.pending")}</p>}
       {photo && (
         <a href={photo} target="_blank" rel="noopener noreferrer" className={`${QUIET} self-start`} aria-label={t("photoOf", { item: title })}>

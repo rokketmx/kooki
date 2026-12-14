@@ -8,19 +8,23 @@ import { SHARED_KEY } from "@/lib/shared-text";
 import { displayName, focusOf, hasConsented, type Focus } from "@/lib/memory/profile";
 import { useAccountBreakdown, useAccountTurn } from "../capture/account-turn";
 import { Capture } from "../capture/Capture";
+import { clearOutbox, knownAccount, rememberAccount, waitingFor } from "../capture/outbox";
 import { reportEvent, reportOpen } from "../capture/report-event";
+import { WaitingCaptures } from "../capture/WaitingCaptures";
 import { LearnedCard } from "../learned/LearnedCard";
 import { PushOffer } from "../push/PushOffer";
 import { accountSource } from "../memory/source";
 import { FogToggle } from "../today/FogToggle";
 import { RestartCard } from "../today/RestartCard";
+import { SchoolAsk } from "../today/SchoolAsk";
 import { TodayCard } from "../today/TodayCard";
 import { useSignedIn } from "./useSignedIn";
 
 type Profile =
   | { status: "loading" }
-  | { status: "unavailable" }
-  | { status: "ready"; name: string | null; focus: Focus[] };
+  // `userId`: whose phone this is, when they've been in before. Their box works without a connection.
+  | { status: "unavailable"; userId: string | null }
+  | { status: "ready"; userId: string; name: string | null; focus: Focus[] };
 
 // How the installed app was opened (/start, /share): takes the shared text and the address's flags once.
 async function openedWith(): Promise<{ text: string | null; focus: boolean }> {
@@ -32,7 +36,8 @@ async function openedWith(): Promise<{ text: string | null; focus: boolean }> {
   return { text, focus: !!text || params.get("capture") === "1" };
 }
 
-// The signed-in shell: capture and the Now Card. Without both onboarding consents (B2, B6) for the
+// The signed-in shell: capture and the Now Card. When the backend can't be reached, only the box, whose
+// text waits on this phone (USER-FLOWS §12). Without both onboarding consents (B2, B6) for the
 // current notice it sends the person to onboarding.
 export function SignedInHome() {
   const t = useTranslations("AppHome");
@@ -40,7 +45,8 @@ export function SignedInHome() {
   const router = useRouter();
   const signedIn = useSignedIn();
   const [profile, setProfile] = useState<Profile>({ status: "loading" });
-  const send = useAccountTurn();
+  const userId = profile.status === "loading" ? null : profile.userId;
+  const send = useAccountTurn(userId);
   const breakDown = useAccountBreakdown();
   // A new key reads the day card again after a turn ("I did the whites" takes the chore off it).
   const [round, setRound] = useState(0);
@@ -54,24 +60,32 @@ export function SignedInHome() {
   const [shared, setShared] = useState<string | undefined>();
   // The daily push is offered once, right after the person took a question up (E3).
   const [offerPush, setOfferPush] = useState(false);
+  // The school schedule is asked for once, after a capture (I1).
+  const [askSchool, setAskSchool] = useState(false);
+  // Each capture is another chance to send the ones waiting on this phone.
+  const [attempt, setAttempt] = useState(0);
+  // Logging out with captures still waiting asks first: they'd be gone.
+  const [leaving, setLeaving] = useState(false);
 
   // Read as the signed-in user: row level security returns only their own row.
   const loadProfile = useCallback(
     () =>
       // Promise.all also turns the PromiseLike query builders into promises a network failure can reject.
       Promise.all([
-        backend().from("consents").select("adult_confirmed_at, sensitive_consent_at, privacy_version").maybeSingle(),
+        backend().from("consents").select("user_id, adult_confirmed_at, sensitive_consent_at, privacy_version").maybeSingle(),
         backend().from("memory_docs").select("content").eq("doc", "profile_rules").maybeSingle(),
       ])
         .then(([consent, profile]) => {
-          if (consent.error || profile.error) setProfile({ status: "unavailable" });
+          if (consent.error || profile.error) setProfile({ status: "unavailable", userId: knownAccount() });
           else if (!hasConsented(consent.data)) router.replace("/app/onboarding");
           else {
             const content = profile.data?.content;
-            setProfile({ status: "ready", name: displayName(content), focus: focusOf(content) });
+            const userId = String(consent.data?.user_id);
+            rememberAccount(userId);
+            setProfile({ status: "ready", userId, name: displayName(content), focus: focusOf(content) });
           }
         })
-        .catch(() => setProfile({ status: "unavailable" })),
+        .catch(() => setProfile({ status: "unavailable", userId: knownAccount() })),
     [router],
   );
 
@@ -88,18 +102,31 @@ export function SignedInHome() {
     });
   }, [ready]);
 
-  // What the installed app opened with: shared text, the capture shortcut (?capture=1) or the daily
-  // push (?from=push). Read once the person is in, then taken off the address.
+  // Back online: the rest of the screen comes in around the box, with whatever is written in it.
+  const unreachable = profile.status === "unavailable";
   useEffect(() => {
-    if (!ready) return;
+    if (!unreachable) return;
+    const online = () => void loadProfile();
+    window.addEventListener("online", online);
+    return () => window.removeEventListener("online", online);
+  }, [unreachable, loadProfile]);
+
+  // What the installed app opened with: shared text, the capture shortcut (?capture=1) or the daily
+  // push (?from=push). Read once the box is there, then taken off the address.
+  const hasBox = userId !== null;
+  useEffect(() => {
+    if (!hasBox) return;
     void openedWith().then(({ text, focus }) => {
       if (text) setShared(text);
       if (focus) captureBox.current?.focus();
     });
-  }, [ready]);
+  }, [hasBox]);
 
-  // Leaves even if the backend can't be reached: the local session is dropped either way.
+  // Leaves even if the backend can't be reached: the local session is dropped either way, and so is
+  // whatever was waiting on this phone.
   async function logOut() {
+    if (userId && !leaving && waitingFor(userId).length > 0) return setLeaving(true);
+    clearOutbox();
     await backend()
       .auth.signOut()
       .catch(() => undefined);
@@ -107,7 +134,7 @@ export function SignedInHome() {
   }
 
   if (profile.status === "loading") return <p role="status">{tAuth("checking")}</p>;
-  if (profile.status === "unavailable") {
+  if (profile.status === "unavailable" && !profile.userId) {
     return (
       <div className="flex flex-col gap-6">
         <p role="status" className="text-lg">
@@ -127,22 +154,38 @@ export function SignedInHome() {
   }
   return (
     <div className="flex flex-col gap-6">
-      <p className="text-lg">{profile.name ? t("greeting", { name: profile.name }) : t("signedIn")}</p>
+      {ready ? (
+        <p className="text-lg">{profile.name ? t("greeting", { name: profile.name }) : t("signedIn")}</p>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <p role="status" className="text-lg">
+            {t("offline")}
+          </p>
+          <button type="button" onClick={() => void loadProfile()} className="min-h-11 self-start py-2 text-lg underline">
+            {t("retry")}
+          </button>
+        </div>
+      )}
       <Capture
         inputRef={captureBox}
-        focus={profile.focus}
+        focus={ready ? profile.focus : []}
         send={send}
         memory={accountSource}
         shared={shared}
         onAnswered={({ tookHint, asks }) => {
           if (tookHint && !asks) setOfferPush(true);
+          // One question at a time: not next to the answer's own, nor next to the push offer.
+          setAskSchool(!asks && !tookHint && !offerPush && ready && profile.focus.includes("kids_school"));
           setCaptured(true);
           setRound((n) => n + 1);
+          setAttempt((n) => n + 1);
         }}
+        onQueued={() => setAttempt((n) => n + 1)}
         onMemoryChanged={() => setRound((n) => n + 1)}
         onHintDismissed={(hint) => reportEvent({ type: "hint_dismissed", hint })}
         breakDown={breakDown}
       />
+      {userId && <WaitingCaptures userId={userId} canSend={ready} attempt={attempt} onSent={reread} />}
       {/* Right under the answer that brought it; announced when it appears, without taking focus. */}
       <div aria-live="polite" className="empty:hidden">
         {offerPush && (
@@ -153,10 +196,19 @@ export function SignedInHome() {
             }}
           />
         )}
+        {askSchool && (
+          <SchoolAsk
+            source={accountSource}
+            onDone={() => {
+              setAskSchool(false);
+              captureBox.current?.focus();
+            }}
+          />
+        )}
       </div>
       {/* Under the box: it appears after a read and mustn't push the box down while the person types. */}
-      <RestartCard source={accountSource} onDone={() => captureBox.current?.focus()} onArchived={reread} />
-      {!captured && (
+      {ready && <RestartCard source={accountSource} onDone={() => captureBox.current?.focus()} onArchived={reread} />}
+      {ready && !captured && (
         <LearnedCard
           key={`learned-${learnedRound}`}
           source={accountSource}
@@ -164,8 +216,8 @@ export function SignedInHome() {
           onDone={() => captureBox.current?.focus()}
         />
       )}
-      <FogToggle key={`fog-${round}`} source={accountSource} onChanged={() => setRound((n) => n + 1)} />
-      <TodayCard key={round} source={accountSource} />
+      {ready && <FogToggle key={`fog-${round}`} source={accountSource} onChanged={() => setRound((n) => n + 1)} />}
+      {ready && <TodayCard key={round} source={accountSource} />}
       <nav aria-label={t("navLabel")} className="flex flex-col gap-3">
         <Link href="/app/memory" className="self-start rounded-xl border px-6 py-3 text-lg">
           {t("memory")}
@@ -174,9 +226,23 @@ export function SignedInHome() {
           {t("settings")}
         </Link>
       </nav>
-      <button type="button" onClick={logOut} className="min-h-11 self-start py-2 text-lg underline">
-        {t("logOut")}
-      </button>
+      {leaving ? (
+        <section aria-label={t("logOut")} className="flex flex-col gap-3 rounded-2xl border p-5">
+          <p className="text-lg">{t("leaving.what")}</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" autoFocus onClick={() => setLeaving(false)} className="rounded-xl bg-foreground px-5 py-3 text-lg text-background">
+              {t("leaving.stay")}
+            </button>
+            <button type="button" onClick={logOut} className="min-h-11 py-2 text-lg underline">
+              {t("leaving.go")}
+            </button>
+          </div>
+        </section>
+      ) : (
+        <button type="button" onClick={logOut} className="min-h-11 self-start py-2 text-lg underline">
+          {t("logOut")}
+        </button>
+      )}
     </div>
   );
 }

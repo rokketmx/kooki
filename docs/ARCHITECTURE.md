@@ -7,7 +7,7 @@
 
 ```
 Navegador (PWA, Next.js)
-  ├─ Captura: texto · voz (Web Speech API, en el dispositivo) · foto (canvas → JPEG 800 px, q 0.75, sin EXIF)
+  ├─ Captura: texto · voz (Web Speech API del navegador: a kooki solo llega el texto) · foto (canvas → JPEG 800 px, q 0.75, sin EXIF)
   ├─ Modo demo: seed + estado en IndexedDB (no toca la base de datos)
   └─ /api/* (Route Handlers, único código de servidor)
         ├─ Better Auth (sesión) ──► Data API / Postgres con RLS (memory_docs, archive_docs, …)
@@ -76,8 +76,9 @@ create table public.memory_docs (
 --   followup_replied y push_opened siguen en el check, sin uso: los seguimientos aprenden de `followups.done_at` y push es H3f.
 -- app_admins (20261209175138): user_id (pk, cascade). Cada quien lee solo su fila (así la app sabe si es admin); sin grants
 --   de escritura. La da de alta Jaime con SQL desde su terminal (nunca en una migración: no hay correos ni ids en el repo).
--- admin_audit: admin_id (set null), action ∈ block | unblock | delete, target_id (sin FK: sobrevive al borrado), at.
---   RLS sin grants ni políticas: la escribe el servidor (db-js) tras cada acción.
+-- admin_audit: admin_id (set null), action ∈ block | unblock | delete, target_id (sin FK: sobrevive al borrado), at,
+--   outcome ∈ done | failed (20261213220000; null = intento sin resultado anotado). RLS sin grants ni políticas: el servidor
+--   (db-js) escribe la fila antes de cada acción y le pone el resultado después.
 -- admin_metrics(): security definer, search_path vacío; exige fila en app_admins y devuelve solo conteos (cuentas, altas
 --   por día en 14 d, con onboarding, con memoria tocada en 7 d; desde 20261209231824 también turnos de cuentas y del demo de
 --   hoy (día UTC) con su tope de app_settings, sesiones demo abiertas hoy y fotos de los últimos 30 d).
@@ -100,7 +101,7 @@ La columna **Hito** dice cuándo existe cada ruta: las marcadas solo H3 (sin sub
 
 | Ruta | Auth | Qué hace | Hito |
 |---|---|---|---|
-| `POST /api/turn` | Sesión + consentimiento vigente + JSON same-origin (`{text?, photo?, hint?, first_step_only?}`: texto ≤ 2,000 y/o un JPEG en base64 ≤ 1 MB; `first_step_only: true` si de los últimos pasos de "Hazlo más pequeño" solo se marcó el primero → evento `breakdown_first_step_only`) | Pipeline de 1 llamada: topes diarios (fotos y turnos de la cuenta; después el global `global_daily_turn_cap`) → docs revalidados con `DOC_SCHEMAS` → pistas → Bedrock (con la foto sin metadatos) → `lib/memory/apply.ts` → `writeDoc` por doc. La foto se guarda en S3 solo si se volvió una comida (§7). Responde `mode: "ai"` (texto, `next_action`, pregunta, pista con `evidence`, docs guardados) o `mode: "parked"` si el modelo no responde (el texto va a `parking_lot`; `photo_unread` si había foto, que no se guarda). 400 `invalid_photo`; 429 `daily_cap` o `photo_cap` | H2 |
+| `POST /api/turn` | Sesión + consentimiento vigente + JSON same-origin (`{text?, photo?, hint?, first_step_only?, shared?, voice?, captured_at?, account?}`: texto ≤ 2,000 y/o un JPEG en base64 ≤ 1 MB; `first_step_only: true` si de los últimos pasos de "Hazlo más pequeño" solo se marcó el primero → evento `breakdown_first_step_only`; `captured_at`: cuándo se escribió una captura que esperó en el teléfono, hasta 6 días atrás: las fechas se resuelven con ese momento, el tope con el de hoy, y no lleva pistas; `account`: la cuenta de la pantalla donde se escribió, 409 `other_account` si no es la de la sesión) | Pipeline de 1 llamada: topes diarios (fotos y turnos de la cuenta; después el global `global_daily_turn_cap`) → docs revalidados con `DOC_SCHEMAS` → pistas → Bedrock (con la foto sin metadatos) → `lib/memory/apply.ts` → `writeDoc` por doc. La foto se guarda en S3 solo si se volvió una comida (§7). Responde `mode: "ai"` (texto, `next_action`, pregunta, pista con `evidence`, docs guardados) o `mode: "parked"` si el modelo no responde (el texto va a `parking_lot`; `photo_unread` si había foto, que no se guarda). 400 `invalid_photo`; 429 `daily_cap` o `photo_cap` | H2 |
 | `POST /api/demo/session` | JSON same-origin | Abre una sesión demo de 24 h (`demo_sessions`, tope de 3 por hora y 6 al día por IP) y pone la cookie `kooki_demo` (id + HMAC; `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/demo`). Con una cookie válida no abre otra. 429 `too_many_sessions`; 503 si el backend no responde (el demo sigue con respuestas guionizadas) | H2 |
 | `POST /api/demo/turn` | Cookie `kooki_demo` + JSON same-origin (`{text?, photo?, docs}`; docs revalidados con `DOC_SCHEMAS`, ≤ 24 KB, con `profile_rules`) | Mismo modelo y mismas reglas que `/api/turn` (`applyUpdates` en memoria) sin escribir en la base ni guardar la foto. Responde `mode: "ai"` con los docs como quedaron, los items archivados, la respuesta, `deadlines` y `free_minutes`; o `mode: "scripted"` (200) sin sesión, pasado un tope, con el backend pausado o si el modelo falla. 400 si los docs no pasan el esquema. La cookie se revisa antes de leer el cuerpo y el turno se toma después de validarlo | H2 |
 | `GET /api/photos/:id` | Sesión (no cross-site) | "Mi memoria" → Ver foto: comprueba la fila como el usuario (RLS), y que tenga menos de 30 días, y responde 302 a una URL firmada de lectura de 5 min, `no-store`. "Ver foto" solo aparece mientras la foto existe | H2 |
@@ -195,8 +196,11 @@ Cliente (`lib/photos/recode.ts`): `createImageBitmap` (respeta la orientación) 
 - **Verificación de correo:** apagada en el MVP (decisión de H1a). El backend manda solo correos de auth desde un remitente compartido, con un tope de 100 al día por cuenta de AWS; se reservan para recuperar la contraseña.
 - **Topes por cuenta** (`user_quota`): `user_daily_turn_cap` (60) y `user_daily_photo_cap` (20); además, `global_daily_turn_cap` (400) para todas las cuentas juntas (`daily_usage`), que se toma después del de la cuenta y responde igual. Al llegar al tope: *"Por hoy ya no caben más capturas. Tu texto sigue aquí; mañana seguimos."* (sin culpa).
 - **Jueces:** demo sandbox sin cuenta (§6). **No hay cuentas demo compartidas ni credenciales en el envío.**
-- **Admin:** `app_admins` + funciones `security definer` que devuelven solo conteos. El admin no tiene `select` sobre `memory_docs`, `nutrition_log`, `interaction_events` individuales ni fotos. Las acciones de admin quedan en `admin_audit` (quién, qué, cuándo).
+- **Admin:** `app_admins` + funciones `security definer` que devuelven solo conteos. El admin no tiene `select` sobre `memory_docs`, `nutrition_log`, `interaction_events` individuales ni fotos. Las acciones de admin quedan en `admin_audit` (quién, qué, cuándo y cómo terminó).
 - **Aviso de privacidad** en `/privacy` (ES/EN), versionado. Datos que pueden revelar salud (comidas, fotos) → consentimiento expreso en la tarjeta B6, según la LFPDPPP. Que lo revise un especialista antes de abrir el registro.
+
+- **Capturas en espera** (`app/components/capture/outbox.ts`): el texto que no se pudo enviar (sin red, 503, sesión vencida o de otra cuenta) queda en `localStorage`, por cuenta (máximo 50), y sale solo al abrir kooki, al volver la red o tras la siguiente captura. Se borra al enviarse, al cerrar sesión (avisa antes), al borrar la cuenta y cuando otra cuenta entra en ese teléfono. Las fotos no esperan ahí: siguen en la caja.
+- **Headers** (`next.config.ts`, `lib/csp.ts`): CSP con `connect-src` solo a kooki y su backend, scripts y marcos solo de kooki y Turnstile, y nadie puede enmarcar la app (`frame-ancestors 'none'`); más `X-Frame-Options`, `nosniff`, `Referrer-Policy` y `Permissions-Policy`. Por qué lleva `'unsafe-inline'`: DECISIONS, H4.
 
 ## 12. Aprendizaje adaptativo ("Lo que aprendí de ti")
 

@@ -1,0 +1,14 @@
+title = "kooki"
+
+[extend]
+useDefault = true
+
+# Build output and installed packages (none of it is in git): `gitleaks dir` would report minified code
+# and generated ids as keys.
+[[allowlists]]
+description = "Generated folders"
+paths = [
+  '''(^|/)\.next/''',
+  '''(^|/)\.amplify/''',
+  '''(^|/)node_modules/''',
+]

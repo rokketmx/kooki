@@ -32,12 +32,18 @@ const STEPS = [
 
 let consent: unknown;
 let rows: { doc: string; content: unknown }[];
+let asked: string[];
 const db = {
   from: (table: string) => ({
     select: () =>
       table === "consents"
         ? { maybeSingle: async () => ({ data: consent, error: null }) }
-        : Promise.resolve({ data: rows, error: null }),
+        : {
+            in: async (_column: string, docs: string[]) => {
+              asked = docs;
+              return { data: rows.filter((row) => docs.includes(row.doc)), error: null };
+            },
+          },
   }),
 };
 
@@ -65,6 +71,8 @@ describe("POST /api/breakdown", () => {
     const response = await breakdown({ title: "Arreglar la bodega" });
     expect(response.status).toBe(200);
     const body = await response.json();
+    // Only what the steps need; the rest of the memory isn't read.
+    expect(asked).toEqual(["profile_rules", "calendar_context", "learned"]);
     expect(body.free_minutes).toBe(25);
     expect(body.fits).toBe(true);
     expect(body.steps.map((s: { minutes: number }) => s.minutes)).toEqual([3, 5, 5]);

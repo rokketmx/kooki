@@ -1,13 +1,13 @@
 import { z } from "zod";
 import { authAdmin } from "@/lib/auth/admin";
-import { isAdmin, recordAdminAction } from "@/lib/admin/audit";
+import { finishAdminAction, isAdmin, recordAdminAction } from "@/lib/admin/audit";
 import { answer, crossSite, readJson, requireUser } from "@/lib/http/json-request";
 import { log } from "@/lib/log";
 import { deleteUserPhotos } from "@/lib/photos/store";
 
 // USER-FLOWS H: an admin finds an account by email and blocks, unblocks or deletes it (abuse, or an
 // ARCO request from its owner). Answers carry the account's status, never its contents. Every change
-// is recorded in admin_audit.
+// is recorded in admin_audit, with how it ended.
 export const dynamic = "force-dynamic";
 
 const input = z
@@ -55,15 +55,22 @@ export async function POST(request: Request): Promise<Response> {
 
     // The record goes first: if it can't be written, nothing happens. A deletion removes the
     // account's photos from S3 before the account (its rows then go by cascade).
-    await recordAdminAction(user.userId, action, target.id);
-    if (action === "delete") await deleteUserPhotos(target.id);
-    const result =
-      action === "block"
-        ? await admin.banUser({ userId: target.id })
-        : action === "unblock"
-          ? await admin.unbanUser({ userId: target.id })
-          : await admin.deleteUser({ userId: target.id });
-    if (result.error) throw new Error(result.error.code ?? `${action}_failed`);
+    const record = await recordAdminAction(user.userId, action, target.id);
+    let outcome: "done" | "failed" = "failed";
+    try {
+      if (action === "delete") await deleteUserPhotos(target.id);
+      const result =
+        action === "block"
+          ? await admin.banUser({ userId: target.id })
+          : action === "unblock"
+            ? await admin.unbanUser({ userId: target.id })
+            : await admin.deleteUser({ userId: target.id });
+      if (result.error) throw new Error(result.error.code ?? `${action}_failed`);
+      outcome = "done";
+    } finally {
+      // The action already happened (or didn't): not being able to note it doesn't change the answer.
+      await finishAdminAction(record, outcome).catch((error: unknown) => log.error("admin.audit_outcome_failed", { error, action }));
+    }
     log.info(`admin.${action}`);
     return answer(200, action === "delete" ? { deleted: true } : { email: target.email, banned: action === "block" });
   } catch (error) {

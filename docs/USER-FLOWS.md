@@ -17,7 +17,7 @@
 
 Lucía representa a **cualquier persona que cuida de una familia** (mamá, papá, abuela, tutor): el flujo no cambia por el género ni lo pregunta. Los textos de la app usan "tú" y no dan por hecho el rol de nadie.
 
-Las pruebas e2e se escriben con las tres personas: `e2e/lucia.spec.ts` (viewport iPhone SE), `e2e/mariana.spec.ts` (iPhone) y `e2e/diego.spec.ts` (Android).
+Las pruebas e2e se escriben con las tres personas: `e2e/lucia.spec.ts` (viewport iPhone SE), `e2e/mariana.spec.ts` (iPhone) y `e2e/diego.spec.ts` (Android). El recorrido del juez (§9) va en `e2e/judge.spec.ts`.
 
 ## 2. Mapa de flujos
 
@@ -63,6 +63,8 @@ Al terminar no hay tutorial: va directo a la primera captura con un placeholder 
 | C3 | Now Card: *"Mañana 9:00 · 10 min: enviar cotización a Clínica Sol"* | Now Card: *"Súper: café y leche anotados"* + *"Idea guardada para el sábado"* |
 | C4 | Toca **"¿Por qué?"** en la tarjeta → ve el dato que la generó | Toca **"Mi memoria"** → ve sus documentos y el JSON |
 
+**Con voz:** "Dictar" junto a Guardar, si el navegador lo ofrece. Lo que oye aparece en la caja, después de lo que ya había, y espera el **Guardar** de la persona; se detiene solo en una pausa o con "Detener". Mientras escucha dice que el navegador convierte la voz en texto y que kooki no recibe el audio. Se guarda con `source: voice`.
+
 Junto a "¿Por qué?" está **"Ahora no"**: quita la pregunta con un toque, sin confirmar, y el foco pasa a la tarjeta. Si en cambio captura algo con la pregunta en pantalla, cuenta como aceptada. Ambas cosas solo se anotan como tipo y hora (`interaction_events`), para "Lo que aprendí de ti"; el demo no anota nada.
 
 Aceptación: de la primera captura a la Now Card, < 8 s con Bedrock; si falla, respuesta segura y la captura queda guardada en `parking_lot`.
@@ -100,8 +102,10 @@ Aceptación: de la primera captura a la Now Card, < 8 s con Bedrock; si falla, r
 | Recuperar lo que archivó el asistente | Mi memoria → Archivado (plegado) → Recuperar · o Borrar para siempre → "¿Borrar «…» para siempre?" → Sí | Vuelve a su lista (si ya estaba, no se duplica; si el doc ya no tiene espacio, lo dice sin borrar nada). Tras un turno que archivó algo, la captura avisa en una línea dónde encontrarlo |
 | Ver la foto de una comida | Mi memoria → Comidas → Ver foto | Se abre en otra pestaña con un enlace que dura 5 min; solo la dueña puede abrirla. Pasados 30 días la foto ya no existe y "Ver foto" no aparece |
 | Exportar | Mi memoria → Exportar | JSON con todos sus docs, lo archivado y su registro de consentimiento |
-| Cambiar tono, hora, nutrición (`meals`/`calories`) o push | Ajustes | Efecto inmediato |
-| Borrar cuenta | Ajustes → Borrar cuenta → escribir BORRAR (DELETE en inglés) | Filas, eventos, fotos y suscripción de push eliminadas (cascada); sesión cerrada y vuelta a la landing |
+| Cambiar hora de arranque, foco o qué agobia | Ajustes → Guardar cambios | Efecto en la siguiente captura |
+| Activar calorías aproximadas (apagadas por defecto) o la tarjeta del día por notificación | Ajustes, un interruptor cada una | Efecto inmediato. Con calorías, cada comida nueva lleva *"Unas 640 kcal (estimación)"* en Mi memoria; al apagarlas dejan de verse |
+| Cerrar sesión | Pantalla principal | Si hay capturas en espera en el teléfono, avisa antes de borrarlas: **Quedarme** / **Cerrar sesión y borrarlas** |
+| Borrar cuenta | Ajustes → Borrar cuenta → escribir BORRAR (DELETE en inglés) | Filas, eventos, fotos y suscripción de push eliminadas (cascada), también lo que esperaba en el teléfono; sesión cerrada y vuelta a la landing |
 
 ## 9. Flujo G · Juez del hackathon (y el sistema de evaluación por IA)
 
@@ -131,15 +135,14 @@ Desde H1e, `/admin` muestra cuentas en total, altas por día (14 días), con onb
 
 | Paso | Qué hace Lucía | Qué hace kooki | Mecánica |
 |---|---|---|---|
-| I1 | En el onboarding marca "Hijos y escuela" y "Casa y quehaceres" | Tras la primera captura: *"¿Me cuentas los horarios de la escuela? Dímelo como te salga."* | — |
+| I1 | En el onboarding marca "Hijos y escuela" y "Casa y quehaceres" | Tras la primera captura que no traiga otra pregunta, una sola vez: *"¿Me cuentas los horarios de la escuela?"* con un ejemplo, **Sí, te cuento** (lleva a la caja) y **Ahora no**. Si ya hay un horario semanal en la memoria, no pregunta | — |
 | I2 | Dicta: *"Los dos entran a las 8 y salen a las 2, Sofi tiene natación martes y jueves a las 5 y Mateo sale a la 1 los viernes"* | Crea los apodos (Sofi, Mateo) y los eventos **recurrentes**, y los muestra para confirmar con un toque ("Confirmar" o "Quitar"; quitar no pide confirmación porque solo es una propuesta). No cuentan en la agenda ni en los choques hasta el "Confirmar". Si después cambia el día o la hora, vuelve a pedir el toque | `family` + `calendar_context.recurring` |
 | I3 | Lunes 7:30: abre kooki (o le llega la tarjeta del día) | Debajo de la caja de captura (para que capturar siga a un toque), la tarjeta **Hoy**: *"Salida de la escuela a las 14:00 · sal a las 13:40 · Natación de Sofi a las 17:00 · sal a las 16:45 · lleva goggles, toalla · Ropa de color: la última vez fue el jueves, 10 de diciembre"*. Máximo 3 líneas (2 eventos y el pago o el quehacer que toca, sin contar días de atraso); si no hay nada, no aparece. En modo niebla se reduce (I8) | Tarjeta del día |
-| I4 | Toma foto de la circular: *"Festival el viernes 13, disfraz de animal, cuota $150 antes del miércoles"* | Crea el evento con checklist (disfraz) y pago (fecha límite). *"El martes te recuerdo la cuota; el jueves, el disfraz."* | Lectura de circular por foto |
+| I4 | Toma foto de la circular: *"Festival el viernes 13, disfraz de animal, cuota $150 antes del miércoles"* | Crea el evento con qué llevar (disfraz) y pago (fecha límite), y la Now Card lo confirma: *"Anotado: el pago de Festival ($150) vence el miércoles."* El día anterior a cada fecha, kooki lo trae a la conversación (`payment_due`, `school_prep`) y el pago sale en la tarjeta Hoy | Lectura de circular por foto |
 | I5 | Comparte a kooki un mensaje del grupo de WhatsApp de la escuela | El texto aparece en la caja de captura (si no había sesión, espera al login); con **Guardar** se procesa igual que I4, con `source: shared` | Share target (PWA instalada) |
 | I6 | Agenda una junta de trabajo a la 1:30 el viernes | *"Tu junta de la 1:30 choca con la salida de Mateo a la 1:00. ¿La movemos o pides apoyo?"* | Detección de choques |
 | I7 | Mete la ropa a lavar y lo dice | Registra el lavado; con el tiempo aprende el ciclo. Mi memoria muestra *"Última vez: miércoles, 9 de diciembre. Sueles hacerlo cada 3 días."* y, cuando vuelve a tocar, sale en la tarjeta Hoy | `household` (ciclos, como el súper) |
 | I8 | Día pesado: los niños enfermos. Activa **Modo niebla** (interruptor arriba de la tarjeta Hoy) o dice *"estoy agotada"* | La tarjeta pasa a **"Hoy, lo mínimo:"** con el siguiente compromiso y una cosa por resolver (el pago o el quehacer que toca); si no hay nada, *"Nada urgente hoy."*. No hay más preguntas proactivas que "¿Ya comiste?"; la acción, si hay, es una tarea de cuidado de 5 min o menos. Nada se aprende ni se registra mientras está activo. Se apaga con el mismo interruptor (o al decir que se siente mejor). En el demo también funciona | Modo niebla |
-| I9 | A las 2 semanas | *"Noté que casi siempre lavas lunes y jueves. ¿Te recuerdo esos días?"* | Lo que aprendí de ti |
 
 **Límite honesto del MVP:** el aviso "sal en 20 min" aparece **dentro de la app** (Now Card) y en la tarjeta del día; un push exacto a la hora de salir requiere un programador por evento y queda para después del MVP. Compartir la cuenta con la pareja también queda fuera del MVP.
 
@@ -147,4 +150,4 @@ Desde H1e, `/admin` muestra cuentas en total, altas por día (14 días), con onb
 
 ## 12. Casos borde (con prueba)
 
-Sin micrófono o sin permiso → teclado · cámara negada → galería · sin conexión → la captura se guarda localmente y se envía al volver · Bedrock tarda más de 8 s → respuesta segura · captura vacía o solo emojis → *"No te entendí, ¿me lo dices de otra forma?"* · idioma mezclado → responde en el idioma del perfil · se rechaza el push → no se vuelve a pedir en 14 días · cuenta bloqueada → mensaje neutro, sin detalles.
+Navegador sin dictado → no aparece "Dictar"; sin permiso de micrófono → *"Aquí no puedo usar el micrófono. Puedes escribirlo."* · cámara negada → galería · sin conexión, backend sin responder o sesión vencida → el texto se guarda en el teléfono (*"Ahora no hay conexión. Lo guardé en este teléfono."*) y se envía solo al volver, con la fecha en que se escribió; la foto se queda en la caja · kooki abierto sin conexión → la caja funciona igual y lo demás aparece al volver · Bedrock tarda más de 8 s → respuesta segura · captura vacía → no se envía · entrada que el servidor rechaza → *"Eso no me quedó claro. Puedes escribirlo de otra forma."* · idioma mezclado → responde en el idioma del perfil · se rechaza el push → no se vuelve a pedir en 14 días · cuenta bloqueada → mensaje neutro, sin detalles.

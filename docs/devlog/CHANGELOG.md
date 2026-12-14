@@ -47,8 +47,17 @@
 - H3e+f: PWA instalable (`app/manifest.ts`, íconos, `public/sw.js` con caché sin conexión) con entradas `/start` (atajo de captura) y `/share` (Web Share Target, I5: el texto compartido llega a la caja con `source: shared`).
 - H3e+f: push diario opt-in: tabla `push_subscriptions` (RLS sin grants), `POST/DELETE /api/push/subscribe`, `POST /api/push/daily` con `CRON_TOKEN` y paso nuevo en `keepalive.yml`; oferta E3 tras responder una pregunta y sección en Ajustes; evento `push_opened`.
 - H3e+f: pase de móvil: la caja de captura queda en la primera pantalla del iPhone SE en `/app` y en el demo (los botones del demo pasan debajo de la caja).
+- H4: dictado en la caja de captura (cuenta y demo) con la Web Speech API, en el dispositivo cuando el navegador lo ofrece; `source: voice`.
+- H4: capturas sin conexión: el texto espera en el teléfono por cuenta (`outbox.ts`) y sale solo al volver la red o la sesión, con `captured_at`; kooki abierto sin conexión conserva la caja; cerrar sesión avisa antes de borrar lo que espera.
+- H4: tras la primera captura, kooki pide una vez los horarios de la escuela (I1) a quien eligió "Hijos y escuela".
+- H4: interruptor de calorías aproximadas en Ajustes (apagado por defecto) y "Unas 640 kcal (estimación)" en Mi memoria.
+- H4: Content-Security-Policy en todas las respuestas (`lib/csp.ts`).
+- H4: `admin_audit.outcome` (migración `admin_audit_outcome`): cada acción de admin queda con su resultado.
+- H4: e2e de Diego (Android), del juez con backend y modelo caídos, de I1 y de calorías; `.gitleaks.toml` excluye carpetas generadas.
 
 ### Changed
+- Aviso de privacidad `2026-12-v3`: dictado, notificaciones, Turnstile y capturas que esperan en el teléfono. Las cuentas existentes vuelven a ver B6.
+- H4: `/api/breakdown` lee solo el perfil, la agenda y lo aprendido. Prompt `2026-12-13.2`.
 - Tarjeta de consentimiento: menciona la agenda y que las fotos de comidas y circulares se borran a los 30 días. Prompt `2026-12-09.4`.
 - Aviso de privacidad `2026-12-v2` (fotos de comidas o circulares; retención "Fotos: 30 días"): las cuentas existentes vuelven a ver B6.
 - Borrar la cuenta (propia o desde admin) borra antes sus fotos de S3; `scripts/set-photo-retention.sh` cubre todo el bucket.
@@ -77,5 +86,8 @@
 - Variable `NEXT_PUBLIC_APP_URL`, que ningún código usaba (ver REMOVED.md).
 
 ### Fixed
+- El aviso, la spec y la arquitectura decían que la voz nunca sale del dispositivo: depende del navegador, y ahora lo dicen.
+- Sin conexión, abrir kooki con la sesión iniciada mandaba al login; ahora deja la caja de captura.
+- USER-FLOWS describía textos que la app no tiene (I4, I9, "cambiar tono", "No te entendí").
 - Tope de registros por IP: usa la dirección del visitante (entrada `len − 4` de X-Forwarded-For) y no la salida de Amplify que todos comparten.
 - Prueba RLS de `app_settings`: 15 s de margen para sus dos `docker exec`.

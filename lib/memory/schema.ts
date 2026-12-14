@@ -69,7 +69,7 @@ export function profileFromOnboarding(input: OnboardingInput, current: Json | nu
 }
 
 // The answers a person can change later from settings (the same cards; consents stay in public.consents),
-// and fog mode.
+// fog mode and whether meals carry an estimate of calories.
 export const profilePatch = z
   .strictObject({
     display_name: displayName,
@@ -78,6 +78,8 @@ export const profilePatch = z
     overwhelm: z.enum(OVERWHELM).nullable(),
     // Fog mode (USER-FLOWS I8), from the switch on the main screen.
     low_energy: z.boolean(),
+    // Calories, from the switch in Settings: off ("meals") unless the person turns them on.
+    nutrition_mode: z.enum(["meals", "calories"]),
   })
   .partial()
   .refine((patch) => Object.keys(patch).length > 0);

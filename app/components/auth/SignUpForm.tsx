@@ -5,6 +5,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { signUpErrorKey } from "@/lib/auth/error-key";
 import { backend } from "@/lib/backend/browser";
+import { forgetAccount } from "../capture/outbox";
 import { AuthFields, AuthNotice } from "./AuthFields";
 import { Turnstile } from "./Turnstile";
 
@@ -55,6 +56,8 @@ export function SignUpForm() {
         setNotice(tAuth(`errors.${signUpErrorKey(body.error)}`));
         return;
       }
+      // It may be someone else's turn on this phone.
+      forgetAccount();
       const { error } = await backend().auth.signIn.email({ email, password });
       if (error) {
         setNotice(tAuth("errors.signInAfterSignUp"));

@@ -54,6 +54,15 @@ describe("PATCH /api/memory/profile_rules", () => {
     expect(written()).toMatchObject({ display_name: "Lu", overwhelm: "starting", tz: "America/Mexico_City", focus: ["kids_school"] });
   });
 
+  it("turns calorie estimates on and off, and takes no calorie goal", async () => {
+    const written = writesAgainst(PROFILE);
+    expect((await patch({ nutrition_mode: "calories" })).status).toBe(200);
+    expect(written()).toMatchObject({ nutrition_mode: "calories", kcal_goal: null });
+    expect((await patch({ nutrition_mode: "meals" })).status).toBe(200);
+    expect(written()).toMatchObject({ nutrition_mode: "meals" });
+    expect((await patch({ kcal_goal: 1200 })).status).toBe(400);
+  });
+
   it("refuses fields outside the onboarding answers", async () => {
     writesAgainst(PROFILE);
     expect((await patch({ push_enabled: true })).status).toBe(400);

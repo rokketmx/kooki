@@ -4,8 +4,9 @@ import { use } from "react";
 import { PRIVACY_VERSION } from "@/lib/memory/profile";
 
 const SECTIONS = ["who", "what", "notAsked", "sensitive", "purposes", "processors", "retention", "rights", "changes"] as const;
-// "what" is a list: one kind of data per line is easier to scan than one long paragraph.
-const WHAT_ITEMS = ["account", "name", "answers", "captures", "photos", "usage"] as const;
+// "what" and "processors" are lists: one thing per line is easier to scan than one long paragraph.
+const WHAT_ITEMS = ["account", "name", "answers", "captures", "photos", "usage", "push", "device"] as const;
+const PROCESSOR_ITEMS = ["aws", "voice", "push", "signup"] as const;
 
 // Static privacy notice (LFPDPPP), versioned: consent in onboarding card B6 is stored with this version.
 export default function PrivacyPage({ params }: { params: Promise<{ locale: string }> }) {
@@ -23,6 +24,12 @@ export default function PrivacyPage({ params }: { params: Promise<{ locale: stri
             <ul className="flex list-disc flex-col gap-1 pl-6 text-lg">
               {WHAT_ITEMS.map((item) => (
                 <li key={item}>{t(`sections.what.items.${item}`)}</li>
+              ))}
+            </ul>
+          ) : section === "processors" ? (
+            <ul className="flex list-disc flex-col gap-1 pl-6 text-lg">
+              {PROCESSOR_ITEMS.map((item) => (
+                <li key={item}>{t(`sections.processors.items.${item}`)}</li>
               ))}
             </ul>
           ) : (
