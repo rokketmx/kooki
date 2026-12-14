@@ -82,7 +82,7 @@ PWA que hace de **memoria de trabajo externa** para personas con TDAH y mentes s
 | Base de datos | 1 GB por rama | Pausa | Docs compactos; lo de más de 30 días va a `archive_docs` |
 | Entrega | 100 GB y 1 M peticiones CDN | El sitio deja de servir | Imágenes comprimidas, caché largo de estáticos |
 
-Fuera del plan (se cobra aparte): Bedrock, S3 y CloudWatch Logs arriba de 5 GB. Revisa con `scripts/check-usage.sh`. El modo demo funciona aunque el backend esté pausado.
+Fuera del plan (se cobra aparte): Bedrock, S3 y CloudWatch Logs arriba de 5 GB. Revisa con `scripts/check-usage.sh`; uso y costo en totales con `scripts/usage-report.sh` (mínimo una vez al mes: la base borra los conteos a los 30 días). El modo demo funciona aunque el backend esté pausado.
 
 ## 6. Pipeline de 1 llamada por turno
 
