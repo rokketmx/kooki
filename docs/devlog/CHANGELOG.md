@@ -89,6 +89,8 @@
 - Variable `NEXT_PUBLIC_APP_URL`, que ningún código usaba (ver REMOVED.md).
 
 ### Fixed
+- Fechas de eventos y pagos: el modelo nombra el día (`day`, `payment_due`) y `resolveDay` pone la fecha. Antes calculaba la fecha él mismo y fallaba en más de la mitad de los casos.
+- La pregunta proactiva vuelve a aparecer: `hint_id` va siempre con su `question`. kooki ya no debería decir que mandó o compró algo.
 - H5b: el consentimiento se registra solo para la versión del aviso que la persona vio (409 `notice_changed` si ya cambió).
 - H5b: el agente `ship-gate` buscaba un `seed.json` que no existe.
 - H5a: al cambiar el aviso de privacidad, quien ya tiene su perfil ve solo la tarjeta de consentimiento (`PATCH /api/onboarding`) y conserva nombre, foco, hora y agobio. Antes repetía las 6 tarjetas en blanco y lo que saltaba se borraba.

@@ -12,7 +12,9 @@ export default defineConfig({
   // The local auth service answers 502 when more browsers sign up and sign in at once.
   workers: 2,
   retries: 0,
-  // The dev server compiles each page on first visit, which can take several seconds.
+  // The dev server compiles each page on first visit, which can take several seconds; on a busy machine
+  // a sign-up with the six cards takes up to 30.
+  timeout: 60_000,
   expect: { timeout: 15_000 },
   reporter: "list",
   use: { baseURL: "http://localhost:3000", trace: "retain-on-failure" },

@@ -182,9 +182,9 @@ describe("nutrition_log", () => {
 describe("calendar_context", () => {
   it("resolves relative dates in code: 'tomorrow' and 'on Friday'", () => {
     const { content } = apply("calendar_context", null, [
-      { op: "add", data: { title: "Dentista", in_days: 1, start: "10:00", kind: "other" } },
-      { op: "add", data: { title: "Festival", weekday: 5, kind: "school", bring: ["Disfraz"], member_id: ID(30) } },
-      { op: "add", data: { title: "Junta", date: "2026-12-15", kind: "meeting", member_id: ID(77) } },
+      { op: "add", data: { title: "Dentista", day: "tomorrow", start: "10:00", kind: "other" } },
+      { op: "add", data: { title: "Festival", day: "friday", kind: "school", bring: ["Disfraz"], member_id: ID(30) } },
+      { op: "add", data: { title: "Junta", day: "december_15", kind: "meeting", member_id: ID(77) } },
     ]);
     const events = content.events as DocData["calendar_context"]["events"];
     expect(events.map((e) => [e.title, e.date, e.start, e.member_id])).toEqual([
@@ -192,6 +192,20 @@ describe("calendar_context", () => {
       ["Festival", "2026-12-11", null, ID(30)],
       ["Junta", "2026-12-15", null, undefined],
     ]);
+  });
+
+  it("moves an event only when the update names a day, and drops a day it can't read", () => {
+    const events: DocData["calendar_context"]["events"] = [{ id: ID(40), date: "2026-12-15", start: "10:00", title: "Dentista", kind: "other", source: "text" }];
+    const update = (data: Record<string, unknown>) => apply("calendar_context", { events, recurring: [] }, [{ op: "update", id: ID(40), data }]);
+    expect(update({ start: "11:00" }).content.events).toMatchObject([{ date: "2026-12-15", start: "11:00" }]);
+    expect(update({ day: "thursday" }).content.events).toMatchObject([{ date: "2026-12-10" }]);
+    expect(update({ day: "sometime soon" }).applied).toBe(0);
+    expect(update({ day: "february_29" }).content.events).toMatchObject([{ date: "2028-02-29" }]);
+  });
+
+  it("takes an empty repeat_days as a one-off event", () => {
+    const { content } = apply("calendar_context", null, [{ op: "add", data: { title: "Festival", day: "friday", repeat_days: [] } }]);
+    expect(content).toMatchObject({ events: [{ title: "Festival", date: "2026-12-11" }], recurring: [] });
   });
 
   it("proposes a weekly event instead of activating it", () => {
@@ -221,9 +235,9 @@ describe("calendar_context payments and flyers", () => {
 
   it("resolves a relative due date in code, never after the event, and ignores 'paid' on a new one", () => {
     const { content } = apply("calendar_context", null, [
-      { op: "add", data: { title: "Festival", in_days: 9, kind: "school", bring: ["Disfraz de animal"], payment_amount: 150, payment_due_in_days: 6, paid: true } },
-      { op: "add", data: { title: "Excursión", weekday: 5, kind: "school", payment_amount: 80, payment_due_date: "2026-12-30" } },
-      { op: "add", data: { title: "Kermés", in_days: 3, kind: "school", payment_amount: 50 } },
+      { op: "add", data: { title: "Festival", day: "in_9_days", kind: "school", bring: ["Disfraz de animal"], payment_amount: 150, payment_due: "tuesday", paid: true } },
+      { op: "add", data: { title: "Excursión", day: "friday", kind: "school", payment_amount: 80, payment_due: "december_30" } },
+      { op: "add", data: { title: "Kermés", day: "saturday", kind: "school", payment_amount: 50 } },
     ]);
     expect((content.events as Events).map((e) => [e.title, e.date, e.payment])).toEqual([
       ["Festival", "2026-12-18", { amount: 150, due: "2026-12-15", paid: false }],
@@ -248,8 +262,8 @@ describe("calendar_context payments and flyers", () => {
 
   it("refuses an implausible amount and moves a past due date to today", () => {
     const { content, applied } = apply("calendar_context", null, [
-      { op: "add", data: { title: "Cuota", in_days: 5, payment_amount: 90_000 } },
-      { op: "add", data: { title: "Rifa", in_days: 5, payment_amount: 20, payment_due_date: "2026-12-01" } },
+      { op: "add", data: { title: "Cuota", day: "in_5_days", payment_amount: 90_000 } },
+      { op: "add", data: { title: "Rifa", day: "in_5_days", payment_amount: 20, payment_due: "december_1" } },
     ]);
     expect(applied).toBe(1);
     expect((content.events as Events)[0].payment).toEqual({ amount: 20, due: "2026-12-09", paid: false });
@@ -258,12 +272,12 @@ describe("calendar_context payments and flyers", () => {
   it("keeps the stored photo only on a one-off event read from a photo", () => {
     const flyer = ctx({ source: "photo", photoKey: PHOTO });
     const { content } = apply("calendar_context", null, [
-      { op: "add", data: { title: "Festival", weekday: 5, kind: "school" } },
+      { op: "add", data: { title: "Festival", day: "friday", kind: "school" } },
       { op: "add", data: { title: "Natación", repeat_days: [2], start: "17:00", kind: "activity" } },
     ], flyer);
     expect(content.events).toMatchObject([{ title: "Festival", source: "flyer", photo_key: PHOTO }]);
     expect(content.recurring).toEqual([expect.not.objectContaining({ photo_key: expect.anything() })]);
-    const typed = apply("calendar_context", null, [{ op: "add", data: { title: "Festival", weekday: 5, photo_key: PHOTO } }]);
+    const typed = apply("calendar_context", null, [{ op: "add", data: { title: "Festival", day: "friday", photo_key: PHOTO } }]);
     expect(typed.content.events).toEqual([expect.not.objectContaining({ photo_key: expect.anything() })]);
   });
 });

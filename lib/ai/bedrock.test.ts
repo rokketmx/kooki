@@ -64,6 +64,16 @@ describe("runTurn", () => {
     expect(send).toHaveBeenCalledTimes(2);
   });
 
+  it("asks again when the code can't read a day, instead of losing the event", async () => {
+    const turn = (data: Record<string, unknown>) => ({ ...VALID, state_updates: [{ doc: "calendar_context", op: "add", data: { title: "Festival", ...data } }] });
+    for (const data of [{ day: "viernes" }, { day: "" }, { day: 5 }, { day: "friday", payment_due: "soon" }, { day: " ".repeat(30) + "friday" }]) {
+      send.mockReset().mockResolvedValueOnce(toolUse(turn(data))).mockResolvedValueOnce(toolUse(turn({ day: "friday" })));
+      expect(await runTurn("x")).toEqual({ ok: true, output: turn({ day: "friday" }) });
+      expect(send).toHaveBeenCalledTimes(2);
+    }
+    expect(JSON.stringify(send.mock.calls[1])).toContain("friday_next_week");
+  });
+
   it("treats an answer cut off at the token cap as invalid", async () => {
     send.mockResolvedValue({ ...toolUse(VALID), stopReason: "max_tokens" });
     expect(await runTurn("x")).toEqual({ ok: false, reason: "invalid" });

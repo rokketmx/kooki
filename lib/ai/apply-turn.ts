@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { resolveDay } from "@/lib/time";
 
 // The apply_turn tool (kooki-memoria): what the model may hand back. This is the shape only; every
 // state_update is checked again, doc by doc, in lib/memory/apply.ts before anything is written.
@@ -31,13 +32,31 @@ const INTENTS = [
 const MAX_UPDATES = 8;
 const MAX_REPLY = 400;
 
+// What lib/time.ts resolveDay understands.
+const SAID_DAY = "today, tomorrow, in_2_days, monday … sunday, the weekday plus _next_week (friday_next_week), december_23";
+const MAX_SAID_DAY = 24;
+// Whether a day can be read doesn't depend on today: any date does here.
+export const readableDay = (said: unknown): boolean =>
+  typeof said === "string" && said.length <= MAX_SAID_DAY && resolveDay("2026-01-01", said) !== null;
+
 // Over MAX_UPDATES is cut down, not refused (kooki-memoria: "más de 8 operaciones → recortado").
-export const stateUpdate = z.object({
-  doc: z.string(),
-  op: z.string(),
-  id: z.string().max(64).optional(),
-  data: z.record(z.string(), z.unknown()).optional(),
-});
+export const stateUpdate = z
+  .object({
+    doc: z.string(),
+    op: z.string(),
+    id: z.string().max(64).optional(),
+    data: z.record(z.string(), z.unknown()).optional(),
+  })
+  // A day the code can't read would drop the event while the reply says it was noted. Refused here, the
+  // model gets its one retry (lib/ai/bedrock.ts), and after that the raw text is kept instead.
+  .superRefine(({ doc, data }, ctx) => {
+    if (doc !== "calendar_context") return;
+    for (const field of ["day", "payment_due"]) {
+      const said = data?.[field];
+      if (said === undefined || readableDay(said)) continue;
+      ctx.addIssue({ code: "custom", path: ["data", field], message: `Write it as one of: ${SAID_DAY}` });
+    }
+  });
 
 const nextAction = z.object({
   title: z.string().trim().min(1).max(120),
@@ -98,9 +117,7 @@ export const APPLY_TURN_TOOL = {
                 kcal_est: { type: "integer", description: "nutrition_log, only in calories mode" },
                 title: str(80, "calendar_context"),
                 kind: { type: "string", enum: ["meal", "meeting", "social", "school", "activity", "other"] },
-                date: str(10, "calendar_context, YYYY-MM-DD, only when the person gave an exact date"),
-                in_days: { type: "integer", minimum: 0, maximum: 60, description: "calendar_context: days from today" },
-                weekday: { type: "integer", minimum: 1, maximum: 7, description: "calendar_context: next such weekday, 1 = Monday" },
+                day: str(MAX_SAID_DAY, `calendar_context: the day of the event, as said. ${SAID_DAY}`),
                 start: str(5, "calendar_context, HH:MM"),
                 repeat_days: {
                   type: "array",
@@ -111,9 +128,7 @@ export const APPLY_TURN_TOOL = {
                 bring: { type: "array", items: str(40), maxItems: 10 },
                 member_id: str(36, "calendar_context: a family member id from <memory>"),
                 payment_amount: { type: "number", minimum: 0, maximum: 20000, description: "calendar_context: amount to pay for the event" },
-                payment_due_in_days: { type: "integer", minimum: 0, maximum: 60, description: "calendar_context: pay within these days from today" },
-                payment_due_weekday: { type: "integer", minimum: 1, maximum: 7, description: "calendar_context: pay by the next such weekday, 1 = Monday" },
-                payment_due_date: str(10, "calendar_context, YYYY-MM-DD, only when the person gave an exact due date"),
+                payment_due: str(MAX_SAID_DAY, `calendar_context: the last day to pay, as said. ${SAID_DAY}`),
                 paid: { type: "boolean", description: "calendar_context update: the person says they paid" },
                 text: str(280, "parking_lot: the idea"),
                 low_energy: { type: "boolean", description: "profile_rules: the person says they're drained" },
@@ -127,10 +142,11 @@ export const APPLY_TURN_TOOL = {
         required: ["text"],
         properties: {
           text: str(MAX_REPLY),
-          hint_id: str(8, "One id from <hints>, or omit"),
-          question: str(200, "At most one question, about the chosen hint"),
+          hint_id: str(8, "One id from <hints>, always together with question, or omit both"),
+          question: str(200, "One short question about the chosen hint; required with hint_id"),
           next_action: {
             type: "object",
+            description: "The one next step, also when there is a question",
             required: ["title", "minutes"],
             properties: { title: str(120), minutes: { type: "integer", minimum: 1, maximum: 240 } },
           },
