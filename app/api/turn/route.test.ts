@@ -289,7 +289,7 @@ describe("POST /api/turn", () => {
           {
             doc: "calendar_context",
             op: "add",
-            data: { title: "Festival", in_days: 9, kind: "school", bring: ["Disfraz de animal"], payment_amount: 150, payment_due_in_days: 6 },
+            data: { title: "Festival", day: "in_9_days", kind: "school", bring: ["Disfraz de animal"], payment_amount: 150, payment_due: "tuesday" },
           },
         ],
         assistant_reply: { text: "Anotado el festival." },
@@ -313,7 +313,7 @@ describe("POST /api/turn", () => {
       output: {
         intent: "school",
         state_updates: [
-          { doc: "calendar_context", op: "add", data: { title: "Festival", in_days: 9, kind: "school", payment_amount: 150, payment_due_in_days: 6 } },
+          { doc: "calendar_context", op: "add", data: { title: "Festival", day: "in_9_days", kind: "school", payment_amount: 150, payment_due: "tuesday" } },
         ],
         assistant_reply: { text: "Anotado el festival." },
       },
