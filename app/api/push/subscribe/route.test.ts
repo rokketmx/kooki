@@ -4,12 +4,13 @@ const signedInUser = vi.fn();
 const loadConsentedDocs = vi.fn();
 const saveSubscription = vi.fn();
 const deleteSubscription = vi.fn();
+const updateLocale = vi.fn();
 vi.mock("@/lib/auth/server", () => ({ signedInUser }));
 vi.mock("@/lib/turn", () => ({ loadConsentedDocs }));
-vi.mock("@/lib/push/store", () => ({ saveSubscription, deleteSubscription }));
+vi.mock("@/lib/push/store", () => ({ saveSubscription, deleteSubscription, updateLocale }));
 vi.mock("@/lib/log", () => ({ log: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 
-const { POST, DELETE } = await import("./route");
+const { POST, PATCH, DELETE } = await import("./route");
 
 const JSON_HEADERS = { "content-type": "application/json" };
 const SUB = { endpoint: "https://fcm.googleapis.com/fcm/send/abc", keys: { p256dh: "BNcR", auth: "tBHI" }, locale: "es" };
@@ -23,6 +24,7 @@ describe("/api/push/subscribe", () => {
     loadConsentedDocs.mockReset().mockResolvedValue({ profile_rules: {} });
     saveSubscription.mockReset().mockResolvedValue(undefined);
     deleteSubscription.mockReset().mockResolvedValue(undefined);
+    updateLocale.mockReset().mockResolvedValue(true);
   });
 
   it("saves this device for the signed-in person", async () => {
@@ -42,6 +44,18 @@ describe("/api/push/subscribe", () => {
     expect((await call(POST, SUB)).status).toBe(403);
     signedInUser.mockResolvedValue(null);
     expect((await call(POST, SUB)).status).toBe(401);
+    expect(saveSubscription).not.toHaveBeenCalled();
+  });
+
+  it("keeps the language of the person's own device, and says when they don't have it", async () => {
+    const { endpoint, locale } = SUB;
+    expect((await call(PATCH, { endpoint, locale })).status).toBe(200);
+    expect(updateLocale).toHaveBeenCalledWith("u1", endpoint, locale);
+    updateLocale.mockResolvedValue(false);
+    expect((await call(PATCH, { endpoint, locale })).status).toBe(404);
+    expect((await call(PATCH, { endpoint, locale: "fr" })).status).toBe(400);
+    signedInUser.mockResolvedValue(null);
+    expect((await call(PATCH, { endpoint, locale })).status).toBe(401);
     expect(saveSubscription).not.toHaveBeenCalled();
   });
 

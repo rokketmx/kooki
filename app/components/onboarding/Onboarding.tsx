@@ -6,6 +6,7 @@ import { useRouter } from "@/i18n/navigation";
 import { backend } from "@/lib/backend/browser";
 import { DAY_START_HOURS, FOCUS, hasConsented, OVERWHELM, PRIVACY_VERSION, savedAnswers, type Focus, type Overwhelm, type SavedAnswers } from "@/lib/memory/profile";
 import { useSignedIn } from "../auth/useSignedIn";
+import { useCarried } from "../carried";
 import { Checkbox, ConsentTerms } from "./ConsentTerms";
 import { RenewConsent } from "./RenewConsent";
 
@@ -85,6 +86,11 @@ function Cards({ saved }: { saved: SavedAnswers }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  // The consent is given again: it's for the words the person has read.
+  useCarried("onboarding", { step, answers: { ...answers, consent: false } }, (kept) => {
+    setStep(kept.step);
+    setAnswers(kept.answers);
+  });
 
   // Each new card moves focus to its question, so a screen reader announces it.
   useEffect(() => {

@@ -43,6 +43,7 @@ test("C: Diego writes what he ran out of, and sees it in Mi memoria with its JSO
 const fakeMicrophone = (denied: boolean) => `
   window.SpeechRecognition = class {
     start() {
+      window.heardIn = this.lang;
       if (${denied}) setTimeout(() => { this.onerror({ error: "not-allowed" }); this.onend(); }, 0);
       else setTimeout(() => this.onresult({ results: [[{ transcript: "comprar" }]] }), 0);
     }
@@ -67,6 +68,20 @@ test("C1: dictation lands in the box after what was there, and waits for Save", 
   await save(page).click();
   expect((await turn).postDataJSON()).toEqual({ text: "Mañana: comprar bujías y aceite", voice: true, account: expect.any(String) });
   await expect(page.getByText(PARKED)).toBeVisible();
+});
+
+test("C1: dictation listens in the language of the screen, and says which", async ({ page }) => {
+  await page.addInitScript(fakeMicrophone(false));
+  await page.reload();
+  await page.getByRole("button", { name: "Dictar" }).click();
+  await expect(page.getByText("Te escucho en español…", { exact: false })).toBeVisible();
+  expect(await page.evaluate("window.heardIn")).toMatch(/^es-/);
+  // By keyboard: the dev server's own badge covers this corner of the phone.
+  await page.getByRole("link", { name: "English" }).press("Enter");
+  await expect(page).toHaveURL(/\/en\/app$/);
+  await page.getByRole("button", { name: "Dictate" }).click();
+  await expect(page.getByText("Listening in English…", { exact: false })).toBeVisible();
+  expect(await page.evaluate("window.heardIn")).toMatch(/^en-/);
 });
 
 test("§12: without permission for the microphone, the keyboard is right there", async ({ page }) => {

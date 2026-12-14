@@ -31,6 +31,19 @@ export async function saveSubscription(userId: string, sub: SubscriptionInput): 
   );
 }
 
+// The language of a device the person already has. False when it isn't theirs (or is gone): only turning
+// the card on with a tap moves a device to another account.
+export async function updateLocale(userId: string, endpoint: string, locale: StoredSubscription["locale"]): Promise<boolean> {
+  return withDatabase(async (db) => {
+    const { rowCount } = await db.query("update public.push_subscriptions set locale = $3 where user_id = $1 and endpoint = $2", [
+      userId,
+      endpoint,
+      locale,
+    ]);
+    return (rowCount ?? 0) > 0;
+  });
+}
+
 // Only the person's own device: an endpoint of someone else's stays.
 export async function deleteSubscription(userId: string, endpoint: string): Promise<void> {
   await withDatabase((db) => db.query("delete from public.push_subscriptions where user_id = $1 and endpoint = $2", [userId, endpoint]));

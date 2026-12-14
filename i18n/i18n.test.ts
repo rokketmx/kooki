@@ -12,6 +12,11 @@ describe("pickLocale", () => {
     expect(pickLocale(["fr-FR"])).toBe("en");
     expect(pickLocale([])).toBe("en");
   });
+  it("lets the language last used here go first, and ignores an empty or unknown one", () => {
+    expect(pickLocale(["es", "en-US"])).toBe("es");
+    expect(pickLocale(["", "es-MX"])).toBe("es");
+    expect(pickLocale(["xx", "es-MX"])).toBe("es");
+  });
 });
 
 function keys(messages: object, prefix = ""): string[] {

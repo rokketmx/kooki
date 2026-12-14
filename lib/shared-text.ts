@@ -14,5 +14,5 @@ export function sharedText(params: URLSearchParams): string {
 
 // Kept for the tab only, until the signed-in home puts it in the capture box.
 export const SHARED_KEY = "kooki.shared";
-// The language the person last used kooki in, so /start and /share open in it.
+// The language the person last used kooki in, so "/", /start and /share open in it.
 export const LOCALE_KEY = "kooki.locale";

@@ -461,7 +461,7 @@
     "voice": {
       "start": "Dictar",
       "stop": "Detener",
-      "listening": "Te escucho… Tu navegador convierte tu voz en texto; kooki nunca recibe el audio.",
+      "listening": "Te escucho en español… Tu navegador convierte tu voz en texto; kooki nunca recibe el audio.",
       "denied": "Aquí no puedo usar el micrófono. Puedes escribirlo.",
       "nothing": "No alcancé a oír nada. Intenta de nuevo o escríbelo.",
       "failed": "El dictado no funciona ahora. Puedes escribirlo."
@@ -579,6 +579,8 @@
       "unsupported": "Este navegador no puede recibir notificaciones de kooki.",
       "declined": "No se permitieron las notificaciones, así que nada cambió.",
       "failed": "No funcionó en este momento. Intenta de nuevo en un rato.",
+      "working": "Activando… Puede tardar unos segundos.",
+      "lost": "Este dispositivo no tiene la tarjeta del día en esta cuenta. Puedes activarla aquí.",
       "enabled": "Listo: activada.",
       "disabled": "Apagada."
     }

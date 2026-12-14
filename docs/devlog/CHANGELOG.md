@@ -3,6 +3,8 @@
 
 ## [Unreleased]
 ### Added
+- Cambio de idioma en el pie de todas las páginas; kooki recuerda el último que se usó. El dictado dice en qué idioma escucha.
+- `POST /api/push/problem`: por qué un dispositivo no pudo activar la tarjeta del día, solo paso y tipo de error.
 - H5b: `scripts/usage-report.sh`: uso, turnos por día y costo, solo en totales.
 - H5a: README completo en inglés con sección corta en español, capturas del demo en `docs/assets/` y diagrama.
 - Kit del arquitecto: CLAUDE.md, docs, agentes, skills, hooks, CI y keep-alive.
@@ -89,6 +91,8 @@
 - Variable `NEXT_PUBLIC_APP_URL`, que ningún código usaba (ver REMOVED.md).
 
 ### Fixed
+- El dictado en español salía sin sentido con la app en inglés: no había cómo cambiar el idioma.
+- Activar la tarjeta del día reintenta una vez si falla. Ajustes dice si el servidor ya no tiene el dispositivo.
 - Fechas de eventos y pagos: el modelo nombra el día (`day`, `payment_due`) y `resolveDay` pone la fecha. Antes calculaba la fecha él mismo y fallaba en más de la mitad de los casos.
 - La pregunta proactiva vuelve a aparecer: `hint_id` va siempre con su `question`. kooki ya no debería decir que mandó o compró algo.
 - H5b: el consentimiento se registra solo para la versión del aviso que la persona vio (409 `notice_changed` si ya cambió).

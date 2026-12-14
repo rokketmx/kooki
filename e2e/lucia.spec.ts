@@ -44,6 +44,11 @@ test("A2b + B: Lucía signs up, onboards in six cards and is greeted by name", a
 
   await page.getByRole("button", { name: "Hijos y escuela" }).click();
   await page.getByRole("button", { name: "Casa y quehaceres" }).click();
+  // The other language opens on the same card, with what was chosen.
+  await page.getByRole("link", { name: "English" }).click();
+  await expect(page.getByRole("button", { name: "Kids and school" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("link", { name: "Español" }).click();
+  await expect(page.getByRole("button", { name: "Casa y quehaceres" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Siguiente" }).click();
   await page.getByRole("button", { name: "7:00" }).click();
   await page.getByRole("button", { name: "Saltar" }).click();

@@ -53,3 +53,20 @@ test("G5: sign-up loads Turnstile within the content security policy", async ({ 
   await expect.poll(() => page.evaluate(() => "turnstile" in window)).toBe(true);
   expect(blocked).toEqual([]);
 });
+
+test("A: the other language is one tap away on the same page, and kooki opens in it next time", async ({ page }) => {
+  await page.goto("/en/demo");
+  await expect(page.getByRole("heading", { name: "Alex's memory" })).toBeVisible();
+  await page.getByRole("textbox", { name: "What's on your mind?" }).fill("we're out of milk");
+  await page.getByRole("link", { name: "Español" }).click();
+  await expect(page).toHaveURL(/\/es\/demo$/);
+  // What was in the box is still there.
+  await expect(page.getByRole("main").getByRole("textbox").first()).toHaveValue("we're out of milk");
+  await expect(page.locator("html")).toHaveAttribute("lang", "es");
+  await expect(page.getByRole("heading", { name: "La memoria de Alex" })).toBeVisible();
+  // This browser asks for English, but the person chose.
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/es$/);
+  await page.getByRole("link", { name: "English" }).click();
+  await expect(page).toHaveURL(/\/en$/);
+});
