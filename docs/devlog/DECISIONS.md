@@ -195,3 +195,10 @@
 - **Aviso nuevo, una sola tarjeta:** quien ya pasó por el onboarding confirma solo B6 (`PATCH /api/onboarding`). Sus respuestas y la fecha de B2 no cambian. **Descartado:** reenviar el onboarding completo con las respuestas de antes, porque volvería a sellar los 18+ sin preguntarlos.
 - **La versión del aviso viaja en la petición:** el consentimiento vale para el texto que la persona vio. Si salió otro con la pantalla abierta, no se guarda nada y la página recarga. **Riesgo aceptado:** quien estaba a media tarjeta del onboarding en ese momento las repite; pasa solo si el aviso cambia en esos segundos.
 - **Reporte de uso en totales:** `scripts/usage-report.sh` lee conteos como dueño de la base y no imprime correos, ids ni contenido. "admins" es el uso propio de Jaime. Guarda cada lectura en local porque la base borra los conteos a los 30 días, y ese plazo (aviso de privacidad) no se alarga por el concurso. Compara costos y turnos hasta anteayer, porque la factura llega con cerca de un día de retraso.
+
+## 2026-12-14 · El push sale por EventBridge, no por GitHub Actions
+- **Problema:** las 5 corridas automáticas de `keepalive.yml` (10 al 14 dic) empezaron entre las 23:04 y la 1:09 de Ciudad de México, no a las 8:17. Para el keep-alive y la purga da igual; una tarjeta de la mañana no puede llegar de noche.
+- **Decisión (Jaime):** una regla de EventBridge en la misma cuenta llama a `/api/push/daily`. `scripts/schedule-push.sh` la crea y la quita; Jaime lo corre y escribe el token, que no pasa por argumentos, archivos ni salida.
+- **Protección en la app:** solo manda de 7:00 a 11:00 de Ciudad de México y una vez al día (`daily_usage`, scope `push`). Así, un reintento o una corrida tardía no molesta a nadie.
+- **Riesgo aceptado:** si el envío se corta a la mitad, ese día algunos no reciben la tarjeta. Es mejor que recibirla dos veces.
+- **Descartado:** Lambda con EventBridge Scheduler (más piezas para una sola llamada) y un servicio de cron externo (otro tercero con el token).

@@ -4,14 +4,14 @@
 #    who runs: aws amplifygen3 backend resume --app kooki
 # 2) Purges what is past its retention (POST /api/cron/daily: 30-day events, old caps, old photos),
 #    only if CRON_TOKEN is set (the same value as the app's CRON_TOKEN secret).
-# 3) Sends the daily card by push (POST /api/push/daily) to the devices that opted in, with the same
-#    token. Without the VAPID keys on the app it sends nothing and still answers 200.
+# GitHub runs this many hours after its time, so the morning push isn't here: EventBridge sends it
+# (scripts/schedule-push.sh).
 # Setup: repository variable KOOKI_APP_URL (e.g. https://<your-app>) and secret CRON_TOKEN.
 name: keepalive
 
 on:
   schedule:
-    - cron: "17 14 * * *" # daily, 08:17 in Mexico City
+    - cron: "17 14 * * *" # daily; GitHub starts it hours later
   workflow_dispatch:
 
 permissions:
@@ -48,19 +48,5 @@ jobs:
           echo "purge: HTTP $code"
           if [ "$code" != "200" ]; then
             echo "::error::Daily purge failed (HTTP $code)."
-            exit 1
-          fi
-      - name: Send the daily card
-        run: |
-          if [ -z "$APP_URL" ] || [ -z "$CRON_TOKEN" ]; then
-            echo "Daily push not configured; skipping."
-            exit 0
-          fi
-          # No retry: a second call after a partial send would notify someone twice.
-          code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 120 -X POST \
-            -H "Authorization: Bearer $CRON_TOKEN" "$APP_URL/api/push/daily")
-          echo "push: HTTP $code"
-          if [ "$code" != "200" ]; then
-            echo "::error::Daily push failed (HTTP $code)."
             exit 1
           fi
