@@ -173,7 +173,6 @@ Cliente (`lib/photos/recode.ts`): `createImageBitmap` (respeta la orientación) 
 | `BEDROCK_MODEL_ID`, `BEDROCK_REGION` | Integración Bedrock | No |
 | Variables de S3 (ver §2) | Integración S3 | No |
 | `DEMO_SESSION_SECRET` | Jaime la define en Amplify (32+ bytes aleatorios) | No |
-| `NEXT_PUBLIC_APP_URL` | Configuración | Sí |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Jaime la genera junto con la privada | Sí |
 | `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Jaime (Amplify) | No |
 | `CRON_TOKEN` | Jaime (Amplify y GitHub Secrets) | No |
