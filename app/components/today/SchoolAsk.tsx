@@ -23,20 +23,23 @@ type Props = {
   source: Pick<MemorySource, "load">;
   // Either answer: focus goes to the capture box.
   onDone: () => void;
+  // There was nothing to ask: something else may take the place.
+  onSkip: () => void;
 };
 
-export function SchoolAsk({ source, onDone }: Props) {
+export function SchoolAsk({ source, onDone, onSkip }: Props) {
   const t = useTranslations("SchoolAsk");
   const headingId = useId();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    if (asked()) return;
+    if (asked()) return onSkip();
     let live = true;
     source
       .load()
       .then((rows) => {
-        if (!live || (parseDocs(rows).docs.calendar_context?.recurring.length ?? 0) > 0) return;
+        if (!live) return;
+        if ((parseDocs(rows).docs.calendar_context?.recurring.length ?? 0) > 0) return onSkip();
         localStorage.setItem(ASKED_KEY, "1");
         setOpen(true);
       })
@@ -44,7 +47,7 @@ export function SchoolAsk({ source, onDone }: Props) {
     return () => {
       live = false;
     };
-  }, [source]);
+  }, [source, onSkip]);
 
   if (!open) return null;
   return (

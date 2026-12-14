@@ -187,3 +187,30 @@ test("§12: without a connection, someone who isn't in goes to log in as always"
   await page.goto("/es/app");
   await expect(page).toHaveURL(/\/es\/login$/);
 });
+
+// The browser's own install dialog can't open in a test: this stands in for its offer and the answer.
+const offerInstall = (page: Page, outcome: "accepted" | "dismissed") =>
+  page.evaluate((answer) => {
+    window.dispatchEvent(Object.assign(new Event("beforeinstallprompt", { cancelable: true }), { prompt: async () => undefined, userChoice: Promise.resolve({ outcome: answer }) }));
+  }, outcome);
+
+test("E5: Diego installs kooki from the card; 'Not now' keeps it away but Settings still has it", async ({ page }) => {
+  const card = page.getByRole("region", { name: "kooki en tu pantalla de inicio" });
+  const install = page.getByRole("button", { name: "Instalar kooki" });
+  const reply = { text: "Anotado el aceite.", hint: null, question: null, next_action: null };
+  await page.route("**/api/turn", (route) => route.fulfill({ json: { mode: "ai", reply, unsaved: 0, archived: 0, deadlines: [], free_minutes: 0 } }));
+  await box(page).fill("comprar aceite");
+  await offerInstall(page, "dismissed");
+  await expect(card).toBeHidden();
+  await save(page).click();
+  await expect(card).toBeVisible();
+  await card.getByRole("button", { name: "Ahora no" }).click();
+  await expect(card).toBeHidden();
+
+  await page.goto("/es/app/settings");
+  await expect(page.getByText("Abre el menú de tu navegador", { exact: false })).toBeVisible();
+  await offerInstall(page, "accepted");
+  await install.click();
+  await expect(page.getByText("Listo. En unos segundos encuentras kooki entre tus apps.")).toBeFocused();
+  await expect(install).toBeHidden();
+});

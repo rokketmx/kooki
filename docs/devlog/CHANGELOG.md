@@ -3,6 +3,7 @@
 
 ## [Unreleased]
 ### Added
+- Instalar kooki en la pantalla de inicio: botón en la portada, tarjeta en la pantalla principal y sección en Ajustes. En iPhone explica los pasos.
 - Cambio de idioma en el pie de todas las páginas; kooki recuerda el último que se usó. El dictado dice en qué idioma escucha.
 - `POST /api/push/problem`: por qué un dispositivo no pudo activar la tarjeta del día, solo paso y tipo de error.
 - H5b: `scripts/usage-report.sh`: uso, turnos por día y costo, solo en totales.

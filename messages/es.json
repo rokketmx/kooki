@@ -552,6 +552,20 @@
     "failed": "No pude guardarlo ahora. Sigue en Mi memoria.",
     "empty": "Todavía no he notado nada. Lo voy aprendiendo con el uso."
   },
+  "Install": {
+    "title": "kooki en tu pantalla de inicio",
+    "what": "Puedes tener kooki en tu pantalla de inicio: se abre con un toque, directo en la caja para escribir.",
+    "install": "Instalar kooki",
+    "how": "Cómo instalar kooki",
+    "notNow": "Ahora no",
+    "steps": {
+      "share": "Toca Compartir, el cuadro con la flecha hacia arriba. Si no lo ves, toca los tres puntos.",
+      "add": "Desliza y elige “Agregar a pantalla de inicio”.",
+      "open": "Abre kooki desde ahí. Si te pide iniciar sesión, vuelve a entrar."
+    },
+    "manual": "Abre el menú de tu navegador y busca “Instalar” o “Agregar a pantalla de inicio”. Si no aparece, prueba con Chrome, Edge o Safari. Si ya instalaste kooki, ábrelo desde su ícono.",
+    "done": "Listo. En unos segundos encuentras kooki entre tus apps."
+  },
   "Push": {
     "notification": {
       "title": "kooki",

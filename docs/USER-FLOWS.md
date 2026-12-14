@@ -34,7 +34,7 @@ Landing ─┬─► Try the demo (sandbox, sin cuenta) ──► Now Card del d
 
 | Paso | Pantalla | Qué ve | Qué hace el sistema | Aceptación |
 |---|---|---|---|---|
-| A1 | Landing | Pitch en 1 línea, 2 botones: **Try the demo** (principal) y **Crear cuenta**, más el enlace "Iniciar sesión". Aviso "No es un dispositivo médico" | Nada se guarda. Sin cookies de rastreo | Carga en < 2 s en 4G. Sin captcha en esta pantalla |
+| A1 | Landing | Pitch en 1 línea, 2 botones: **Try the demo** (principal) y **Crear cuenta**, más el enlace "Iniciar sesión". Aviso "No es un dispositivo médico". Abajo, **Instalar kooki** (o **Cómo instalar kooki** en iPhone) si el navegador lo permite | Nada se guarda. Sin cookies de rastreo | Carga en < 2 s en 4G. Sin captcha en esta pantalla |
 | A2a | Demo (`/demo`) | Aviso, "Empezar de nuevo", la misma caja de captura que la cuenta con 2 botones de ejemplo ("Usar la circular de ejemplo", "Usar el plato de ejemplo") → Now Card con 1 acción, máximo 1 pregunta y "¿Por qué?"; debajo, "Mi memoria" de Alex (editar, borrar, Archivado, exportar), que se vuelve a leer después de cada captura | Cookie firmada de sesión demo, abierta con la primera captura; seed, cambios y archivado en IndexedDB (ver skill `modo-demo`) | Funciona aunque el backend esté pausado: respuestas guionizadas, sin errores |
 | A2b | Registro | Correo y contraseña. Turnstile casi siempre invisible | Turnstile + límite por IP. Sin verificación de correo si el backend no la soporta (ver ARCHITECTURE §11) | Un bot sin token Turnstile recibe 403 |
 
@@ -93,6 +93,7 @@ Aceptación: de la primera captura a la Now Card, < 8 s con Bedrock; si falla, r
 | E2 | En **Mi memoria → Lo que aprendí de ti**: cada aprendizaje con lo que es, si está en uso y su evidencia; **Sí, úsalo** (propuestas), **Olvidar** (quita valor y evidencia) y **Reiniciar** (lo aprende de nuevo solo con lo que pase desde hoy) | Solo metadatos (tipo de evento y hora) y cuándo se cerró cada seguimiento, nunca contenido |
 | E3 | El push se ofrece **después** de un momento de valor: justo tras responder una pregunta proactiva, si la nueva respuesta no trae otra pregunta: *"¿Quieres que te mande esta tarjeta cada mañana?"* (**Sí, cada mañana** / **Ahora no**). También se activa o apaga en Ajustes | En iPhone, solo si la PWA está instalada; si no, primero se muestra cómo instalarla. "Ahora no" o el permiso negado: no se vuelve a ofrecer en 14 días |
 | E4 | 1 push al día (8:17, hora de Ciudad de México): *"Tu tarjeta de hoy está lista. Ábrela cuando puedas."* Al tocarlo abre kooki con la tarjeta Hoy | Sin push de culpa ("no has entrado en 3 días" está prohibido). El texto no lleva nada de la memoria: lo del día no aparece en la pantalla bloqueada |
+| E5 | Después de una captura respondida, una tarjeta: *"Puedes tener kooki en tu pantalla de inicio…"*. **Instalar kooki** abre el diálogo del navegador; en iPhone, **Cómo instalar kooki** muestra 3 pasos (Compartir → “Agregar a pantalla de inicio” → abrir desde ahí). **Ahora no** la quita 14 días | No sale en modo niebla, si ya está instalada, si el navegador no da un diálogo, ni junto a otra pregunta (la de la respuesta, el push o la escuela). En la demo no sale: la app instalada abre la cuenta |
 
 ## 8. Flujo F · Control y salida
 
@@ -106,6 +107,7 @@ Aceptación: de la primera captura a la Now Card, < 8 s con Bedrock; si falla, r
 | Exportar | Mi memoria → Exportar | JSON con todos sus docs, lo archivado y su registro de consentimiento |
 | Cambiar hora de arranque, foco o qué agobia | Ajustes → Guardar cambios | Efecto en la siguiente captura |
 | Activar calorías aproximadas (apagadas por defecto) o la tarjeta del día por notificación | Ajustes, un interruptor cada una | Efecto inmediato. Con calorías, cada comida nueva lleva *"Unas 640 kcal (estimación)"* en Mi memoria; al apagarlas dejan de verse |
+| Instalar kooki | Ajustes → kooki en tu pantalla de inicio | Botón del navegador o pasos en iPhone; si el navegador no da botón, dice dónde buscarlo en su menú. Dentro de la app instalada no aparece |
 | Cambiar el idioma | Pie de todas las páginas: "English" o "Español" | La misma pantalla en el otro idioma, también para el dictado. kooki abre así la próxima vez en ese navegador. El aviso de la tarjeta del día cambia de idioma al abrir Ajustes |
 | Cerrar sesión | Pantalla principal | Si hay capturas en espera en el teléfono, avisa antes de borrarlas: **Quedarme** / **Cerrar sesión y borrarlas** |
 | Borrar cuenta | Ajustes → Borrar cuenta → escribir BORRAR (DELETE en inglés) | Filas, eventos, fotos y suscripción de push eliminadas (cascada), también lo que esperaba en el teléfono; sesión cerrada y vuelta a la landing |

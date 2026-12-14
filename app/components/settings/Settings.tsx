@@ -7,6 +7,7 @@ import { backend } from "@/lib/backend/browser";
 import { DAY_START_HOURS, FOCUS, OVERWHELM, savedAnswers, type SavedAnswers } from "@/lib/memory/profile";
 import { useSignedIn } from "../auth/useSignedIn";
 import { clearOutbox } from "../capture/outbox";
+import { InstallApp } from "../install/InstallApp";
 import { DailyPushSetting } from "../push/DailyPushSetting";
 import { CaloriesSetting } from "./CaloriesSetting";
 
@@ -162,6 +163,7 @@ export function Settings() {
       </form>
 
       <CaloriesSetting initial={calories} />
+      <InstallApp place="settings" />
       <DailyPushSetting />
       <DeleteAccount />
     </div>

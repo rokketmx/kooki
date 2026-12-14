@@ -2,6 +2,7 @@ import { useTranslations } from "next-intl";
 import { setRequestLocale } from "next-intl/server";
 import { use } from "react";
 import { Link } from "@/i18n/navigation";
+import { InstallApp } from "../components/install/InstallApp";
 
 export default function Home({ params }: { params: Promise<{ locale: string }> }) {
   setRequestLocale(use(params).locale);
@@ -22,6 +23,7 @@ export default function Home({ params }: { params: Promise<{ locale: string }> }
         </Link>
       </div>
       <p className="text-sm opacity-80">{t("notMedical")}</p>
+      <InstallApp place="landing" />
     </main>
   );
 }
