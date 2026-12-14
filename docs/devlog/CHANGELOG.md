@@ -58,6 +58,7 @@
 - H4: e2e de Diego (Android), del juez con backend y modelo caídos, de I1 y de calorías; `.gitleaks.toml` excluye carpetas generadas.
 
 ### Changed
+- El push diario lo dispara EventBridge a las 8:17 de Ciudad de México (`scripts/schedule-push.sh`), no GitHub Actions. Sale solo por la mañana y una vez al día.
 - Aviso de privacidad `2026-12-v3`: dictado, notificaciones, Turnstile y capturas que esperan en el teléfono. Las cuentas existentes vuelven a ver B6.
 - H4: `/api/breakdown` lee solo el perfil, la agenda y lo aprendido. Prompt `2026-12-13.2`.
 - Tarjeta de consentimiento: menciona la agenda y que las fotos de comidas y circulares se borran a los 30 días. Prompt `2026-12-09.4`.

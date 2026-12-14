@@ -203,3 +203,10 @@
 - **Si el código no entiende el día:** no se guarda con la fecha de hoy ni se descarta en silencio. La respuesta cuenta como inválida: un reintento y, si vuelve a fallar, el texto original queda en `parking_lot`.
 - **También:** `hint_id` va siempre con su `question`. El modelo elegía pista, pero sin pregunta, y kooki la descartaba.
 - **Aprendizaje:** el demo guionizado no prueba el prompt. Todo cambio de prompt se mide con el modelo real antes de fusionar.
+
+## 2026-12-14 · El push sale por EventBridge, no por GitHub Actions
+- **Problema:** las 5 corridas automáticas de `keepalive.yml` (10 al 14 dic) empezaron entre las 23:04 y la 1:09 de Ciudad de México, no a las 8:17. Para el keep-alive y la purga da igual; una tarjeta de la mañana no puede llegar de noche.
+- **Decisión (Jaime):** una regla de EventBridge en la misma cuenta llama a `/api/push/daily`. `scripts/schedule-push.sh` la crea y la quita; Jaime lo corre y escribe el token, que no pasa por argumentos, archivos ni salida.
+- **Protección en la app:** solo manda de 7:00 a 11:00 de Ciudad de México y una vez al día (`daily_usage`, scope `push`). Así, un reintento o una corrida tardía no molesta a nadie.
+- **Riesgo aceptado:** si el envío se corta a la mitad, ese día algunos no reciben la tarjeta. Es mejor que recibirla dos veces.
+- **Descartado:** Lambda con EventBridge Scheduler (más piezas para una sola llamada) y un servicio de cron externo (otro tercero con el token).

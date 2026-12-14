@@ -3,8 +3,8 @@ import { refuseCron } from "@/lib/http/cron";
 import { log } from "@/lib/log";
 import { sendDaily, type Vapid } from "@/lib/push/daily";
 
-// The daily job (.github/workflows/keepalive.yml), after the purge: one push a day to every device that
-// opted in (USER-FLOWS E4). Only with the cron token (lib/http/cron.ts); while the VAPID keys aren't set
+// Called by EventBridge at 8:17 in Mexico City (scripts/schedule-push.sh): one push a day, in the morning,
+// to every device that opted in (USER-FLOWS E4). A repeated or late call sends nothing. Only with the cron token (lib/http/cron.ts); while the VAPID keys aren't set
 // there's nothing to send. No model call. Answers counts only.
 export const dynamic = "force-dynamic";
 

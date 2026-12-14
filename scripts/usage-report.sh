@@ -48,7 +48,7 @@ with ev as (
 select json_build_object(
   'totals', coalesce((select json_object_agg(who, to_jsonb(totals) - 'who') from totals), '{}'),
   'turns', coalesce((select json_agg(json_build_object('day', day, 'scope', scope, 'count', count) order by day, scope)
-                       from public.daily_usage), '[]')
+                       from public.daily_usage where scope in ('turn', 'demo')), '[]')
 )::text as report
 SQL
 )
