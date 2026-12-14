@@ -1,7 +1,7 @@
-import { recordConsent } from "@/lib/consent/record";
+import { recordConsent, renewConsent } from "@/lib/consent/record";
 import { answer, crossSite, readJson, requireUser } from "@/lib/http/json-request";
 import { log } from "@/lib/log";
-import { onboardingInput, profileFromOnboarding } from "@/lib/memory/schema";
+import { consentRenewal, onboardingInput, profileFromOnboarding } from "@/lib/memory/schema";
 import { writeDoc } from "@/lib/memory/write";
 
 // Saves cards B1, B3–B5 into the person's profile_rules, as that person (row level security applies),
@@ -41,4 +41,22 @@ export async function POST(request: Request): Promise<Response> {
     return answer(503, { error: "unavailable" });
   }
   return answer(200, { ok: true });
+}
+
+// The privacy notice changed for someone who already onboarded: records B6 for the current one and
+// leaves profile_rules alone. 409 when there is no earlier onboarding to renew.
+export async function PATCH(request: Request): Promise<Response> {
+  if (crossSite(request)) return answer(403, { error: "forbidden" });
+
+  const user = await requireUser("onboarding");
+  if (user instanceof Response) return user;
+
+  if (!consentRenewal.safeParse(await readJson(request, MAX_BODY_BYTES)).success) return answer(400, { error: "invalid_input" });
+
+  try {
+    return (await renewConsent(user.userId)) ? answer(200, { ok: true }) : answer(409, { error: "onboarding_required" });
+  } catch (error) {
+    log.error("onboarding.renew_failed", { error });
+    return answer(503, { error: "unavailable" });
+  }
 }

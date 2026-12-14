@@ -13,11 +13,14 @@ export async function newAccount(name: string): Promise<Account> {
   return account;
 }
 
+export async function accountId({ email }: Account): Promise<string | undefined> {
+  const { data } = await admin.listUsers({ search: { field: "email", value: email } });
+  return data?.users.find((u) => u.email === email)?.id;
+}
+
 export async function removeAccount(account: Account | undefined): Promise<void> {
-  if (!account) return;
-  const { data } = await admin.listUsers({ search: { field: "email", value: account.email } });
-  const user = data?.users.find((u) => u.email === account.email);
-  if (user) await admin.deleteUser({ userId: user.id });
+  const userId = account && (await accountId(account));
+  if (userId) await admin.deleteUser({ userId });
 }
 
 export async function logIn(page: Page, { email, password }: Account): Promise<void> {

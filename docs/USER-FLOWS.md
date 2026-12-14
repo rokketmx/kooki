@@ -51,6 +51,8 @@ Reglas: barra de progreso, botón grande, **todas se pueden saltar excepto B2 y 
 | B5 | **¿Qué te agobia más?** | Listas largas · Empezar tareas · Olvidar cosas · Todo eso | Ajusta el tono y los defaults (p. ej. "Empezar tareas" → ofrece "Hazlo más pequeño" con más frecuencia) |
 | B6 | **Tu memoria, tus reglas** | Resumen de 4 líneas (qué guarda, qué no, fotos 30 días, puedes verlo y borrarlo) + link al aviso de privacidad + casilla **"Acepto que kooki guarde lo que capturo, incluidas comidas y fotos"** (sin marcar) | Consentimiento expreso para datos que pueden revelar salud. Se guarda `sensitive_consent_at` y la versión del aviso |
 
+**Si cambia el aviso de privacidad:** quien ya pasó por el onboarding ve solo la tarjeta de consentimiento ("Cambió el aviso de privacidad"), con la casilla sin marcar. Sus respuestas (B1, B3–B5) y la fecha en que confirmó B2 se quedan como estaban.
+
 Al terminar no hay tutorial: va directo a la primera captura con un placeholder de ejemplo según B3.
 **No se pregunta:** edad exacta, sexo o género, peso, diagnóstico ni medicamentos.
 

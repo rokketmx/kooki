@@ -4,27 +4,16 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { backend } from "@/lib/backend/browser";
-import { DAY_START_HOURS, FOCUS, OVERWHELM, type Focus, type Overwhelm } from "@/lib/memory/profile";
+import { DAY_START_HOURS, FOCUS, OVERWHELM, savedAnswers, type SavedAnswers } from "@/lib/memory/profile";
 import { useSignedIn } from "../auth/useSignedIn";
 import { clearOutbox } from "../capture/outbox";
 import { DailyPushSetting } from "../push/DailyPushSetting";
 import { CaloriesSetting } from "./CaloriesSetting";
 
-type Answers = { name: string; focus: Focus[]; dayStart: number | null; overwhelm: Overwhelm | null };
-type State = { status: "loading" } | { status: "unavailable" } | { status: "ready"; answers: Answers; calories: boolean };
+type State = { status: "loading" } | { status: "unavailable" } | { status: "ready"; answers: SavedAnswers; calories: boolean };
 
 const PRIMARY = "rounded-xl bg-foreground px-6 py-3 text-lg text-background aria-busy:opacity-80";
 const CHOICE = "rounded-xl border px-5 py-3 text-left text-lg aria-pressed:bg-foreground aria-pressed:text-background";
-
-function answersFrom(content: unknown): Answers {
-  const c = (typeof content === "object" && content !== null ? content : {}) as Record<string, unknown>;
-  return {
-    name: typeof c.display_name === "string" ? c.display_name : "",
-    focus: Array.isArray(c.focus) ? (c.focus.filter((f) => (FOCUS as readonly unknown[]).includes(f)) as Focus[]) : [],
-    dayStart: typeof c.day_start_hour === "number" ? c.day_start_hour : null,
-    overwhelm: (OVERWHELM as readonly unknown[]).includes(c.overwhelm) ? (c.overwhelm as Overwhelm) : null,
-  };
-}
 
 // USER-FLOWS F: change the onboarding answers, turn calorie estimates and the daily push on or off, and
 // delete the account.
@@ -44,7 +33,7 @@ export function Settings() {
         .then(({ data, error }) => {
           if (error) setState({ status: "unavailable" });
           else if (!data) router.replace("/app/onboarding");
-          else setState({ status: "ready", answers: answersFrom(data.content), calories: data.content?.nutrition_mode === "calories" });
+          else setState({ status: "ready", answers: savedAnswers(data.content), calories: data.content?.nutrition_mode === "calories" });
         })
         .catch(() => setState({ status: "unavailable" })),
     [router],
@@ -69,7 +58,7 @@ export function Settings() {
   }
 
   const { answers, calories } = state;
-  function update(patch: Partial<Answers>) {
+  function update(patch: Partial<SavedAnswers>) {
     setNotice(null);
     setState({ status: "ready", calories, answers: { ...answers, ...patch } });
   }

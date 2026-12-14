@@ -24,6 +24,11 @@ export function seedConsent(userId: string): void {
   );
 }
 
+// A new privacy notice came out after this person onboarded.
+export function outdateConsent(userId: string): void {
+  localSql(`update public.consents set privacy_version = 'older' where user_id = '${safeId(userId)}'`);
+}
+
 export function seedPhoto(userId: string, id: string): void {
   if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("unexpected photo id shape");
   localSql(`insert into public.photos (id, user_id) values ('${id}', '${safeId(userId)}')`);

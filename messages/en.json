@@ -110,6 +110,12 @@
       "submit": "Start",
       "newTab": "(opens in a new tab)"
     },
+    "renew": {
+      "title": "The privacy notice changed",
+      "intro": "Your memory and your answers are just as you left them. To keep going, read what kooki keeps and confirm you agree.",
+      "needed": "Tick the box to keep going. Without it, kooki can't keep anything new for you.",
+      "submit": "Continue"
+    },
     "errors": {
       "conflict": "Something changed in the meantime. Tap Start again.",
       "unavailable": "kooki isn't answering right now. Your answers are still here: try again in a moment."

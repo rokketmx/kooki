@@ -86,6 +86,7 @@
 - Variable `NEXT_PUBLIC_APP_URL`, que ningún código usaba (ver REMOVED.md).
 
 ### Fixed
+- H5a: al cambiar el aviso de privacidad, quien ya tiene su perfil ve solo la tarjeta de consentimiento (`PATCH /api/onboarding`) y conserva nombre, foco, hora y agobio. Antes repetía las 6 tarjetas en blanco y lo que saltaba se borraba.
 - El aviso, la spec y la arquitectura decían que la voz nunca sale del dispositivo: depende del navegador, y ahora lo dicen.
 - Sin conexión, abrir kooki con la sesión iniciada mandaba al login; ahora deja la caja de captura.
 - USER-FLOWS describía textos que la app no tiene (I4, I9, "cambiar tono", "No te entendí").

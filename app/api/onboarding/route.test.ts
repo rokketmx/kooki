@@ -3,12 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const signedInUser = vi.fn();
 const writeDoc = vi.fn();
 const recordConsent = vi.fn();
+const renewConsent = vi.fn();
 vi.mock("@/lib/auth/server", () => ({ signedInUser }));
-vi.mock("@/lib/consent/record", () => ({ recordConsent }));
+vi.mock("@/lib/consent/record", () => ({ recordConsent, renewConsent }));
 vi.mock("@/lib/memory/write", () => ({ writeDoc }));
 vi.mock("@/lib/log", () => ({ log: { error: vi.fn(), info: vi.fn() } }));
 
-const { POST } = await import("./route");
+const { PATCH, POST } = await import("./route");
 
 const VALID = {
   display_name: "Lucía",
@@ -108,6 +109,57 @@ describe("POST /api/onboarding", () => {
   ])("answers 503 without internals when %s", async (_case, arrange) => {
     arrange();
     const res = await onboard(VALID);
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: "unavailable" });
+  });
+});
+
+describe("PATCH /api/onboarding", () => {
+  const renew = (body: unknown, headers: Record<string, string> = { "content-type": "application/json" }) =>
+    PATCH(new Request("http://localhost/api/onboarding", { method: "PATCH", headers, body: JSON.stringify(body) }));
+
+  beforeEach(() => {
+    signedInUser.mockReset().mockResolvedValue({ userId: "u1", db: {} });
+    writeDoc.mockReset();
+    recordConsent.mockReset();
+    renewConsent.mockReset().mockResolvedValue(true);
+  });
+
+  it("renews the consent of the signed-in user and leaves their answers alone", async () => {
+    const res = await renew({ sensitive_consent: true });
+    expect(res.status).toBe(200);
+    expect(renewConsent).toHaveBeenCalledWith("u1");
+    expect(writeDoc).not.toHaveBeenCalled();
+    expect(recordConsent).not.toHaveBeenCalled();
+  });
+
+  it("answers 409 when there is no earlier onboarding", async () => {
+    renewConsent.mockResolvedValue(false);
+    const res = await renew({ sensitive_consent: true });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "onboarding_required" });
+  });
+
+  it.each([
+    ["no consent", {}],
+    ["a consent that isn't true", { sensitive_consent: false }],
+    ["anything else in the body", { sensitive_consent: true, display_name: null }],
+  ])("answers 400 for %s and records nothing", async (_case, body) => {
+    expect((await renew(body)).status).toBe(400);
+    expect(renewConsent).not.toHaveBeenCalled();
+  });
+
+  it("answers 401 without a session and 403 to a cross-site request", async () => {
+    signedInUser.mockResolvedValue(null);
+    expect((await renew({ sensitive_consent: true })).status).toBe(401);
+    const crossSite = { "content-type": "application/json", "sec-fetch-site": "cross-site" };
+    expect((await renew({ sensitive_consent: true }, crossSite)).status).toBe(403);
+    expect(renewConsent).not.toHaveBeenCalled();
+  });
+
+  it("answers 503 without internals when the database fails", async () => {
+    renewConsent.mockRejectedValue(new Error("ECONNREFUSED"));
+    const res = await renew({ sensitive_consent: true });
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({ error: "unavailable" });
   });
