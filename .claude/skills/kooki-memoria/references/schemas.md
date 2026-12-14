@@ -96,9 +96,10 @@ Tipos (`lib/hint-types.ts`): `restock | followup_due | meal_gap | idea_review | 
 ```json
 {
   "intent": "groceries | household | school | followup | nutrition | idea | calendar | breakdown | chat",
+  "things": ["falta café", "comí chilaquiles"],
   "state_updates": [
-    { "doc": "groceries", "op": "update", "id": "…", "data": { "status": "on_list" } },
-    { "doc": "nutrition_log", "op": "add", "data": { "label": "Chilaquiles con pollo", "source": "photo" } }
+    { "words": "falta café", "said_as": "still_to_do", "doc": "groceries", "op": "update", "id": "…", "data": { "on_list": true } },
+    { "words": "comí chilaquiles", "said_as": "already_done", "doc": "nutrition_log", "op": "add", "id": "new", "data": { "label": "Chilaquiles con pollo" } }
   ],
   "assistant_reply": {
     "text": "Anotado: chilaquiles a las 2:10. Hoy a las 8 tienes cena.",
@@ -110,13 +111,21 @@ Tipos (`lib/hint-types.ts`): `restock | followup_due | meal_gap | idea_review | 
 ```
 `hint_id` debe existir en las pistas del turno; si no existe, el servidor quita `question` y `hint_id`.
 
+**`things`, `words` y `said_as`** hacen que el modelo lea antes de decidir. `things` no se usa después. `said_as` ∈ `still_to_do | already_done | waiting_for_someone | they_answered | other`; `settle` (`lib/ai/apply-turn.ts`) decide con él:
+- `still_to_do` quita `done_today`, `bought_today` y `paid`; `already_done` en `household` pone `done_today`.
+- Estado de un seguimiento: `still_to_do` → `pending_send`; `waiting_for_someone` → `waiting_reply`; `they_answered` → `done`; `already_done` → `waiting_reply`, salvo que venga `done`. Unas palabras que empiezan con "esperando" o "waiting for" valen como `waiting_for_someone`.
+- Un seguimiento nuevo con `day` y `start` se vuelve evento de `calendar_context`.
+- Un `add` de `groceries` sin nombre toma las palabras de la persona.
+
+Sin `assistant_reply` pero con algo en `state_updates`, el turno vale y la UI dice "Anotado". Si nada se pudo guardar, la captura se estaciona.
+
 **Campos de `data` por doc** (los demás se descartan; `lib/memory/apply.ts`):
 - `groceries`: `name`, `on_list`, `bought_today` (el servidor agrega hoy a `purchases` y recalcula ciclo y estado). Un `add` con un nombre que ya existe actualiza ese artículo.
 - `household`: `name`, `done_today` (agrega hoy a `history`).
 - `family`: `nickname`.
-- `followups`: `topic`, `contact`, `status`. El servidor pone `created_at` y `next_check_at` = ahora + `followup_hours` (o las horas aprendidas de ese contacto, `learned.followup_hours` activo); al pasar a `waiting_reply` reinicia `next_check_at`. Al pasar a `done` pone `done_at` (y lo quita si se reabre): de ahí aprende `followup_hours`.
+- `followups`: `topic`, `contact`, `status`. El servidor pone `created_at` y `next_check_at` = ahora + `followup_hours` (o las horas aprendidas de ese contacto, `learned.followup_hours` activo); al pasar a `waiting_reply` reinicia `next_check_at`. Al pasar a `done` pone `done_at` (y lo quita si se reabre): de ahí aprende `followup_hours`. Un `update` solo cambia el seguimiento si las palabras nombran su tema o contacto, o si no nombran ninguno y era el único en ese estado; si no, se crea uno nuevo.
 - `nutrition_log`: `label`, `time` (si falta o es futura, la hora actual), `kcal_est` (solo en modo `calories`, redondeado a decenas). Va al día de hoy; se guardan 7 días.
-- `calendar_context`: `title`, `kind`, `start`, `bring`, `member_id` (solo si existe en `family`), y la fecha como `in_days` o `weekday` (la resuelve el código) o `date` exacta. Con `repeat_days` + `start` es un recurrente nuevo con `status: "proposed"`. Pago (solo eventos puntuales): `payment_amount` y la fecha límite como `payment_due_in_days`, `payment_due_weekday` o `payment_due_date` (si falta, la del evento); `paid: true` solo en `update` (en un `add` nace sin pagar) y nunca en un turno con foto. `payment_amount` ≤ 20 000; una fecha límite pasada se vuelve hoy.
+- `calendar_context`: `title`, `kind`, `start`, `bring`, `member_id` (solo si existe en `family`), y el día como se dijo en `day` (lo resuelve `resolveDay`). Con `repeat_days` + `start` es un recurrente nuevo con `status: "proposed"`. Pago (solo eventos puntuales): `payment_amount` y la fecha límite en `payment_due`, escrita igual que `day` (si falta, la del evento); `paid: true` solo en `update` (en un `add` nace sin pagar) y nunca en un turno con foto. `payment_amount` ≤ 20 000; una fecha límite pasada se vuelve hoy.
 - `parking_lot`: `text`. `review_on` = el siguiente sábado (nunca hoy).
 - `profile_rules`: solo `low_energy`, con `op: update`.
 - `archive` quita el item del doc y guarda una copia en `archive_docs` (`doc`, `place`, `item`); "Mi memoria" → Archivado lo recupera o lo borra para siempre.

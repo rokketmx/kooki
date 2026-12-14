@@ -95,6 +95,10 @@ describe("POST /api/demo/turn", () => {
     expect(await (await turn({ text: "hi" })).json()).toEqual({ mode: "scripted" });
     expect(runTurn).not.toHaveBeenCalled();
 
+    // Nothing of what the model sent could be filed.
+    modelSays([{ doc: "groceries", op: "update", id: "nope", data: { on_list: true } }]);
+    expect(await (await turn({ text: "hi" })).json()).toEqual({ mode: "scripted" });
+
     runTurn.mockResolvedValue({ ok: false, reason: "unavailable" });
     const res = await turn({ text: "hi" });
     expect(res.status).toBe(200);

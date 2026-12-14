@@ -153,7 +153,7 @@ export function playScripted(entry: ScriptedEntry, input: { text: string; photo:
   const asked = hint && question ? fill(question, hint) : null;
   const model: ApplyTurnOutput["assistant_reply"] = { ...reply, hint_id: asked ? hint!.id : null, question: asked };
   return {
-    reply: cleanReply(model, hints),
+    reply: cleanReply(model, hints, null),
     docs: result.written,
     archived: result.archived,
     deadlines: deadlinesFor(docs.calendar_context, result.written, context.now.date),

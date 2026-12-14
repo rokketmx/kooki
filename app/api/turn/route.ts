@@ -98,16 +98,18 @@ export async function POST(request: Request): Promise<Response> {
     followupHours: followupHoursFor(docs.learned),
   };
 
-  const model = await runTurn(turnMessage(docs, context, input), photo);
-  if (!model.ok) {
-    // Only the text can wait in parked ideas; the photo stays in the person's capture box.
+  // Only the text can wait in parked ideas; the photo stays in the person's capture box.
+  const park = async (reason: string): Promise<Response> => {
     const { saved } = input
       ? await saveUpdates(user.db, user.userId, [parkedUpdate(input)], applyContext, docs)
       : { saved: [] };
     await recordEvents(user.userId, capturedEvents(parsed.data));
-    log.warn("turn.parked", { reason: model.reason, parked: saved.length === 1, photo: !!photo, ms: Date.now() - started });
+    log.warn("turn.parked", { reason, parked: saved.length === 1, photo: !!photo, ms: Date.now() - started });
     return answer(200, { mode: "parked", parked: saved.length === 1, photo_unread: !!photo });
-  }
+  };
+
+  const model = await runTurn(turnMessage(docs, context, input), photo);
+  if (!model.ok) return park(model.reason);
 
   const { intent, state_updates, assistant_reply } = model.output;
   // A photo is kept only when it becomes a meal or a one-off event (a school flyer); anything else read
@@ -133,7 +135,9 @@ export async function POST(request: Request): Promise<Response> {
       applyContext.photoKey = undefined;
     }
   }
-  const reply = cleanReply(assistant_reply, context.hints);
+  // The reply says it's noted, but none of it could be filed: the person's words are kept instead.
+  if (state_updates.length > 0 && result.saved.length === 0 && result.unsaved === 0) return park("nothing_filed");
+  const reply = cleanReply(assistant_reply, context.hints, photo ? null : input);
   const mealAdded = state_updates.some((u) => u.op === "add" && u.doc === "nutrition_log") && "nutrition_log" in result.written;
   await recordEvents(user.userId, [
     ...capturedEvents(parsed.data),

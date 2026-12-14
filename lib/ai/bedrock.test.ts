@@ -38,7 +38,7 @@ describe("runTurn", () => {
     const { input } = send.mock.calls[0][0] as { input: Record<string, never> };
     expect(input).toMatchObject({
       modelId: "test-model",
-      inferenceConfig: { maxTokens: 900 },
+      inferenceConfig: { maxTokens: 1_200 },
       toolConfig: { toolChoice: { tool: { name: "apply_turn" } } },
     });
     expect(send.mock.calls[0][1].abortSignal).toBeInstanceOf(AbortSignal);

@@ -92,7 +92,9 @@ export async function POST(request: Request): Promise<Response> {
 
   const { intent, state_updates, assistant_reply } = model.output;
   const result = applyUpdates(state_updates, applyContext, docs);
-  const reply = cleanReply(assistant_reply, context.hints);
+  // Same as an account: a reply that says "noted" over nothing isn't shown.
+  if (state_updates.length > 0 && Object.keys(result.written).length === 0) return scripted("nothing_filed");
+  const reply = cleanReply(assistant_reply, context.hints, photo ? null : input);
   log.info("demo.turn", {
     intent,
     updates: state_updates.length,

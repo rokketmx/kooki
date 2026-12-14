@@ -91,6 +91,11 @@
 - Variable `NEXT_PUBLIC_APP_URL`, que ningún código usaba (ver REMOVED.md).
 
 ### Fixed
+- El asistente distingue un encargo de algo ya hecho: "mándale la cotización" queda por mandar y "ya pagué la luz" no marca el pago del festival. Ver DECISIONS, 14 dic.
+- Una junta o llamada con día y hora va al calendario y avisa del choque, aunque el modelo la mande como seguimiento.
+- "Le mandé la propuesta a Carlos" ya no cierra otro seguimiento.
+- Las capturas con varias cosas ya no pierden una; si nada se pudo guardar, el texto queda en ideas estacionadas.
+- kooki no agrega una moneda que la persona no escribió.
 - El dictado en español salía sin sentido con la app en inglés: no había cómo cambiar el idioma.
 - Activar la tarjeta del día reintenta una vez si falla. Ajustes dice si el servidor ya no tiene el dispositivo.
 - Fechas de eventos y pagos: el modelo nombra el día (`day`, `payment_due`) y `resolveDay` pone la fecha. Antes calculaba la fecha él mismo y fallaba en más de la mitad de los casos.
