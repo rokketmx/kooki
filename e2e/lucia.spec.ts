@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createServerAdmin } from "@aws-amplifygen3/auth-js/server";
 import { expect, test } from "@playwright/test";
+import { PRIVACY_VERSION } from "../lib/memory/profile";
 import { outdateConsent } from "../tests/local-sql";
 import { accountId, logIn, newAccount, removeAccount, start, type Account } from "./account";
 
@@ -92,6 +93,12 @@ test("B6: when the privacy notice changes, she only sees the consent card and ke
   await page.getByRole("button", { name: "Continuar" }).click();
   await expect(page.getByText(/Marca la casilla para continuar/)).toBeVisible();
   await consent.check();
+
+  // A newer notice came out with the card open: it loads again, unticked, and nothing was recorded.
+  await page.route("**/api/onboarding", (route) => route.fulfill({ status: 409, json: { error: "notice_changed" } }), { times: 1 });
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await expect(consent).not.toBeChecked();
+  await consent.check();
   await page.getByRole("button", { name: "Continuar" }).click();
 
   await expect(page).toHaveURL(/\/es\/app$/);
@@ -115,7 +122,7 @@ test("B6: there is no consent to renew before onboarding", async ({ page }) => {
     await page.goto("/es/login");
     await logIn(page, fresh);
     await expect(page.getByRole("heading", { name: "¿Cómo te llamo?" })).toBeVisible();
-    const res = await page.request.patch("/api/onboarding", { data: { sensitive_consent: true } });
+    const res = await page.request.patch("/api/onboarding", { data: { sensitive_consent: true, privacy_version: PRIVACY_VERSION } });
     expect(res.status()).toBe(409);
   } finally {
     await removeAccount(fresh);

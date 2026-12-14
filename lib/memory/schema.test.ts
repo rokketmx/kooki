@@ -9,6 +9,7 @@ const VALID = {
   day_start_hour: 7,
   overwhelm: "forgetting",
   sensitive_consent: true,
+  privacy_version: PRIVACY_VERSION,
   tz: "America/Mexico_City",
   locale: "es",
 };
@@ -27,6 +28,7 @@ describe("onboardingInput", () => {
   it.each([
     ["no 18+ confirmation (B2)", { adult_confirmed: false }],
     ["no consent (B6)", { sensitive_consent: false }],
+    ["no version of the notice", { privacy_version: undefined }],
     ["a name over 30 characters", { display_name: "x".repeat(31) }],
     ["a blank name", { display_name: "   " }],
     ["a name with control characters", { display_name: "Lu\u0000cía" }],
