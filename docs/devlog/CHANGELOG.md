@@ -73,7 +73,8 @@
 
 ### Removed
 - Variables de entorno de topes (`USER_DAILY_TURN_CAP`, `USER_DAILY_PHOTO_CAP`, `GLOBAL_DAILY_TURN_CAP`, `DEMO_SESSION_TURN_CAP`, `DEMO_DAILY_TURN_CAP`) y `intEnv` (ver REMOVED.md).
-- H3d: paso "Send daily push" de `keepalive.yml` (llamaba a una ruta que aún no existe; vuelve con H3f).
+- H3d: paso "Send daily push" de `keepalive.yml` (llamaba a una ruta que aún no existía; volvió con H3e+f).
+- Variable `NEXT_PUBLIC_APP_URL`, que ningún código usaba (ver REMOVED.md).
 
 ### Fixed
 - Tope de registros por IP: usa la dirección del visitante (entrada `len − 4` de X-Forwarded-For) y no la salida de Amplify que todos comparten.
