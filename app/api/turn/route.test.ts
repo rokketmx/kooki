@@ -327,6 +327,55 @@ describe("POST /api/turn", () => {
     expect((await turn({ text: "Festival", shared: false })).status).toBe(400);
   });
 
+  it("files a dictated meal as voice", async () => {
+    runTurn.mockResolvedValue({
+      ok: true,
+      output: { intent: "meal", state_updates: [{ doc: "nutrition_log", op: "add", data: { label: "Torta" } }], assistant_reply: { text: "Anotado." } },
+    });
+    expect((await turn({ text: "me comí una torta", voice: true })).status).toBe(200);
+    expect((written.nutrition_log as { days: Record<string, { meals: unknown[] }> }).days["2026-12-09"].meals).toMatchObject([{ label: "Torta", source: "voice" }]);
+  });
+
+  it("files a capture that waited on the phone under the day it was written, on today's quota, and asks nothing", async () => {
+    const meal = {
+      ok: true,
+      output: {
+        intent: "meal",
+        state_updates: [{ doc: "nutrition_log", op: "add", data: { label: "Torta" } }],
+        assistant_reply: { text: "Anotado.", hint_id: "h1", question: "¿Lo agrego?" },
+      },
+    };
+    runTurn.mockResolvedValue(meal);
+    const res = await turn({ text: "me comí una torta", captured_at: "2026-12-07T20:10:00.000Z" });
+    expect(res.status).toBe(200);
+    expect((await res.json()).reply).toMatchObject({ hint: null, question: null });
+    expect(runTurn.mock.calls[0][0]).toContain('"today":"2026-12-07"');
+    const { days } = written.nutrition_log as { days: Record<string, { meals: unknown[] }> };
+    expect(days["2026-12-07"].meals).toMatchObject([{ label: "Torta", time: "14:10" }]);
+    expect(takeTurn).toHaveBeenCalledWith("u1", "2026-12-09");
+    // Its hour isn't the one when it arrived: nothing to learn from.
+    expect(recordEvents).toHaveBeenCalledWith("u1", [{ type: "capture" }]);
+  });
+
+  it("refuses a capture written on another account's screen, before reading or spending anything", async () => {
+    const res = await turn({ text: "Algo de Lucía", account: "u2" });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "other_account" });
+    expect(takeTurn).not.toHaveBeenCalled();
+    expect(runTurn).not.toHaveBeenCalled();
+    runTurn.mockResolvedValue({ ok: true, output: { intent: "other", state_updates: [], assistant_reply: { text: "Ok." } } });
+    expect((await turn({ text: "hola", account: "u1" })).status).toBe(200);
+  });
+
+  it("files it as of now when the phone's date can't be right", async () => {
+    runTurn.mockResolvedValue({ ok: true, output: { intent: "other", state_updates: [], assistant_reply: { text: "Ok." } } });
+    for (const captured_at of ["2026-12-24T00:00:00.000Z", "2026-11-01T00:00:00.000Z"]) {
+      expect((await turn({ text: "hola", captured_at })).status).toBe(200);
+      expect(runTurn.mock.lastCall![0]).toContain('"today":"2026-12-09"');
+    }
+    expect((await turn({ text: "hola", captured_at: "ayer" })).status).toBe(400);
+  });
+
   it("takes a flyer's photo back when its event couldn't be saved, and keeps none for a weekly event", async () => {
     runTurn.mockResolvedValue({
       ok: true,

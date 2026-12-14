@@ -48,7 +48,13 @@
     "retry": "Try again",
     "navLabel": "Your kooki",
     "memory": "My memory",
-    "settings": "Settings"
+    "settings": "Settings",
+    "offline": "I can't reach your memory right now. You can still write here: I'll keep it on this phone and sort it when the connection is back.",
+    "leaving": {
+      "what": "Some captures on this phone haven't been sent yet. If you log out, they're deleted from here.",
+      "stay": "Stay",
+      "go": "Log out and delete them"
+    }
   },
   "Onboarding": {
     "progress": "Step {step} of {total}",
@@ -126,7 +132,9 @@
           "answers": "Your onboarding answers: what to help with first, when your day starts and what weighs on you.",
           "captures": "What you capture: lists, follow-ups, events, chores, ideas and meals.",
           "photos": "Photos you take (meals or school flyers), only if you take them. From a flyer kooki takes only the event, never names.",
-          "usage": "Usage metadata (what kind of action and when, never its content), so kooki can learn your rhythm."
+          "usage": "Usage metadata (what kind of action and when, never its content), so kooki can learn your rhythm.",
+          "push": "If you turn on the daily card: the address and keys your browser gives to send you notifications, and its language, until you turn it off or delete your account.",
+          "device": "On your phone, only while kooki can't connect: the text you captured, until it's sent, you log out or someone else logs in to kooki there."
         }
       },
       "notAsked": {
@@ -143,7 +151,12 @@
       },
       "processors": {
         "title": "Who processes it",
-        "body": "kooki runs on Amazon Web Services (AWS) in the United States: the database, sign-in, photo storage and the AI model (Amazon Bedrock). AWS processes the data on kooki's behalf, under the AWS service terms. Voice is transcribed in your browser and never leaves your device."
+        "items": {
+          "aws": "Amazon Web Services (AWS), in the United States: the database, sign-in, photo storage and the AI model (Amazon Bedrock). AWS processes the data on kooki's behalf, under the AWS service terms.",
+          "voice": "Your browser, if you dictate: it turns your voice into text. Depending on the browser, it does so on your device or sends the audio to its maker's service (such as Google or Apple), under their terms. kooki receives only the text, never the audio. You can always type instead.",
+          "push": "Your browser's notification service (such as Google, Apple or Mozilla), if you turn on the daily card. The message only says your card is ready: nothing from your memory.",
+          "signup": "Cloudflare Turnstile, when you create your account: it checks technical data from your browser to tell people from bots. It never sees what you capture."
+        }
       },
       "retention": {
         "title": "How long it's kept",
@@ -241,7 +254,8 @@
       "pending": "Waiting for your OK: it counts every week once you confirm it.",
       "confirm": "Confirm",
       "confirmItem": "Confirm {item}"
-    }
+    },
+    "calories": "About {kcal, number} kcal (estimate)"
   },
   "Settings": {
     "title": "Settings",
@@ -262,6 +276,13 @@
       "typeWord": "Type {word} to confirm.",
       "confirm": "Delete my account and everything",
       "cancel": "Not now"
+    },
+    "calories": {
+      "title": "Meals",
+      "label": "Show approximate calories",
+      "off": "Off: kooki talks about meal times and energy, not calories.",
+      "on": "On: each new meal carries a rough estimate. There are no goals or limits, and it isn't nutrition advice.",
+      "failed": "I couldn't change it right now. You can try again."
     }
   },
   "Demo": {
@@ -430,7 +451,16 @@
       "removed": "I removed {title}.",
       "failed": "I couldn't save that just now. You can try again, or later in My memory."
     },
-    "sharedNote": "I put what you shared in the box. Check it and tap Save."
+    "sharedNote": "I put what you shared in the box. Check it and tap Save.",
+    "voice": {
+      "start": "Dictate",
+      "stop": "Stop",
+      "listening": "Listening… Your browser turns your voice into text; kooki never gets the audio.",
+      "denied": "I can't use the microphone here. You can type it instead.",
+      "nothing": "I didn't catch anything. Try again or type it.",
+      "failed": "Dictation isn't working right now. You can type it instead."
+    },
+    "queued": "There's no connection right now. I kept it on this phone."
   },
   "Today": {
     "title": "Today",
@@ -546,5 +576,18 @@
       "enabled": "Done: turned on.",
       "disabled": "Turned off."
     }
+  },
+  "Waiting": {
+    "count": "{count, plural, one {1 capture is waiting on this phone. It goes out by itself when there's a connection.} other {# captures are waiting on this phone. They go out by themselves when there's a connection.}}",
+    "sendNow": "Try now",
+    "sending": "Sending…",
+    "done": "{count, plural, one {Done: the capture that was waiting on this phone is in your memory.} other {Done: the # captures that were waiting on this phone are in your memory.}}",
+    "donePartly": "{count, plural, one {I sent the capture that was waiting on this phone, but part of it wasn't saved. You can check in My memory.} other {I sent the # captures that were waiting on this phone, but part of them wasn't saved. You can check in My memory.}}"
+  },
+  "SchoolAsk": {
+    "question": "Want to tell me the school schedule?",
+    "example": "However you'd say it. E.g.: school starts at 8 and ends at 2; swimming on Tuesdays at 5.",
+    "yes": "Yes, I'll tell you",
+    "notNow": "Not now"
   }
 }

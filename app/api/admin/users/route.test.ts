@@ -2,11 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const signedInUser = vi.fn();
 const recordAdminAction = vi.fn();
+const finishAdminAction = vi.fn();
 const isAdmin = vi.fn();
 const admin = { listUsers: vi.fn(), banUser: vi.fn(), unbanUser: vi.fn(), deleteUser: vi.fn() };
 vi.mock("@/lib/auth/server", () => ({ signedInUser }));
 vi.mock("@/lib/auth/admin", () => ({ authAdmin: () => admin }));
-vi.mock("@/lib/admin/audit", () => ({ recordAdminAction, isAdmin }));
+vi.mock("@/lib/admin/audit", () => ({ recordAdminAction, finishAdminAction, isAdmin }));
 const deleteUserPhotos = vi.fn();
 vi.mock("@/lib/photos/store", () => ({ deleteUserPhotos }));
 vi.mock("@/lib/log", () => ({ log: { error: vi.fn(), info: vi.fn() } }));
@@ -29,7 +30,8 @@ function post(body: unknown, headers: Record<string, string> = { "content-type":
 describe("POST /api/admin/users", () => {
   beforeEach(() => {
     signedInUser.mockReset().mockResolvedValue(session(true));
-    recordAdminAction.mockReset().mockResolvedValue(undefined);
+    recordAdminAction.mockReset().mockResolvedValue("7");
+    finishAdminAction.mockReset().mockResolvedValue(undefined);
     isAdmin.mockReset().mockResolvedValue(false);
     admin.listUsers.mockReset().mockResolvedValue({ data: { users: [TARGET], total: 1 }, error: null });
     for (const fn of [admin.banUser, admin.unbanUser, admin.deleteUser]) fn.mockReset().mockResolvedValue({ data: {}, error: null });
@@ -57,6 +59,7 @@ describe("POST /api/admin/users", () => {
       ["me", "unblock", "u2"],
       ["me", "delete", "u2"],
     ]);
+    expect(finishAdminAction.mock.calls).toEqual(Array(3).fill(["7", "done"]));
   });
 
   it("deletes only when the email is typed again", async () => {
@@ -101,9 +104,22 @@ describe("POST /api/admin/users", () => {
     expect(admin.deleteUser).not.toHaveBeenCalled();
   });
 
-  it("is 503 when the backend refuses the change (the attempt stays recorded)", async () => {
+  it("is 503 when the backend refuses the change (the attempt stays recorded, as failed)", async () => {
     admin.banUser.mockResolvedValue({ data: {}, error: { code: "x" } });
     expect((await post({ email: TARGET.email, action: "block" })).status).toBe(503);
     expect(recordAdminAction).toHaveBeenCalledWith("me", "block", "u2");
+    expect(finishAdminAction).toHaveBeenCalledWith("7", "failed");
+  });
+
+  it("keeps the account, recorded as failed, when its photos can't be deleted first", async () => {
+    deleteUserPhotos.mockRejectedValue(new Error("s3 down"));
+    expect((await post({ email: TARGET.email, action: "delete", confirm_email: TARGET.email })).status).toBe(503);
+    expect(admin.deleteUser).not.toHaveBeenCalled();
+    expect(finishAdminAction).toHaveBeenCalledWith("7", "failed");
+  });
+
+  it("still answers that it was done when only its outcome couldn't be noted", async () => {
+    finishAdminAction.mockRejectedValue(new Error("db down"));
+    expect((await post({ email: TARGET.email, action: "block" })).status).toBe(200);
   });
 });

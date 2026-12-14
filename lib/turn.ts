@@ -3,7 +3,7 @@ import type { ModelDoc, StateUpdate } from "@/lib/ai/apply-turn";
 import { log } from "@/lib/log";
 import { applyToDoc, planUpdates, type ApplyContext } from "@/lib/memory/apply";
 import { findItem, type ArchiveDoc, type ArchivedItem } from "@/lib/memory/archive";
-import { changeItem, type ItemDoc } from "@/lib/memory/docs";
+import { changeItem, type ItemDoc, type MemoryDoc } from "@/lib/memory/docs";
 import { DOC_SCHEMAS, parseDocs, type LoadedDocs } from "@/lib/memory/schema";
 import { hasConsented } from "@/lib/memory/profile";
 import { writeDoc } from "@/lib/memory/write";
@@ -14,9 +14,10 @@ import { toArchive } from "@/lib/turn-result";
 
 type Json = Record<string, unknown>;
 
-// The person's documents, each validated again (parseDocs).
-async function loadDocs(db: UserBackend): Promise<LoadedDocs> {
-  const { data, error } = await db.from("memory_docs").select("doc, content");
+// The person's documents (all, or only the ones a route needs), each validated again (parseDocs).
+async function loadDocs(db: UserBackend, only?: readonly MemoryDoc[]): Promise<LoadedDocs> {
+  const query = db.from("memory_docs").select("doc, content");
+  const { data, error } = await (only ? query.in("doc", [...only]) : query);
   if (error) throw new Error(error.code ?? "read_failed");
   const { docs, skipped } = parseDocs((data ?? []) as { doc: string; content: unknown }[]);
   if (skipped > 0) log.warn("turn.docs_skipped", { skipped });
@@ -25,11 +26,11 @@ async function loadDocs(db: UserBackend): Promise<LoadedDocs> {
 
 // The documents of a person who gave both consents for the current privacy notice (with profile_rules,
 // written by onboarding), or null when they still have to (403 consent_required).
-export async function loadConsentedDocs(db: UserBackend): Promise<LoadedDocs | null> {
+export async function loadConsentedDocs(db: UserBackend, only?: readonly Exclude<MemoryDoc, "profile_rules">[]): Promise<LoadedDocs | null> {
   const consent = await db.from("consents").select("adult_confirmed_at, sensitive_consent_at, privacy_version").maybeSingle();
   if (consent.error) throw new Error(consent.error.code ?? "consent_read_failed");
   if (!hasConsented(consent.data)) return null;
-  const docs = await loadDocs(db);
+  const docs = await loadDocs(db, only && ["profile_rules", ...only]);
   return docs.profile_rules ? docs : null;
 }
 

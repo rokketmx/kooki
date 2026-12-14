@@ -6,10 +6,12 @@ import { useRouter } from "@/i18n/navigation";
 import { backend } from "@/lib/backend/browser";
 import { DAY_START_HOURS, FOCUS, OVERWHELM, type Focus, type Overwhelm } from "@/lib/memory/profile";
 import { useSignedIn } from "../auth/useSignedIn";
+import { clearOutbox } from "../capture/outbox";
 import { DailyPushSetting } from "../push/DailyPushSetting";
+import { CaloriesSetting } from "./CaloriesSetting";
 
 type Answers = { name: string; focus: Focus[]; dayStart: number | null; overwhelm: Overwhelm | null };
-type State = { status: "loading" } | { status: "unavailable" } | { status: "ready"; answers: Answers };
+type State = { status: "loading" } | { status: "unavailable" } | { status: "ready"; answers: Answers; calories: boolean };
 
 const PRIMARY = "rounded-xl bg-foreground px-6 py-3 text-lg text-background aria-busy:opacity-80";
 const CHOICE = "rounded-xl border px-5 py-3 text-left text-lg aria-pressed:bg-foreground aria-pressed:text-background";
@@ -24,7 +26,8 @@ function answersFrom(content: unknown): Answers {
   };
 }
 
-// USER-FLOWS F: change the onboarding answers, turn the daily push on or off, and delete the account.
+// USER-FLOWS F: change the onboarding answers, turn calorie estimates and the daily push on or off, and
+// delete the account.
 export function Settings() {
   const t = useTranslations("Settings");
   const tOnboarding = useTranslations("Onboarding");
@@ -41,7 +44,7 @@ export function Settings() {
         .then(({ data, error }) => {
           if (error) setState({ status: "unavailable" });
           else if (!data) router.replace("/app/onboarding");
-          else setState({ status: "ready", answers: answersFrom(data.content) });
+          else setState({ status: "ready", answers: answersFrom(data.content), calories: data.content?.nutrition_mode === "calories" });
         })
         .catch(() => setState({ status: "unavailable" })),
     [router],
@@ -65,10 +68,10 @@ export function Settings() {
     );
   }
 
-  const answers = state.answers;
+  const { answers, calories } = state;
   function update(patch: Partial<Answers>) {
     setNotice(null);
-    setState({ status: "ready", answers: { ...answers, ...patch } });
+    setState({ status: "ready", calories, answers: { ...answers, ...patch } });
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -169,6 +172,7 @@ export function Settings() {
         </button>
       </form>
 
+      <CaloriesSetting initial={calories} />
       <DailyPushSetting />
       <DeleteAccount />
     </div>
@@ -208,6 +212,8 @@ function DeleteAccount() {
       });
       if (response.status === 401) return router.replace("/login");
       if (!response.ok) return setNotice(t("errors.unavailable"));
+      // Nothing of theirs stays on this phone either.
+      clearOutbox();
       // The sessions are gone on the server; this drops the local one.
       await backend()
         .auth.signOut()

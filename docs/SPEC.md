@@ -37,7 +37,7 @@ No afirmes en ningún material que "nadie más" hace algo: di lo que kooki hace 
 - **Por qué así y no con calorías:** el TDAH se asocia con más riesgo de trastornos alimentarios, y las apps de conteo de calorías se han relacionado con conductas alimentarias de riesgo. Lo más común en TDAH es otra cosa: olvidarse de comer (sobre todo con estimulantes, que quitan el apetito).
 - **Uso:** foto del plato o "comí chilaquiles con pollo".
 - **Funciona así:** registra qué comió y a qué hora. Cruza las horas sin comer con la agenda: *"Llevas 5 horas sin comer y a las 8 tienes cena. Algo ligero ahora y llegas con energía."*
-- **Calorías: apagadas por defecto.** El usuario puede activarlas en ajustes (`nutrition_mode: calories`). Aun así, siempre se muestran como estimación aproximada, no hay metas de déficit y nunca se sugiere saltarse comidas ni compensar.
+- **Calorías: apagadas por defecto.** El usuario puede activarlas en Ajustes (`nutrition_mode: calories`) y cada comida nueva lleva una estimación. Siempre se muestran como estimación aproximada, no hay metas ni límites y nunca se sugiere saltarse comidas ni compensar.
 - No es consejo médico ni nutricional.
 
 ### F4 · Estacionamiento de ideas (`parking_lot`)
@@ -60,19 +60,19 @@ No afirmes en ningún material que "nadie más" hace algo: di lo que kooki hace 
 |---|---|---|
 | **Now Card** ("Solo lo de ahora") | Parálisis ante listas largas y ceguera temporal | La pantalla principal muestra **una** tarjeta con duración estimada ("2 min: enviar cotización") y **una barra de tiempo libre** antes del siguiente compromiso |
 | **Hazlo más pequeño, con contexto** | Tareas ambiguas o grandes | Divide el pendiente en 3 pasos físicos que **caben en el tiempo libre real**: *"Tienes 25 min antes de la junta. Estos 3 pasos caben."* |
-| **Captura en 1 toque** | Se olvida la idea mientras busca dónde escribir | Atajos del ícono de la PWA (micrófono o cámara) y Web Share Target desde WhatsApp o la galería |
+| **Captura en 1 toque** | Se olvida la idea mientras busca dónde escribir | Atajo del ícono de la PWA que abre la caja lista para escribir, dictado o foto a un toque, y Web Share Target para el texto de WhatsApp. Sin conexión, el texto espera en el teléfono y se envía solo |
 | **Modo niebla** | Días de fatiga ejecutiva | Un interruptor: interfaz mínima ("Hoy, lo mínimo:"), pausa lo no crítico (solo queda "¿Ya comiste?") y sugiere 1 tarea de mantenimiento (agua, comer, cerrar 1 pendiente trivial). Mientras está activo, kooki no aprende nada |
 | **Reinicio sin culpa** | Abandono tras fallar 2 o 3 días | Al volver tras 3 días sin cambios: nada en rojo ni atrasos. Los seguimientos que vencieron hace más de 3 días pasan al archivo (se recuperan con un toque) y pregunta: *"¿Arrancamos hoy con una sola cosa?"* |
 | **Mi memoria** | Desconfianza en la IA y datos encerrados | Cada documento en tarjetas legibles, con botón "Ver JSON", y opciones para corregir o borrar cualquier dato y exportar todo |
 | **¿Por qué me preguntas esto?** | Sugerencias que parecen arbitrarias | Cada pregunta proactiva enlaza los datos que la dispararon ("Café: última compra hace 16 días · ciclo de 14") |
 | **Lo que aprendí de ti** | Apps que tratan igual a todos y cansan | Con el uso, kooki aprende la hora real del usuario, qué preguntas le sirven, su tamaño de paso, su ritmo de comidas y cuánto tardan sus contactos. Propone el ajuste (*"¿Muevo tu tarjeta a las 21:00?"*) y solo lo aplica si el usuario acepta. Todo se ve y se puede olvidar en Mi memoria |
-| **Tarjeta del día (push)** *(extra de H3)* | Proactividad que solo existe si abres la app | 1 notificación diaria a las 8:00 con la Now Card. Opt-in, se pide con un toque. En iPhone requiere la PWA instalada (iOS 16.4 o más reciente) |
+| **Tarjeta del día (push)** *(extra de H3)* | Proactividad que solo existe si abres la app | 1 notificación diaria cerca de las 8:00 (hora de Ciudad de México) que avisa que la tarjeta Hoy está lista, sin nada de la memoria en el texto. Opt-in, se pide con un toque. En iPhone requiere la PWA instalada (iOS 16.4 o más reciente) |
 
 ## 5. Documentos de memoria por usuario
 
 | Documento | Contenido |
 |---|---|
-| `profile_rules` | Nombre o apodo, foco inicial, hora de arranque, qué lo agobia, consentimientos (del onboarding). Modo de nutrición (`meals` por defecto o `calories`), meta calórica solo si el usuario la activa, umbrales de seguimiento, idioma, zona horaria, hora del push |
+| `profile_rules` | Nombre o apodo, foco inicial, hora de arranque, qué lo agobia, consentimientos (del onboarding). Modo de nutrición (`meals` por defecto o `calories`), umbrales de seguimiento, idioma, zona horaria, hora del push |
 | `groceries` | Historial de compras y ciclo estimado por artículo |
 | `followups` | Compromisos con estado y siguiente revisión |
 | `nutrition_log` | Comidas del día con hora (kcal solo en modo `calories`) |
@@ -102,7 +102,7 @@ Botón **"Try the demo"** en la entrada, sin crear cuenta. Carga un perfil ficti
 - **Mi memoria:** ve, corrige, borra o exporta como JSON todo lo que kooki recuerda, incluido lo que aprendió del uso.
 - **Borrar mi cuenta:** elimina sus filas, sus eventos, sus fotos y su suscripción de push.
 - Las fotos se borran a los 30 días (el admin puede cambiar el plazo).
-- El audio de voz no sale del dispositivo: se transcribe en el navegador.
+- Voz: la transcribe el navegador y kooki solo recibe el texto, nunca el audio. Según el navegador, eso pasa en el dispositivo (kooki lo pide cuando está disponible) o en el servicio de su fabricante, como Google o Apple; el aviso de privacidad lo dice.
 
 ## 9. Uso real y validación
 

@@ -3,6 +3,7 @@ import { createServerAdmin } from "@aws-amplifygen3/auth-js/server";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
 import { expect, test } from "@playwright/test";
 import { ageMemory } from "../tests/local-sql";
+import { newAccount, removeAccount, start, type Account } from "./account";
 
 // Mariana (USER-FLOWS D6): she comes back after 4 days away. Nothing in red; the follow-up whose check
 // came round long ago is already in Archived, and kooki asks to start with just one thing.
@@ -14,6 +15,8 @@ const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISO
 const OLD = { id: randomUUID(), topic: "Cotización para Clínica Sol", contact: "Clínica Sol", status: "waiting_reply", created_at: day(-9), next_check_at: day(-7) };
 const RECENT = { id: randomUUID(), topic: "Factura de noviembre", contact: null, status: "pending_send", created_at: day(-4), next_check_at: day(-2) };
 
+let other: Account | undefined;
+
 async function findUser() {
   const { data } = await admin.listUsers({ search: { field: "email", value: email } });
   return data?.users.find((u) => u.email === email);
@@ -22,6 +25,7 @@ async function findUser() {
 test.afterAll(async () => {
   const user = await findUser();
   if (user) await admin.deleteUser({ userId: user.id });
+  await removeAccount(other);
 });
 
 test("D6: after 4 days away, the old follow-up is in Archived and kooki asks for just one thing", async ({ page }) => {
@@ -73,4 +77,27 @@ test("D6: after 4 days away, the old follow-up is in Archived and kooki asks for
   await page.getByRole("button", { name: "Recuperar: Cotización para Clínica Sol" }).click();
   await expect(page.getByText("Archivado (0)")).toBeVisible();
   await expect(page.getByRole("button", { name: "Editar: Cotización para Clínica Sol" })).toBeVisible();
+});
+
+test("F3: calories are off until Mariana turns them on in Settings, and then they say they're an estimate", async ({ page }) => {
+  test.setTimeout(90_000);
+  other = await newAccount("mariana-f");
+  await start(page, other, { display_name: "Mariana", focus: ["meals"] });
+  const mariana = createClient(BACKEND, "hpk_v1.local");
+  await mariana.auth.signIn.email(other);
+  const meal = { id: randomUUID(), time: "14:00", label: "Torta de milanesa", source: "text", kcal_est: 640 };
+  const seeded = await mariana.from("memory_docs").insert({ doc: "nutrition_log", content: { days: { [day(0).slice(0, 10)]: { meals: [meal] } } } });
+  expect(seeded.error).toBeNull();
+
+  await page.goto("/es/app/memory");
+  await expect(page.getByText("Torta de milanesa", { exact: true })).toBeVisible();
+  await expect(page.getByText("Unas 640 kcal (estimación)")).toHaveCount(0);
+
+  await page.goto("/es/app/settings");
+  const calories = page.getByRole("switch", { name: "Mostrar calorías aproximadas" });
+  await expect(calories).toHaveAttribute("aria-checked", "false");
+  await calories.click();
+  await expect(calories).toHaveAttribute("aria-checked", "true");
+  await page.goto("/es/app/memory");
+  await expect(page.getByText("Unas 640 kcal (estimación)")).toBeVisible();
 });

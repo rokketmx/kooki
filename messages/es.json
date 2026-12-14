@@ -48,7 +48,13 @@
     "retry": "Reintentar",
     "navLabel": "Tu kooki",
     "memory": "Mi memoria",
-    "settings": "Ajustes"
+    "settings": "Ajustes",
+    "offline": "Ahora no alcanzo tu memoria. Puedes escribir aquí: lo guardo en este teléfono y lo ordeno cuando vuelva la conexión.",
+    "leaving": {
+      "what": "Hay capturas en este teléfono que todavía no se envían. Si cierras sesión, se borran de aquí.",
+      "stay": "Quedarme",
+      "go": "Cerrar sesión y borrarlas"
+    }
   },
   "Onboarding": {
     "progress": "Paso {step} de {total}",
@@ -126,7 +132,9 @@
           "answers": "Tus respuestas del inicio: en qué te ayuda primero, a qué hora arranca tu día y qué te agobia.",
           "captures": "Lo que capturas: listas, seguimientos, eventos, quehaceres, ideas y comidas.",
           "photos": "Fotos que tomes (comidas o circulares de la escuela), solo si las tomas. De una circular kooki saca solo el evento, nunca nombres.",
-          "usage": "Metadatos de uso (qué tipo de acción y cuándo, nunca su contenido), para que kooki aprenda tu ritmo."
+          "usage": "Metadatos de uso (qué tipo de acción y cuándo, nunca su contenido), para que kooki aprenda tu ritmo.",
+          "push": "Si activas la tarjeta del día: la dirección y las llaves que tu navegador da para mandarte notificaciones, y su idioma, hasta que la apagues o borres tu cuenta.",
+          "device": "En tu teléfono, solo mientras kooki no puede conectar: el texto que capturaste, hasta que se envía, cierras sesión o alguien más entra a kooki ahí."
         }
       },
       "notAsked": {
@@ -143,7 +151,12 @@
       },
       "processors": {
         "title": "Quién los procesa",
-        "body": "kooki funciona en Amazon Web Services (AWS), en Estados Unidos: la base de datos, el inicio de sesión, el almacenamiento de fotos y el modelo de IA (Amazon Bedrock). AWS procesa los datos por cuenta de kooki, según los términos de servicio de AWS. La voz se transcribe en tu navegador y nunca sale de tu dispositivo."
+        "items": {
+          "aws": "Amazon Web Services (AWS), en Estados Unidos: la base de datos, el inicio de sesión, el almacenamiento de fotos y el modelo de IA (Amazon Bedrock). AWS procesa los datos por cuenta de kooki, según los términos de servicio de AWS.",
+          "voice": "Tu navegador, si dictas: convierte tu voz en texto. Según el navegador, lo hace en tu dispositivo o manda el audio al servicio de su fabricante (como Google o Apple), bajo sus términos. kooki recibe solo el texto, nunca el audio. Siempre puedes escribir.",
+          "push": "El servicio de notificaciones de tu navegador (como Google, Apple o Mozilla), si activas la tarjeta del día. El mensaje solo dice que tu tarjeta está lista: nada de tu memoria.",
+          "signup": "Cloudflare Turnstile, al crear tu cuenta: revisa datos técnicos de tu navegador para distinguir personas de bots. Nunca ve lo que capturas."
+        }
       },
       "retention": {
         "title": "Cuánto tiempo se guardan",
@@ -241,7 +254,8 @@
       "pending": "Espera tu OK: cuenta cada semana cuando lo confirmes.",
       "confirm": "Confirmar",
       "confirmItem": "Confirmar {item}"
-    }
+    },
+    "calories": "Unas {kcal, number} kcal (estimación)"
   },
   "Settings": {
     "title": "Ajustes",
@@ -262,6 +276,13 @@
       "typeWord": "Escribe {word} para confirmar.",
       "confirm": "Borrar mi cuenta y todo",
       "cancel": "Mejor no"
+    },
+    "calories": {
+      "title": "Comidas",
+      "label": "Mostrar calorías aproximadas",
+      "off": "Apagado: kooki habla de horarios y energía, no de calorías.",
+      "on": "Activo: cada comida nueva lleva una estimación aproximada. Sin metas ni límites, y no es consejo nutricional.",
+      "failed": "No pude cambiarlo ahora. Puedes intentarlo otra vez."
     }
   },
   "Demo": {
@@ -430,7 +451,16 @@
       "removed": "Quité {title}.",
       "failed": "No pude guardarlo ahora. Puedes intentarlo otra vez, o después en Mi memoria."
     },
-    "sharedNote": "Pegué lo que compartiste. Revísalo y toca Guardar."
+    "sharedNote": "Pegué lo que compartiste. Revísalo y toca Guardar.",
+    "voice": {
+      "start": "Dictar",
+      "stop": "Detener",
+      "listening": "Te escucho… Tu navegador convierte tu voz en texto; kooki nunca recibe el audio.",
+      "denied": "Aquí no puedo usar el micrófono. Puedes escribirlo.",
+      "nothing": "No alcancé a oír nada. Intenta de nuevo o escríbelo.",
+      "failed": "El dictado no funciona ahora. Puedes escribirlo."
+    },
+    "queued": "Ahora no hay conexión. Lo guardé en este teléfono."
   },
   "Today": {
     "title": "Hoy",
@@ -546,5 +576,18 @@
       "enabled": "Listo: activada.",
       "disabled": "Apagada."
     }
+  },
+  "Waiting": {
+    "count": "{count, plural, one {Hay 1 captura en espera en este teléfono. Se envía sola cuando haya conexión.} other {Hay # capturas en espera en este teléfono. Se envían solas cuando haya conexión.}}",
+    "sendNow": "Intentar ahora",
+    "sending": "Enviando…",
+    "done": "{count, plural, one {Listo: la captura que esperaba en este teléfono ya está en tu memoria.} other {Listo: las # capturas que esperaban en este teléfono ya están en tu memoria.}}",
+    "donePartly": "{count, plural, one {Envié la captura que esperaba en este teléfono, pero una parte no se guardó. Puedes revisarlo en Mi memoria.} other {Envié las # capturas que esperaban en este teléfono, pero una parte no se guardó. Puedes revisarlo en Mi memoria.}}"
+  },
+  "SchoolAsk": {
+    "question": "¿Me cuentas los horarios de la escuela?",
+    "example": "Dímelo como te salga. Ej.: entran a las 8 y salen a las 2; natación los martes a las 5.",
+    "yes": "Sí, te cuento",
+    "notNow": "Ahora no"
   }
 }

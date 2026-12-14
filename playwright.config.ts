@@ -18,9 +18,13 @@ export default defineConfig({
   use: { baseURL: "http://localhost:3000", trace: "retain-on-failure" },
   projects: [
     // Lucía: iPhone SE viewport. Chromium stands in for WebKit until H3's mobile pass.
-    { name: "lucia", testMatch: /(lucia|lucia-memory|lucia-capture|lucia-family|lucia-share|demo)\.spec\.ts/, use: { ...devices["iPhone SE"], defaultBrowserType: "chromium" } },
+    { name: "lucia", testMatch: /(lucia|lucia-memory|lucia-capture|lucia-family|lucia-share|lucia-school|demo)\.spec\.ts/, use: { ...devices["iPhone SE"], defaultBrowserType: "chromium" } },
     // Mariana: a recent iPhone (USER-FLOWS personas).
     { name: "mariana", testMatch: "mariana.spec.ts", use: { ...devices["iPhone 13"], defaultBrowserType: "chromium" } },
+    // Diego: a mid-range Android.
+    { name: "diego", testMatch: "diego.spec.ts", use: { ...devices["Pixel 5"] } },
+    // A judge trying the demo on a laptop.
+    { name: "judge", testMatch: "judge.spec.ts", use: { ...devices["Desktop Chrome"] } },
     // Jaime as admin, on a laptop.
     { name: "admin", testMatch: "admin.spec.ts", use: { ...devices["Desktop Chrome"] } },
   ],

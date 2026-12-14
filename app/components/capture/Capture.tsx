@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode, type Ref } from "react";
 import { Link } from "@/i18n/navigation";
 import { MAX_INPUT } from "@/lib/capture";
@@ -11,19 +11,23 @@ import { recodePhoto } from "@/lib/photos/recode";
 import type { Agenda, Deadline, Reply } from "@/lib/turn-result";
 import type { MemorySource } from "../memory/source";
 import type { BreakDown } from "./Breakdown";
+import { useDictation } from "./dictation";
 import { NowCard } from "./NowCard";
 
 type ErrorKey = "dailyCap" | "photoCap" | "unavailable" | "invalid" | "invalidPhoto" | "unreadable" | "unreadableKept";
 // What a turn ends in, wherever it was sent (the account's /api/turn or the demo). "left": the page is
-// going somewhere else (sign in again, finish onboarding).
+// going somewhere else (sign in again, finish onboarding). "queued": no connection, so it waits on this
+// phone (outbox.ts).
 export type TurnOutcome =
   | { status: "answered"; reply: Reply; deadlines: Deadline[]; agenda: Agenda; freeMinutes: number; unsaved: number; archived: number }
   | { status: "parked"; parked: boolean; photoUnread: boolean }
+  | { status: "queued" }
   | { status: "error"; key: ErrorKey }
   | { status: "left" };
 // `hint`: the kind of question on screen when this was sent, so the account counts it as taken up.
 // `firstStepOnly`: of the last "Make it smaller" steps, only the first was marked done.
-// `shared`: the text came from another app through the share sheet (USER-FLOWS I5).
+// `shared`: the text came from another app through the share sheet (USER-FLOWS I5). `voice`: at least
+// part of it was dictated.
 export type SendTurn = (input: {
   text: string;
   photo?: string;
@@ -31,6 +35,7 @@ export type SendTurn = (input: {
   hint?: HintType;
   firstStepOnly?: boolean;
   shared?: boolean;
+  voice?: boolean;
 }) => Promise<TurnOutcome>;
 type Result = { status: "idle" } | { status: "sending" } | Exclude<TurnOutcome, { status: "left" }>;
 type Photo = { base64: string; url: string; sample?: DemoSample };
@@ -49,6 +54,8 @@ type Props = {
   onMemoryChanged?: () => void;
   // The person turned the question down ("Not now"); the account reports it, the demo doesn't.
   onHintDismissed?: (hint: HintType) => void;
+  // A capture stayed on this phone, waiting for a connection.
+  onQueued?: () => void;
   // "Hazlo más pequeño" on the Now Card's next action.
   breakDown?: BreakDown;
   // The text box, so the screen can bring focus to it (the restart's "Yes, one thing").
@@ -57,11 +64,11 @@ type Props = {
   shared?: string;
 };
 
-// One box for whatever is on the person's mind (flow C): text, a photo or both. What they typed or
+// One box for whatever is on the person's mind (flow C): text, typed or dictated, a photo or both. What they typed or
 // chose stays in the box until kooki has it, so nothing is lost to a failed request. Focus stays in
 // the box (the keyboard stays open for the next thought); the answer is announced through the live
 // region.
-export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAnswered, onMemoryChanged, onHintDismissed, breakDown, inputRef, shared }: Props) {
+export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAnswered, onMemoryChanged, onHintDismissed, onQueued, breakDown, inputRef, shared }: Props) {
   const t = useTranslations("Capture");
   const [text, setText] = useState("");
   const [photo, setPhoto] = useState<Photo | null>(null);
@@ -88,6 +95,36 @@ export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAn
       setText(shared.slice(0, MAX_INPUT));
       setFromShare(true);
     }
+  }
+
+  // What was dictated lands after what was already in the box, and waits for "Save" like anything else.
+  const [fromVoice, setFromVoice] = useState(false);
+  const beforeVoice = useRef("");
+  const dictation = useDictation(useLocale(), (words) => {
+    if (!words) return;
+    setText([beforeVoice.current, words].filter(Boolean).join(" ").slice(0, MAX_INPUT));
+    setFromVoice(true);
+  });
+
+  function toggleDictation() {
+    if (sending) return;
+    if (dictation.listening) return dictation.stop();
+    beforeVoice.current = text.trim();
+    if (result.status === "error") setResult({ status: "idle" });
+    dictation.start();
+  }
+
+  // Typing takes over from the microphone. An emptied box starts from scratch.
+  function type(value: string) {
+    dictation.cancel();
+    setText(value);
+    if (!value) setFromVoice(false);
+  }
+
+  function emptyText() {
+    setText("");
+    setFromShare(false);
+    setFromVoice(false);
   }
 
   // The preview is a blob URL: let it go when it's replaced or the screen closes.
@@ -145,6 +182,7 @@ export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAn
     event.preventDefault();
     const capture = text.trim();
     if ((!capture && !photo) || sending || preparing) return;
+    dictation.cancel();
     const hint = result.status === "answered" ? result.reply.hint?.type : undefined;
     const done = stepsDone.current;
     const firstStepOnly = !!done && done[0] === true && !done.slice(1).some(Boolean);
@@ -155,6 +193,7 @@ export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAn
       ...(hint && { hint }),
       ...(firstStepOnly && { firstStepOnly }),
       ...(fromShare && { shared: true }),
+      ...(fromVoice && { voice: true }),
     });
     if (outcome.status === "left") return;
     setResult(outcome);
@@ -162,14 +201,14 @@ export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAn
     if (outcome.status === "answered") {
       setRound((n) => n + 1);
       stepsDone.current = null;
-      setText("");
+      emptyText();
       setPhoto(null);
-      setFromShare(false);
       onAnswered?.({ tookHint: !!hint, asks: !!outcome.reply.question });
     }
-    if (outcome.status === "parked" && outcome.parked) {
-      setText("");
-      setFromShare(false);
+    if (outcome.status === "parked" && outcome.parked) emptyText();
+    if (outcome.status === "queued") {
+      emptyText();
+      onQueued?.();
     }
   }
 
@@ -186,7 +225,7 @@ export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAn
           ref={inputRef}
           id={inputId}
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => type(event.target.value)}
           maxLength={MAX_INPUT}
           rows={3}
           placeholder={t(`placeholder.${example}`)}
@@ -235,6 +274,16 @@ export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAn
           >
             {sending ? t("sending") : t("send")}
           </button>
+          {dictation.supported && (
+            <button
+              type="button"
+              onClick={toggleDictation}
+              aria-disabled={sending}
+              className="rounded-xl border px-5 py-3 text-lg"
+            >
+              {t(dictation.listening ? "voice.stop" : "voice.start")}
+            </button>
+          )}
           <button
             ref={photoButton}
             type="button"
@@ -251,6 +300,8 @@ export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAn
       </form>
 
       <div aria-live="polite">
+        {dictation.listening && <p className="text-lg">{t("voice.listening")}</p>}
+        {!dictation.listening && dictation.notice && <p className="text-lg">{t(`voice.${dictation.notice}`)}</p>}
         {fromShare && result.status === "idle" && <p className="text-lg">{t("sharedNote")}</p>}
         {preparing && <p>{t("photo.preparing")}</p>}
         {result.status === "sending" && <p>{t(photo ? "readingPhoto" : "thinking")}</p>}
@@ -300,6 +351,7 @@ export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAn
             {result.photoUnread ? t(result.parked ? "photoUnreadTextParked" : "photoUnread") : t("parked")}
           </p>
         )}
+        {result.status === "queued" && <p className="text-lg">{t("queued")}</p>}
         {result.status === "error" && <p className="text-lg">{t(`errors.${result.key}`)}</p>}
       </div>
     </section>

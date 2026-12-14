@@ -33,7 +33,7 @@ export async function POST(request: Request): Promise<Response> {
 
   let docs;
   try {
-    docs = await loadConsentedDocs(user.db);
+    docs = await loadConsentedDocs(user.db, ["calendar_context", "learned"]);
   } catch (error) {
     log.error("breakdown.read_failed", { error });
     return answer(503, { error: "unavailable" });
