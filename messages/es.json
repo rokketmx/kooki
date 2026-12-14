@@ -110,6 +110,12 @@
       "submit": "Empezar",
       "newTab": "(se abre en otra pestaña)"
     },
+    "renew": {
+      "title": "Cambió el aviso de privacidad",
+      "intro": "Tu memoria y tus respuestas siguen como las dejaste. Solo falta que confirmes el aviso nuevo.",
+      "needed": "Marca la casilla para continuar. Sin ella, kooki no puede guardarte nada nuevo.",
+      "submit": "Continuar"
+    },
     "errors": {
       "conflict": "Algo cambió mientras tanto. Toca Empezar otra vez.",
       "unavailable": "kooki no responde ahora. Tus respuestas siguen aquí: intenta de nuevo en un momento."

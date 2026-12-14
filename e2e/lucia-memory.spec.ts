@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createServerAdmin } from "@aws-amplifygen3/auth-js/server";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
 import { expect, test } from "@playwright/test";
+import { PRIVACY_VERSION } from "../lib/memory/profile";
 
 // Lucía's phone (iPhone SE). USER-FLOWS F: see, correct, delete, restore what the assistant archived,
 // export, then delete the account.
@@ -43,6 +44,7 @@ test("F: Lucía corrects and deletes what kooki remembers, restores an archived 
       day_start_hour: 7,
       overwhelm: null,
       sensitive_consent: true,
+      privacy_version: PRIVACY_VERSION,
       tz: "America/Mexico_City",
       locale: "es",
     },

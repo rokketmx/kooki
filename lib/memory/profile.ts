@@ -34,3 +34,16 @@ export function focusOf(profile: unknown): Focus[] {
   const focus = (profile as Json).focus;
   return Array.isArray(focus) ? focus.filter((f): f is Focus => (FOCUS as readonly unknown[]).includes(f)) : [];
 }
+
+export type SavedAnswers = { name: string; focus: Focus[]; dayStart: number | null; overwhelm: Overwhelm | null };
+
+// The onboarding answers already in profile_rules (cards B1, B3–B5), empty where there are none.
+export function savedAnswers(profile: unknown): SavedAnswers {
+  const p = (typeof profile === "object" && profile !== null ? profile : {}) as Json;
+  return {
+    name: displayName(p) ?? "",
+    focus: focusOf(p),
+    dayStart: typeof p.day_start_hour === "number" ? p.day_start_hour : null,
+    overwhelm: (OVERWHELM as readonly unknown[]).includes(p.overwhelm) ? (p.overwhelm as Overwhelm) : null,
+  };
+}

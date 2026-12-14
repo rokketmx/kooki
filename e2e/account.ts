@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createServerAdmin } from "@aws-amplifygen3/auth-js/server";
 import { expect, type Page } from "@playwright/test";
+import { PRIVACY_VERSION } from "../lib/memory/profile";
 
 // A throwaway account on the local stack, for the specs that start after onboarding.
 const admin = createServerAdmin({ baseUrl: "http://localhost:3001/auth" });
@@ -13,11 +14,14 @@ export async function newAccount(name: string): Promise<Account> {
   return account;
 }
 
+export async function accountId({ email }: Account): Promise<string | undefined> {
+  const { data } = await admin.listUsers({ search: { field: "email", value: email } });
+  return data?.users.find((u) => u.email === email)?.id;
+}
+
 export async function removeAccount(account: Account | undefined): Promise<void> {
-  if (!account) return;
-  const { data } = await admin.listUsers({ search: { field: "email", value: account.email } });
-  const user = data?.users.find((u) => u.email === account.email);
-  if (user) await admin.deleteUser({ userId: user.id });
+  const userId = account && (await accountId(account));
+  if (userId) await admin.deleteUser({ userId });
 }
 
 export async function logIn(page: Page, { email, password }: Account): Promise<void> {
@@ -38,6 +42,7 @@ export async function start(page: Page, account: Account, profile: { display_nam
       day_start_hour: 8,
       overwhelm: null,
       sensitive_consent: true,
+      privacy_version: PRIVACY_VERSION,
       tz: "America/Mexico_City",
       locale: "es",
     },

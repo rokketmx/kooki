@@ -18,7 +18,7 @@ description: Contrato de la memoria de kooki - documentos JSON por usuario, oper
 5. Aplica las operaciones en memoria → escribe con control de versión → responde.
 
 ## Fotos y textos compartidos de la escuela
-`intent: school`: el modelo extrae fecha (relativa → absoluta la resuelve el código), qué llevar, monto y fecha límite (`payment_amount` + `payment_due_in_days | payment_due_weekday | payment_due_date`). La foto de la circular se guarda 30 días con su evento (`photo_key`, lo pone el código). Nunca copia nombres completos de niños, maestros ni de la escuela a la memoria: usa el `member_id` del apodo o lo deja vacío.
+`intent: school`: el modelo extrae el día (`day`), qué llevar, monto y fecha límite (`payment_amount` + `payment_due`). Los dos días van **como se dijeron**, en inglés (`friday`, `tomorrow`, `in_2_days`, `friday_next_week`, `december_23`), y `resolveDay` (`lib/time.ts`) los convierte en fecha: el modelo nunca manda una fecha calculada, porque se equivoca. La foto de la circular se guarda 30 días con su evento (`photo_key`, lo pone el código). Nunca copia nombres completos de niños, maestros ni de la escuela a la memoria: usa el `member_id` del apodo o lo deja vacío.
 
 ## Horarios recurrentes y choques (F5)
 - Un `add` con `repeat_days` crea un recurrente con `status: "proposed"` (lo pone el código, el modelo no puede activarlo). No cuenta en la agenda, el tiempo libre ni los choques hasta que la persona lo confirma con un toque: `POST /api/memory/recurring/[id]` (o "Quitar", que lo borra). La respuesta del turno trae `agenda.weekly` con los propuestos de ese turno; Mi memoria muestra los que siguen pendientes.

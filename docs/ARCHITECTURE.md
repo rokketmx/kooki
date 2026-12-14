@@ -13,7 +13,8 @@ Navegador (PWA, Next.js)
         ├─ Better Auth (sesión) ──► Data API / Postgres con RLS (memory_docs, archive_docs, …)
         ├─ Integración Bedrock ──► Amazon Nova 2 Lite (Converse, herramienta forzada)
         └─ Integración S3 ──► bucket privado kooki-photos (lifecycle 30 días)
-GitHub Actions: ci.yml (verificación + gitleaks) · keepalive.yml (diario → /api/health y, con `CRON_TOKEN`, /api/cron/daily y /api/push/daily)
+GitHub Actions: ci.yml (verificación + gitleaks) · keepalive.yml (diario → /api/health y, con `CRON_TOKEN`, /api/cron/daily)
+EventBridge: regla diaria (8:17 de Ciudad de México) → /api/push/daily
 Service Worker (`public/sw.js`): caché de páginas (red primero) y de `/_next/static`, nunca `/api` ni otro origen; recibe el Web Push. Manifest (`app/manifest.ts`): entradas `/start` (atajo `?capture=1`) y `/share` (share target GET)
 ```
 
@@ -47,8 +48,8 @@ create table public.memory_docs (
 
 -- consents (20261209145958_create_consents.sql): user_id (pk, cascade), adult_confirmed_at, sensitive_consent_at,
 --   privacy_version. B2 y B6 del onboarding como evidencia (LFPDPPP). El usuario solo puede leer su fila (select own);
---   no hay grant de escritura para nadie de la Data API: la escribe POST /api/onboarding con db-js (dueño) y now().
---   La app pide el onboarding otra vez si privacy_version no es la vigente (lib/memory/profile.ts).
+--   no hay grant de escritura para nadie de la Data API: la escriben POST y PATCH /api/onboarding con db-js (dueño) y now().
+--   Si privacy_version no es la vigente (lib/memory/profile.ts), la app pide solo B6 a quien ya tiene perfil, con PATCH.
 -- signup_attempts: ip_hmac (HMAC de la IP con RATE_LIMIT_SECRET, nunca la IP), ventana de 1 h y conteo.
 --   RLS sin políticas ni grants: solo el servidor (db-js) la usa. Lo de más de 24 h se borra al escribir.
 -- archive_docs (20261209194951): borrado blando, una fila por item: id, user_id (cascade), doc (sin profile_rules ni learned),
@@ -114,10 +115,11 @@ La columna **Hito** dice cuándo existe cada ruta: las marcadas solo H3 (sin sub
 | `POST /api/memory/recurring/:id` | Sesión + same-origin (`Sec-Fetch-Site`) | Confirmar con un toque un recurrente que el modelo dejó en `proposed` (I2): pasa a `active` con `confirmWeekly` + `DOC_SCHEMAS` + `writeDoc`; idempotente. Descartarlo es el `DELETE` de arriba | H3a |
 | `PATCH /api/memory/profile_rules` | Sesión + JSON same-origin | Ajustes: cambiar las respuestas B1 y B3–B5 del onboarding (no toca `consents`). Desde H3c también `low_energy`, del interruptor de modo niebla | H1 |
 | `POST /api/push/subscribe` · `DELETE /api/push/subscribe` | Sesión + JSON same-origin + ambos consentimientos (POST) | Guarda o borra la suscripción Web Push de este dispositivo (opt-in con un toque en la oferta E3 o en Ajustes) | H3f |
-| `POST /api/push/daily` | Header `Authorization: Bearer $CRON_TOKEN` | Manda 1 push a cada dispositivo suscrito: "Tu tarjeta de hoy está lista" en su idioma, que abre `/start?from=push`. Sin contenido de la memoria. Borra las suscripciones que el servicio da por muertas (404/410). Sin llaves VAPID responde `configured: false`. Lo llama solo el workflow diario | H3f |
+| `POST /api/push/daily` | Header `Authorization: Bearer $CRON_TOKEN` | Manda 1 push a cada dispositivo suscrito: "Tu tarjeta de hoy está lista" en su idioma, que abre `/start?from=push`. Sin contenido de la memoria. Borra las suscripciones que el servicio da por muertas (404/410). Sin llaves VAPID responde `configured: false`. Solo manda de 7:00 a 11:00 de Ciudad de México y una vez al día; si no, responde `skipped`. Lo llama EventBridge | H3f |
 | `DELETE /api/account` | Sesión + JSON same-origin + `{"confirm":"delete-my-account"}` | Borra la cuenta con `deleteUser` del admin del backend; las filas se van por `on delete cascade` (toda tabla nueva con `user_id` debe declararlo). La UI pide escribir BORRAR/DELETE. Antes borra sus fotos de S3 (`deleteUserPhotos`); si falla, 503 y la cuenta se queda. El borrado del admin hace lo mismo. Las suscripciones de push se van por cascada | H1 |
 | `POST /api/auth/sign-up` | Turnstile + tope por IP | Única vía para crear cuentas (el backend tiene el registro cerrado). Responde 201 también si el correo ya existe | H1 |
 | `POST /api/onboarding` | Sesión + JSON same-origin (`Sec-Fetch-Site`) | B1 y B3–B5 en `profile_rules` (como el usuario, con versión); después B2 y B6 en `consents` (servidor, con `now()`). Sin una fila en `consents` con la versión vigente del aviso no se puede capturar | H1 |
+| `PATCH /api/onboarding` | Sesión + JSON same-origin (`{sensitive_consent: true, privacy_version}`) | Cambió el aviso: renueva solo B6 en `consents` (`now()` y la versión vigente); no toca `profile_rules` ni `adult_confirmed_at`. 409 `onboarding_required` si no hay consentimiento previo o perfil. POST y PATCH reciben la versión del aviso que mostró la pantalla: si no es la vigente, 409 `notice_changed`, no guardan nada y el navegador recarga para mostrar la nueva | H5a |
 | `POST /api/events` | Sesión y consentimiento, mismo origen, JSON | Un evento del navegador: `app_open`, o `hint_accepted`/`hint_dismissed` con su `hint`. Lo demás lo registra el servidor. Responde 200 aunque el tope lo descarte. Con `app_open` además recalcula `learned` (máximo una vez al día, `lib/learned-store.ts`) y responde `learned: true` si lo hizo, para que la pantalla lea la propuesta nueva | H3b · H3d |
 | `POST /api/learned/:id` | Sesión + JSON same-origin (`{action: "accept" \| "forget" \| "reset"}`) | "Lo que aprendí de ti" (E1–E2): aceptar una propuesta, olvidar (sin valor ni evidencia; no se recalcula en 14 días) o reiniciar (se aprende de nuevo solo con lo que pase desde ese momento). `answerLearned` de `lib/learning.ts` + `DOC_SCHEMAS` + `writeDoc`, como el usuario. Registra `learned_accepted` o `learned_rejected` (solo el tipo). 404 si no existe o no es una propuesta. La lectura la hace el navegador con la Data API | H3d |
 | `POST /api/cron/daily` | `Authorization: Bearer <CRON_TOKEN>` (comparación de tiempo constante sobre SHA-256). Sin `CRON_TOKEN` en el servidor responde 404 | Purga diaria (`lib/purge.ts`, como dueño de las tablas, solo por antigüedad): `interaction_events` > 30 días (también de cuentas que ya no entran), `user_quota` y `daily_usage` > 30 días, `demo_sessions` y `signup_attempts` > 24 h, y fotos > 30 días (objeto y fila, hasta 1000 por corrida). Responde solo conteos. Lo llama el workflow diario | H3d |
@@ -163,7 +165,7 @@ Cliente (`lib/photos/recode.ts`): `createImageBitmap` (respeta la orientación) 
 
 **Purga diaria (H3d):** el mismo workflow, después del health check, llama `POST /api/cron/daily` con `CRON_TOKEN` (secreto de GitHub y secreto de Amplify con el mismo valor). Sin `CRON_TOKEN` el paso se salta y la ruta no existe.
 
-**Push diario (H3f):** el mismo workflow, después de la purga, llama `POST /api/push/daily` con `CRON_TOKEN`, sin reintento (un segundo intento tras un envío parcial notificaría dos veces). Corre una vez al día a las 8:17 de Ciudad de México: una sola hora para todos en el MVP. Así se despierta el backend una sola vez al día. GitHub puede retrasar los cron cuando hay carga, y para un resumen diario eso es aceptable. El texto es fijo (ver DECISIONS 13 dic): no lee la memoria ni llama a Bedrock. Llaves: `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` y `VAPID_SUBJECT` en Amplify.
+**Push diario (H3f):** una regla de EventBridge (`scripts/schedule-push.sh`, us-east-2) llama `POST /api/push/daily` con `CRON_TOKEN` a las 8:17 de Ciudad de México: una sola hora para todos en el MVP. No va en el workflow porque GitHub corre sus cron muchas horas tarde (15–17 h en las 5 corridas del 10 al 14 dic). EventBridge espera 5 s por respuesta y reintenta hasta 3 veces en una hora; para que nadie reciba dos avisos, la ruta toma el día en `daily_usage` (scope `push`) antes de mandar. Fuera de 7:00–11:00 no manda nada. El texto es fijo (ver DECISIONS 13 dic): no lee la memoria ni llama a Bedrock. Llaves: `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` y `VAPID_SUBJECT` (`mailto:` o `https:`) en Amplify. El token vive en Amplify, en GitHub y en la conexión de EventBridge (Secrets Manager): si cambia, cambia en los tres. Costo: USD 0.20 por millón de llamadas.
 
 **Por verificar en H0–H1** (registrar el resultado en `DECISIONS.md`; lo resuelto en H0 está en la entrada "H0: esqueleto"): que el ping por la Data API cuente como "uso" para la pausa por inactividad; el SDK y adaptador recomendados por el skill para Next.js en Gen 3; el ID exacto del modelo que acepta la integración; que el Web Share Target funcione en el hosting de Gen 3; si el Better Auth administrado permite el plugin de captcha y el envío de correos.
 
@@ -185,9 +187,9 @@ Cliente (`lib/photos/recode.ts`): `createImageBitmap` (respeta la orientación) 
 ## 10. Costos para el artículo (medir los reales, no copiar esto)
 
 - Amplify Basic: USD 0.
-- Bedrock Nova 2 Lite: referencia de terceros ≈ USD 0.30–0.33 por millón de tokens de entrada y 2.50–2.75 de salida. Un turno de unos 5k de entrada y 400 de salida cuesta cerca de USD 0.0025. **Confirmar en la página de precios de Bedrock** y medir con Cost Explorer.
+- Bedrock Nova 2 Lite: USD 0.33 por millón de tokens de entrada y 2.75 de salida (cargos de Cost Explorer del 9 dic, us-east-2). Un turno de unos 5k de entrada y 400 de salida cuesta cerca de USD 0.0028; el tamaño del turno es una estimación, falta medirlo.
 - S3: centavos (fotos de unos 80 KB que viven 30 días).
-- Reportar en el artículo el costo real del periodo, sacado de Cost Explorer.
+- Reportar en el artículo el costo real del periodo: `COSTS=1 scripts/usage-report.sh <entorno> <desde>` da el uso en totales, los turnos por día y el costo por servicio y por turno. Guarda cada lectura en `docs/drafts/usage/` (solo local), porque la base borra los conteos a los 30 días: córrelo al menos una vez al mes.
 
 ## 11. Cuentas, acceso y admin
 

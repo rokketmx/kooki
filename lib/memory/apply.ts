@@ -1,8 +1,8 @@
 import { z } from "zod";
 import type { ModelDoc, StateUpdate } from "@/lib/ai/apply-turn";
-import { MODEL_DOCS } from "@/lib/ai/apply-turn";
+import { MODEL_DOCS, readableDay } from "@/lib/ai/apply-turn";
 import { choreStatus, cycleOf, groceryStatus } from "@/lib/cycles";
-import { addDays, clockToMinutes, minutesToClock, nextWeekday, type LocalNow } from "@/lib/time";
+import { addDays, clockToMinutes, minutesToClock, nextWeekday, resolveDay, type LocalNow } from "@/lib/time";
 import { DOC_SCHEMAS, text, type DocData } from "./schema";
 
 // Applies the model's state_updates to one document (kooki-memoria, "Límites duros"). The model's
@@ -28,7 +28,8 @@ type Op = { op: "add" | "update" | "archive"; id?: string; data: Record<string, 
 
 const OPS = ["add", "update", "archive"] as const;
 const clock = z.iso.time({ precision: -1 });
-const day = z.iso.date();
+// The day as said ("friday", "in_3_days"): resolveDay turns it into a date.
+const saidDay = z.string().refine(readableDay);
 
 // ---- What the model may send in `data`, per document. Unknown fields are stripped, never stored.
 const groceryData = z.object({ name: text(60).optional(), on_list: z.boolean().optional(), bought_today: z.boolean().optional() });
@@ -54,19 +55,15 @@ const MAX_PAYMENT = 20_000;
 const eventData = z.object({
   title: text(80).optional(),
   kind: KIND.optional(),
-  date: day.optional(),
-  in_days: z.number().int().min(0).max(60).optional(),
-  weekday: z.number().int().min(1).max(7).optional(),
+  day: saidDay.optional(),
   start: clock.optional(),
-  repeat_days: z.array(z.number().int().min(1).max(7)).min(1).max(7).optional(),
+  repeat_days: z.array(z.number().int().min(1).max(7)).max(7).optional(),
   leave_minutes: z.number().int().min(0).max(180).optional(),
   bring: z.array(text(40)).max(10).optional(),
   member_id: z.string().optional(),
   // A payment that comes with the event (a school fee): the due date comes like the event's own.
   payment_amount: z.number().min(0).max(MAX_PAYMENT).optional(),
-  payment_due_in_days: z.number().int().min(0).max(60).optional(),
-  payment_due_weekday: z.number().int().min(1).max(7).optional(),
-  payment_due_date: day.optional(),
+  payment_due: saidDay.optional(),
   paid: z.boolean().optional(),
 });
 const ideaData = z.object({ text: text(280) });
@@ -212,12 +209,6 @@ const nutritionLog: Handler<Docs["nutrition_log"]> = (doc, op, { now, source, ph
   return found ? { days } : null;
 };
 
-function eventDate(data: z.infer<typeof eventData>, today: string): string {
-  if (data.in_days !== undefined) return addDays(today, data.in_days);
-  if (data.weekday !== undefined) return nextWeekday(today, data.weekday);
-  return data.date ?? today;
-}
-
 type EventItem = Docs["calendar_context"]["events"][number];
 
 // The payment after this update, or undefined when there is none. A due date given in the update wins;
@@ -225,14 +216,9 @@ type EventItem = Docs["calendar_context"]["events"][number];
 function paymentOf(data: z.infer<typeof eventData>, current: EventItem["payment"], eventDay: string, today: string): EventItem["payment"] {
   const amount = data.payment_amount ?? current?.amount;
   if (amount === undefined) return undefined;
-  const given =
-    data.payment_due_in_days !== undefined
-      ? addDays(today, data.payment_due_in_days)
-      : data.payment_due_weekday !== undefined
-        ? nextWeekday(today, data.payment_due_weekday)
-        : data.payment_due_date;
+  const given = data.payment_due && resolveDay(today, data.payment_due);
   // A due date given in the past becomes today, so the payment is still brought up.
-  const due = given === undefined ? (current?.due ?? eventDay) : given < today ? today : given;
+  const due = !given ? (current?.due ?? eventDay) : given < today ? today : given;
   return { amount, due: due > eventDay ? eventDay : due, paid: data.paid ?? current?.paid ?? false };
 }
 
@@ -252,7 +238,7 @@ const calendarContext: Handler<Docs["calendar_context"]> = (doc, op, { now, sour
   if (op.op === "add") {
     if (!data.title) return null;
     const kind = data.kind ?? "other";
-    if (data.repeat_days) {
+    if (data.repeat_days?.length) {
       if (!start) return null;
       // A new weekly event waits for the person's tap before it counts (status "proposed").
       const days = [...new Set(data.repeat_days)].sort();
@@ -261,7 +247,7 @@ const calendarContext: Handler<Docs["calendar_context"]> = (doc, op, { now, sour
     }
     // An event read from a photo comes from a flyer, and keeps the photo when it was stored.
     const from: EventItem["source"] = source === "photo" ? "flyer" : source;
-    const date = eventDate(data, now.date);
+    const date = (data.day && resolveDay(now.date, data.day)) || now.date;
     const payment = paymentOf({ ...data, paid: false }, undefined, date, now.date);
     const event = {
       id: uuid(),
@@ -280,8 +266,7 @@ const calendarContext: Handler<Docs["calendar_context"]> = (doc, op, { now, sour
 
   const event = doc.events.find((e) => e.id === op.id);
   if (event) {
-    const moved = data.in_days !== undefined || data.weekday !== undefined || data.date !== undefined;
-    const date = moved ? eventDate(data, now.date) : event.date;
+    const date = (data.day && resolveDay(now.date, data.day)) || event.date;
     const payment = paymentOf(data, event.payment, date, now.date);
     const next = {
       ...event,
@@ -297,7 +282,7 @@ const calendarContext: Handler<Docs["calendar_context"]> = (doc, op, { now, sour
   }
   const weekly = doc.recurring.find((e) => e.id === op.id);
   if (!weekly) return null;
-  const days = data.repeat_days ? [...new Set(data.repeat_days)].sort() : weekly.days;
+  const days = data.repeat_days?.length ? [...new Set(data.repeat_days)].sort() : weekly.days;
   const leaveMinutes = data.leave_minutes ?? weekly.leave_minutes;
   // A new day or time goes back to the person for one tap, as when it was first proposed: neither
   // the model nor text read from a photo moves a schedule they already confirmed.

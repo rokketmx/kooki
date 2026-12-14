@@ -3,6 +3,8 @@
 
 ## [Unreleased]
 ### Added
+- H5b: `scripts/usage-report.sh`: uso, turnos por día y costo, solo en totales.
+- H5a: README completo en inglés con sección corta en español, capturas del demo en `docs/assets/` y diagrama.
 - Kit del arquitecto: CLAUDE.md, docs, agentes, skills, hooks, CI y keep-alive.
 - App Next.js 16.5 en Amplify Gen 3 (preview) con home estática y link "Source code" en el pie.
 - `GET /api/health`: `select 1` a Postgres por `@aws-amplifygen3/db-js` (200/503).
@@ -56,6 +58,7 @@
 - H4: e2e de Diego (Android), del juez con backend y modelo caídos, de I1 y de calorías; `.gitleaks.toml` excluye carpetas generadas.
 
 ### Changed
+- El push diario lo dispara EventBridge a las 8:17 de Ciudad de México (`scripts/schedule-push.sh`), no GitHub Actions. Sale solo por la mañana y una vez al día.
 - Aviso de privacidad `2026-12-v3`: dictado, notificaciones, Turnstile y capturas que esperan en el teléfono. Las cuentas existentes vuelven a ver B6.
 - H4: `/api/breakdown` lee solo el perfil, la agenda y lo aprendido. Prompt `2026-12-13.2`.
 - Tarjeta de consentimiento: menciona la agenda y que las fotos de comidas y circulares se borran a los 30 días. Prompt `2026-12-09.4`.
@@ -86,6 +89,11 @@
 - Variable `NEXT_PUBLIC_APP_URL`, que ningún código usaba (ver REMOVED.md).
 
 ### Fixed
+- Fechas de eventos y pagos: el modelo nombra el día (`day`, `payment_due`) y `resolveDay` pone la fecha. Antes calculaba la fecha él mismo y fallaba en más de la mitad de los casos.
+- La pregunta proactiva vuelve a aparecer: `hint_id` va siempre con su `question`. kooki ya no debería decir que mandó o compró algo.
+- H5b: el consentimiento se registra solo para la versión del aviso que la persona vio (409 `notice_changed` si ya cambió).
+- H5b: el agente `ship-gate` buscaba un `seed.json` que no existe.
+- H5a: al cambiar el aviso de privacidad, quien ya tiene su perfil ve solo la tarjeta de consentimiento (`PATCH /api/onboarding`) y conserva nombre, foco, hora y agobio. Antes repetía las 6 tarjetas en blanco y lo que saltaba se borraba.
 - El aviso, la spec y la arquitectura decían que la voz nunca sale del dispositivo: depende del navegador, y ahora lo dicen.
 - Sin conexión, abrir kooki con la sesión iniciada mandaba al login; ahora deja la caja de captura.
 - USER-FLOWS describía textos que la app no tiene (I4, I9, "cambiar tono", "No te entendí").

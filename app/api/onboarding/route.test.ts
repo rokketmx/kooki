@@ -1,14 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PRIVACY_VERSION } from "@/lib/memory/profile";
 
 const signedInUser = vi.fn();
 const writeDoc = vi.fn();
 const recordConsent = vi.fn();
+const renewConsent = vi.fn();
 vi.mock("@/lib/auth/server", () => ({ signedInUser }));
-vi.mock("@/lib/consent/record", () => ({ recordConsent }));
+vi.mock("@/lib/consent/record", () => ({ recordConsent, renewConsent }));
 vi.mock("@/lib/memory/write", () => ({ writeDoc }));
 vi.mock("@/lib/log", () => ({ log: { error: vi.fn(), info: vi.fn() } }));
 
-const { POST } = await import("./route");
+const { PATCH, POST } = await import("./route");
 
 const VALID = {
   display_name: "Lucía",
@@ -17,6 +19,7 @@ const VALID = {
   day_start_hour: 7,
   overwhelm: "forgetting",
   sensitive_consent: true,
+  privacy_version: PRIVACY_VERSION,
   tz: "America/Mexico_City",
   locale: "es",
 };
@@ -95,6 +98,14 @@ describe("POST /api/onboarding", () => {
     expect(res.status).toBe(200);
   });
 
+  it("answers 409 and saves nothing when the page showed an older notice", async () => {
+    const res = await onboard({ ...VALID, privacy_version: "older" });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "notice_changed" });
+    expect(writeDoc).not.toHaveBeenCalled();
+    expect(recordConsent).not.toHaveBeenCalled();
+  });
+
   it("answers 409 when the document keeps changing underneath", async () => {
     writeDoc.mockResolvedValue("conflict");
     expect((await onboard(VALID)).status).toBe(409);
@@ -108,6 +119,67 @@ describe("POST /api/onboarding", () => {
   ])("answers 503 without internals when %s", async (_case, arrange) => {
     arrange();
     const res = await onboard(VALID);
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: "unavailable" });
+  });
+});
+
+describe("PATCH /api/onboarding", () => {
+  const renew = (body: unknown, headers: Record<string, string> = { "content-type": "application/json" }) =>
+    PATCH(new Request("http://localhost/api/onboarding", { method: "PATCH", headers, body: JSON.stringify(body) }));
+
+  const RENEWAL = { sensitive_consent: true, privacy_version: PRIVACY_VERSION };
+
+  beforeEach(() => {
+    signedInUser.mockReset().mockResolvedValue({ userId: "u1", db: {} });
+    writeDoc.mockReset();
+    recordConsent.mockReset();
+    renewConsent.mockReset().mockResolvedValue(true);
+  });
+
+  it("renews the consent of the signed-in user and leaves their answers alone", async () => {
+    const res = await renew(RENEWAL);
+    expect(res.status).toBe(200);
+    expect(renewConsent).toHaveBeenCalledWith("u1");
+    expect(writeDoc).not.toHaveBeenCalled();
+    expect(recordConsent).not.toHaveBeenCalled();
+  });
+
+  it("answers 409 when there is no earlier onboarding", async () => {
+    renewConsent.mockResolvedValue(false);
+    const res = await renew(RENEWAL);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "onboarding_required" });
+  });
+
+  it.each([
+    ["no consent", { privacy_version: PRIVACY_VERSION }],
+    ["no version of the notice", { sensitive_consent: true }],
+    ["a consent that isn't true", { ...RENEWAL, sensitive_consent: false }],
+    ["anything else in the body", { ...RENEWAL, display_name: null }],
+  ])("answers 400 for %s and records nothing", async (_case, body) => {
+    expect((await renew(body)).status).toBe(400);
+    expect(renewConsent).not.toHaveBeenCalled();
+  });
+
+  it("answers 409 and records nothing when the page showed an older notice", async () => {
+    const res = await renew({ ...RENEWAL, privacy_version: "older" });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "notice_changed" });
+    expect(renewConsent).not.toHaveBeenCalled();
+  });
+
+  it("answers 401 without a session and 403 to a cross-site request", async () => {
+    signedInUser.mockResolvedValue(null);
+    expect((await renew(RENEWAL)).status).toBe(401);
+    const crossSite = { "content-type": "application/json", "sec-fetch-site": "cross-site" };
+    expect((await renew(RENEWAL, crossSite)).status).toBe(403);
+    expect(renewConsent).not.toHaveBeenCalled();
+  });
+
+  it("answers 503 without internals when the database fails", async () => {
+    renewConsent.mockRejectedValue(new Error("ECONNREFUSED"));
+    const res = await renew(RENEWAL);
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({ error: "unavailable" });
   });

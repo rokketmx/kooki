@@ -18,3 +18,21 @@ export async function recordConsent(userId: string): Promise<void> {
     ),
   );
 }
+
+// Someone who already went through onboarding accepts the current notice: only B6 gets a new timestamp,
+// and B2 (18+) keeps the one from when they confirmed it. False when there is nothing to renew (no
+// earlier consent or no profile), so they go through the cards. Accepting the same notice twice keeps
+// the first timestamp.
+export async function renewConsent(userId: string): Promise<boolean> {
+  return withDatabase(async (client) => {
+    const { rowCount } = await client.query(
+      `update public.consents
+          set sensitive_consent_at = case when privacy_version = $2 then sensitive_consent_at else now() end,
+              privacy_version = $2, updated_at = now()
+        where user_id = $1
+          and exists (select 1 from public.memory_docs where user_id = $1 and doc = 'profile_rules')`,
+      [userId, PRIVACY_VERSION],
+    );
+    return rowCount === 1;
+  });
+}

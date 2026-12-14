@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasConsented, PRIVACY_VERSION } from "./profile";
+import { hasConsented, PRIVACY_VERSION, savedAnswers } from "./profile";
 import { DOC_SCHEMAS, itemPatch, onboardingInput, profileFromOnboarding, profilePatch } from "./schema";
 
 const VALID = {
@@ -9,6 +9,7 @@ const VALID = {
   day_start_hour: 7,
   overwhelm: "forgetting",
   sensitive_consent: true,
+  privacy_version: PRIVACY_VERSION,
   tz: "America/Mexico_City",
   locale: "es",
 };
@@ -27,6 +28,7 @@ describe("onboardingInput", () => {
   it.each([
     ["no 18+ confirmation (B2)", { adult_confirmed: false }],
     ["no consent (B6)", { sensitive_consent: false }],
+    ["no version of the notice", { privacy_version: undefined }],
     ["a name over 30 characters", { display_name: "x".repeat(31) }],
     ["a blank name", { display_name: "   " }],
     ["a name with control characters", { display_name: "Lu\u0000cía" }],
@@ -60,6 +62,19 @@ describe("profileFromOnboarding", () => {
   it("keeps settings made elsewhere when onboarding runs again", () => {
     const profile = profileFromOnboarding(input, { nutrition_mode: "calories", push_enabled: true });
     expect(profile).toMatchObject({ nutrition_mode: "calories", push_enabled: true, display_name: "Lucía" });
+  });
+});
+
+describe("savedAnswers", () => {
+  it("reads back what onboarding saved", () => {
+    const profile = profileFromOnboarding(onboardingInput.parse(VALID), null);
+    expect(savedAnswers(profile)).toEqual({ name: "Lucía", focus: ["kids_school", "home"], dayStart: 7, overwhelm: "forgetting" });
+  });
+
+  it("is empty without a profile or with values it doesn't know", () => {
+    const empty = { name: "", focus: [], dayStart: null, overwhelm: null };
+    expect(savedAnswers(undefined)).toEqual(empty);
+    expect(savedAnswers({ display_name: null, focus: ["diet"], day_start_hour: "7", overwhelm: "x" })).toEqual(empty);
   });
 });
 

@@ -190,3 +190,23 @@
 - **I1 recordado por navegador:** preguntar por los horarios una vez no amerita otro campo en la memoria; si ya hay un horario semanal, no pregunta en ningún dispositivo.
 - **I9 fuera de los flujos:** "lavas lunes y jueves, ¿te recuerdo?" nunca se programó. El ciclo del quehacer (I7) cubre la necesidad.
 - **`admin_audit.outcome`:** la fila se escribe antes de actuar y recibe `done` o `failed` después. Si anotar el resultado falla, la acción no se deshace y queda en el log.
+
+## 2026-12-13 · H5a y H5b: consentimiento renovado y reporte de uso
+- **Aviso nuevo, una sola tarjeta:** quien ya pasó por el onboarding confirma solo B6 (`PATCH /api/onboarding`). Sus respuestas y la fecha de B2 no cambian. **Descartado:** reenviar el onboarding completo con las respuestas de antes, porque volvería a sellar los 18+ sin preguntarlos.
+- **La versión del aviso viaja en la petición:** el consentimiento vale para el texto que la persona vio. Si salió otro con la pantalla abierta, no se guarda nada y la página recarga. **Riesgo aceptado:** quien estaba a media tarjeta del onboarding en ese momento las repite; pasa solo si el aviso cambia en esos segundos.
+- **Reporte de uso en totales:** `scripts/usage-report.sh` lee conteos como dueño de la base y no imprime correos, ids ni contenido. "admins" es el uso propio de Jaime. Guarda cada lectura en local porque la base borra los conteos a los 30 días, y ese plazo (aviso de privacidad) no se alarga por el concurso. Compara costos y turnos hasta anteayer, porque la factura llega con cerca de un día de retraso.
+
+## 2026-12-14 · El modelo nombra el día y el código pone la fecha
+- **Problema:** en el smoke de preview, la circular "this Friday · due by Wednesday" quedó para mañana, aunque la respuesta decía bien los días. El modelo llenaba `date` con una fecha calculada por él. Medido con Nova 2 Lite y los datos del demo: 15 de 39 fechas correctas.
+- **Decisión:** dos campos de texto, `day` y `payment_due`, con el día como se dijo (`friday`, `in_2_days`, `friday_next_week`, `december_23`), y `resolveDay` hace la cuenta. Sustituyen a `date`, `in_days`, `weekday` y `payment_due_*`. Si el modelo aun así escribe una fecha con números, solo se usan el mes y el día: el año lo pone el código.
+- **Resultado:** 203 de 210 (35 frases y circulares, en/es, 3 corridas cada una, dos veces). **Falla conocida:** "el martes de la próxima semana … a más tardar este viernes" sale con otro día; las otras formas de decir "la próxima semana" sí salen.
+- **Si el código no entiende el día:** no se guarda con la fecha de hoy ni se descarta en silencio. La respuesta cuenta como inválida: un reintento y, si vuelve a fallar, el texto original queda en `parking_lot`.
+- **También:** `hint_id` va siempre con su `question`. El modelo elegía pista, pero sin pregunta, y kooki la descartaba.
+- **Aprendizaje:** el demo guionizado no prueba el prompt. Todo cambio de prompt se mide con el modelo real antes de fusionar.
+
+## 2026-12-14 · El push sale por EventBridge, no por GitHub Actions
+- **Problema:** las 5 corridas automáticas de `keepalive.yml` (10 al 14 dic) empezaron entre las 23:04 y la 1:09 de Ciudad de México, no a las 8:17. Para el keep-alive y la purga da igual; una tarjeta de la mañana no puede llegar de noche.
+- **Decisión (Jaime):** una regla de EventBridge en la misma cuenta llama a `/api/push/daily`. `scripts/schedule-push.sh` la crea y la quita; Jaime lo corre y escribe el token, que no pasa por argumentos, archivos ni salida.
+- **Protección en la app:** solo manda de 7:00 a 11:00 de Ciudad de México y una vez al día (`daily_usage`, scope `push`). Así, un reintento o una corrida tardía no molesta a nadie.
+- **Riesgo aceptado:** si el envío se corta a la mitad, ese día algunos no reciben la tarjeta. Es mejor que recibirla dos veces.
+- **Descartado:** Lambda con EventBridge Scheduler (más piezas para una sola llamada) y un servicio de cron externo (otro tercero con el token).

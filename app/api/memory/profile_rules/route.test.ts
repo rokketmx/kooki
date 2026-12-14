@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PRIVACY_VERSION } from "@/lib/memory/profile";
 import { profileFromOnboarding, onboardingInput } from "@/lib/memory/schema";
 
 const signedInUser = vi.fn();
@@ -17,6 +18,7 @@ const PROFILE = profileFromOnboarding(
     day_start_hour: 7,
     overwhelm: null,
     sensitive_consent: true,
+    privacy_version: PRIVACY_VERSION,
     tz: "America/Mexico_City",
     locale: "es",
   }),

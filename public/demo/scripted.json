@@ -11,12 +11,12 @@
           "data": {
             "title": "Obra de teatro",
             "kind": "school",
-            "weekday": 5,
+            "day": "friday",
             "start": "12:00",
             "member_id": "ebe1c56e-3209-4951-ae47-386ce99b7635",
             "bring": ["Disfraz de pirata"],
             "payment_amount": 100,
-            "payment_due_weekday": 3
+            "payment_due": "wednesday"
           }
         }
       ],
@@ -87,7 +87,7 @@
       "match": ["junta", "reunion", "llamada"],
       "intent": "followup",
       "state_updates": [
-        { "doc": "calendar_context", "op": "add", "data": { "title": "Llamada con Clínica Sol", "kind": "meeting", "weekday": 4, "start": "13:30" } }
+        { "doc": "calendar_context", "op": "add", "data": { "title": "Llamada con Clínica Sol", "kind": "meeting", "day": "thursday", "start": "13:30" } }
       ],
       "assistant_reply": {
         "text": "Anoté la llamada con Clínica Sol el jueves a las 13:30.",
@@ -142,12 +142,12 @@
           "data": {
             "title": "School play",
             "kind": "school",
-            "weekday": 5,
+            "day": "friday",
             "start": "12:00",
             "member_id": "ebe1c56e-3209-4951-ae47-386ce99b7635",
             "bring": ["Pirate costume"],
             "payment_amount": 100,
-            "payment_due_weekday": 3
+            "payment_due": "wednesday"
           }
         }
       ],
@@ -218,7 +218,7 @@
       "match": ["meeting", "call with", "appointment"],
       "intent": "followup",
       "state_updates": [
-        { "doc": "calendar_context", "op": "add", "data": { "title": "Call with Sol Clinic", "kind": "meeting", "weekday": 4, "start": "13:30" } }
+        { "doc": "calendar_context", "op": "add", "data": { "title": "Call with Sol Clinic", "kind": "meeting", "day": "thursday", "start": "13:30" } }
       ],
       "assistant_reply": {
         "text": "I noted the call with Sol Clinic on Thursday at 13:30.",

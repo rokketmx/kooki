@@ -8,7 +8,7 @@ Verificas que kooki cumpla el ship gate de *Amplify your Ideas*. Solo lees y eje
 
 ## Revisa
 1. **Vive:** `curl -s -o /dev/null -w "%{http_code}" "$URL"` y `"$URL/api/health"` → 200. La URL sale de `docs/devlog/STATUS.md` *(solo local)*.
-2. **Demo:** la home tiene el botón de demo y `public/demo/seed.json` y `scripted.json` existen y son JSON válidos.
+2. **Demo:** la home tiene el botón de demo y `public/demo/seed.en.json`, `seed.es.json`, `scripted.json` y `breakdown.json` existen y son JSON válidos.
 3. **Keep-alive:** `gh run list --workflow keepalive.yml --limit 3` → la última corrida fue exitosa y tiene menos de 36 h. `gh workflow view keepalive.yml` → no está deshabilitado.
 4. **Cuotas:** `aws amplifygen3 app get --app kooki` → estado del backend (READY o pausado), BCU-h usadas y "Last used".
 5. **Entregables:** compara `docs/HACKATHON.md` *(solo local)* con el repo: LICENSE AGPL-3.0 (texto oficial) y link "Source code" visible en la app, README con links, evidencia del toolkit con al menos 3 entradas.

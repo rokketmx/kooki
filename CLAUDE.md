@@ -40,7 +40,7 @@ PWA que hace de **memoria de trabajo externa** para personas con TDAH y mentes s
 | Onboarding | 6 tarjetas: nombre, 18+, foco, hora de arranque, qué agobia, consentimiento. **No** se pide edad exacta, sexo, peso, diagnóstico ni medicamentos | Minimizar datos; la LFPDPPP pide consentimiento expreso para datos que revelen salud |
 | Admin | `app_admins` + funciones que devuelven solo agregados. El admin no lee memoria, eventos ni fotos | Privacidad de datos de salud |
 | Aprendizaje | El código aprende de `interaction_events` (solo metadatos) y escribe el doc `learned`; el modelo solo redacta. Los cambios visibles requieren el "Sí" del usuario | Explicable, barato y sin inferencias sobre la persona |
-| Push | Web Push (VAPID, librería `web-push`). Lo dispara el workflow diario de GitHub Actions con un token | Gen 3 no tiene cron; una sola corrida al día cuida las BCU-h |
+| Push | Web Push (VAPID, librería `web-push`). Lo dispara una regla de **EventBridge** a las 8:17 de Ciudad de México con un token (`scripts/schedule-push.sh`) | Gen 3 no tiene cron, y el de GitHub Actions corre muchas horas tarde |
 | Región | `us-east-2` | La cuenta está en una AWS Organization cuya SCP bloquea Amplify Gen 3 en us-east-1; us-east-2 tiene Gen 3 y Bedrock (Nova 2 Lite por el perfil `us.`) |
 | Idioma | Código en inglés. UI en inglés (default, para jueces) + español con `next-intl`. El asistente responde en el idioma del usuario | — |
 | Flujo git | Solo Jaime + Claude Code. `main` protegida; trabajo en `feat/*`, `fix/*`; PR propio; Conventional Commits | — |
@@ -62,7 +62,7 @@ PWA que hace de **memoria de trabajo externa** para personas con TDAH y mentes s
 - `gitleaks` corre en pre-commit (`/verify`) y en CI.
 - **Licencia AGPL-3.0-only:** `package.json` lleva `"license": "AGPL-3.0-only"`. La app muestra en el pie de página un link **"Source code"** al repo (AGPL §13). No agregues dependencias con licencias incompatibles (propietarias, SSPL, BSL, "non-commercial"). No aceptes PRs externos: solo Jaime es autor, para poder relicenciar después.
 - **Qué sube a GitHub:** código, README, LICENSE, SECURITY, CLAUDE.md, `.claude/` (agentes, skills, hooks y `settings.json`), `docs/` (SPEC, ARCHITECTURE, USER-FLOWS, evidence) y en `docs/devlog/` solo DECISIONS, CHANGELOG y REMOVED.
-- **Solo local (en `.gitignore`):** `docs/SETUP.md`, `docs/HACKATHON.md`, `docs/devlog/STATUS.md`, `docs/devlog/BLOCKED.md`, `.claude/settings.local.json` y el skill `aws-amplify` del toolkit (se instala, no se copia). Nunca uses `git add -f` con ellos.
+- **Solo local (en `.gitignore`):** `docs/SETUP.md`, `docs/HACKATHON.md`, `docs/devlog/STATUS.md`, `docs/devlog/BLOCKED.md`, `docs/drafts/` (borradores del artículo y del video), `.claude/settings.local.json` y el skill `aws-amplify` del toolkit (se instala, no se copia). Nunca uses `git add -f` con ellos.
 
 ## 4. Limpieza (que nada parezca error)
 
@@ -82,7 +82,7 @@ PWA que hace de **memoria de trabajo externa** para personas con TDAH y mentes s
 | Base de datos | 1 GB por rama | Pausa | Docs compactos; lo de más de 30 días va a `archive_docs` |
 | Entrega | 100 GB y 1 M peticiones CDN | El sitio deja de servir | Imágenes comprimidas, caché largo de estáticos |
 
-Fuera del plan (se cobra aparte): Bedrock, S3 y CloudWatch Logs arriba de 5 GB. Revisa con `scripts/check-usage.sh`. El modo demo funciona aunque el backend esté pausado.
+Fuera del plan (se cobra aparte): Bedrock, S3 y CloudWatch Logs arriba de 5 GB. Revisa con `scripts/check-usage.sh`; uso y costo en totales con `scripts/usage-report.sh` (mínimo una vez al mes: la base borra los conteos a los 30 días). El modo demo funciona aunque el backend esté pausado.
 
 ## 6. Pipeline de 1 llamada por turno
 

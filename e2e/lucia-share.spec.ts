@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createServerAdmin } from "@aws-amplifygen3/auth-js/server";
 import { expect, test } from "@playwright/test";
+import { PRIVACY_VERSION } from "../lib/memory/profile";
 
 // Lucía's phone (iPhone SE). USER-FLOWS I5: she shares the school group's WhatsApp message to kooki.
 // The share sheet opens /share; signed out, the text waits through the log-in and lands in the capture
@@ -36,6 +37,7 @@ test("I5: a message shared from WhatsApp waits through the log-in and is saved w
       day_start_hour: 7,
       overwhelm: null,
       sensitive_consent: true,
+      privacy_version: PRIVACY_VERSION,
       tz: "America/Mexico_City",
       locale: "es",
     },

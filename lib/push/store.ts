@@ -55,3 +55,15 @@ export async function dropSubscriptions(endpoints: readonly string[]): Promise<v
   if (endpoints.length === 0) return;
   await withDatabase((db) => db.query("delete from public.push_subscriptions where endpoint = any($1::text[])", [endpoints]));
 }
+
+// Takes the day's one send. False when it was already taken: EventBridge retries a call that takes too
+// long to answer, and that must not notify anyone twice.
+export async function claimDay(day: string): Promise<boolean> {
+  return withDatabase(async (db) => {
+    const { rowCount } = await db.query(
+      "insert into public.daily_usage (day, scope, count) values ($1, 'push', 1) on conflict (day, scope) do nothing",
+      [day],
+    );
+    return rowCount === 1;
+  });
+}
