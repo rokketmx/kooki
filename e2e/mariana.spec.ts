@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { createServerAdmin } from "@aws-amplifygen3/auth-js/server";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
 import { expect, test } from "@playwright/test";
+import { PRIVACY_VERSION } from "../lib/memory/profile";
 import { ageMemory } from "../tests/local-sql";
 import { newAccount, removeAccount, start, type Account } from "./account";
 
@@ -45,6 +46,7 @@ test("D6: after 4 days away, the old follow-up is in Archived and kooki asks for
       day_start_hour: 8,
       overwhelm: "starting",
       sensitive_consent: true,
+      privacy_version: PRIVACY_VERSION,
       tz: "America/Mexico_City",
       locale: "es",
     },

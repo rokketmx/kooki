@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createServerAdmin } from "@aws-amplifygen3/auth-js/server";
 import { expect, test } from "@playwright/test";
+import { PRIVACY_VERSION } from "../lib/memory/profile";
 
 // Lucía's phone (iPhone SE). USER-FLOWS C, fallback path: the model can't be reached (the e2e server
 // runs with a model id that doesn't exist), so the capture is parked and nothing she typed is lost;
@@ -34,6 +35,7 @@ test("C: with the model unavailable, Lucía's text lands in her parked ideas and
       day_start_hour: 7,
       overwhelm: null,
       sensitive_consent: true,
+      privacy_version: PRIVACY_VERSION,
       tz: "America/Mexico_City",
       locale: "es",
     },

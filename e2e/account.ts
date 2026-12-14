@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createServerAdmin } from "@aws-amplifygen3/auth-js/server";
 import { expect, type Page } from "@playwright/test";
+import { PRIVACY_VERSION } from "../lib/memory/profile";
 
 // A throwaway account on the local stack, for the specs that start after onboarding.
 const admin = createServerAdmin({ baseUrl: "http://localhost:3001/auth" });
@@ -41,6 +42,7 @@ export async function start(page: Page, account: Account, profile: { display_nam
       day_start_hour: 8,
       overwhelm: null,
       sensitive_consent: true,
+      privacy_version: PRIVACY_VERSION,
       tz: "America/Mexico_City",
       locale: "es",
     },

@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "@/i18n/navigation";
+import { PRIVACY_VERSION } from "@/lib/memory/profile";
 import { ConsentTerms } from "./ConsentTerms";
 
 // The privacy notice changed for someone who already has their memory: only the consent card, and the
@@ -29,11 +30,15 @@ export function RenewConsent({ onMissing }: { onMissing: () => void }) {
       const response = await fetch("/api/onboarding", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ sensitive_consent: true }),
+        body: JSON.stringify({ sensitive_consent: true, privacy_version: PRIVACY_VERSION }),
       });
       if (response.ok) router.replace("/app");
       else if (response.status === 401) router.replace("/login");
-      else if (response.status === 409) onMissing();
+      else if (response.status === 409) {
+        // A newer notice came out with this page open: load it again to show that one.
+        if ((await response.json()).error === "notice_changed") window.location.reload();
+        else onMissing();
+      }
       else setNotice(tAuth("errors.unavailable"));
     } catch {
       setNotice(tAuth("errors.unavailable"));

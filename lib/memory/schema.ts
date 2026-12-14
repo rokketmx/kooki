@@ -30,6 +30,9 @@ const dayStartHour = z
   .refine((hour) => (DAY_START_HOURS as readonly number[]).includes(hour))
   .nullable();
 
+// The version of the privacy notice the page showed. The route refuses any but the current one.
+const noticeVersion = z.string().min(1).max(32);
+
 // Cards B1–B6 (USER-FLOWS §4). A skipped card arrives as null (B3: an empty list).
 // B2 and B6 can't be skipped: both must be literally true. Their timestamps are never input.
 export const onboardingInput = z.strictObject({
@@ -39,13 +42,14 @@ export const onboardingInput = z.strictObject({
   day_start_hour: dayStartHour,
   overwhelm: z.enum(OVERWHELM).nullable(),
   sensitive_consent: z.literal(true),
+  privacy_version: noticeVersion,
   tz: timeZone,
   locale: z.enum(routing.locales),
 });
 export type OnboardingInput = z.infer<typeof onboardingInput>;
 
 // B6 again, for someone who already has a profile, when the privacy notice changes.
-export const consentRenewal = z.strictObject({ sensitive_consent: z.literal(true) });
+export const consentRenewal = z.strictObject({ sensitive_consent: z.literal(true), privacy_version: noticeVersion });
 
 type Json = Record<string, unknown>;
 

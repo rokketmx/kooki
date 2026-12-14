@@ -190,3 +190,8 @@
 - **I1 recordado por navegador:** preguntar por los horarios una vez no amerita otro campo en la memoria; si ya hay un horario semanal, no pregunta en ningún dispositivo.
 - **I9 fuera de los flujos:** "lavas lunes y jueves, ¿te recuerdo?" nunca se programó. El ciclo del quehacer (I7) cubre la necesidad.
 - **`admin_audit.outcome`:** la fila se escribe antes de actuar y recibe `done` o `failed` después. Si anotar el resultado falla, la acción no se deshace y queda en el log.
+
+## 2026-12-13 · H5a y H5b: consentimiento renovado y reporte de uso
+- **Aviso nuevo, una sola tarjeta:** quien ya pasó por el onboarding confirma solo B6 (`PATCH /api/onboarding`). Sus respuestas y la fecha de B2 no cambian. **Descartado:** reenviar el onboarding completo con las respuestas de antes, porque volvería a sellar los 18+ sin preguntarlos.
+- **La versión del aviso viaja en la petición:** el consentimiento vale para el texto que la persona vio. Si salió otro con la pantalla abierta, no se guarda nada y la página recarga. **Riesgo aceptado:** quien estaba a media tarjeta del onboarding en ese momento las repite; pasa solo si el aviso cambia en esos segundos.
+- **Reporte de uso en totales:** `scripts/usage-report.sh` lee conteos como dueño de la base y no imprime correos, ids ni contenido. "admins" es el uso propio de Jaime. Guarda cada lectura en local porque la base borra los conteos a los 30 días, y ese plazo (aviso de privacidad) no se alarga por el concurso. Compara costos y turnos hasta anteayer, porque la factura llega con cerca de un día de retraso.

@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { backend } from "@/lib/backend/browser";
-import { DAY_START_HOURS, FOCUS, hasConsented, OVERWHELM, savedAnswers, type Focus, type Overwhelm, type SavedAnswers } from "@/lib/memory/profile";
+import { DAY_START_HOURS, FOCUS, hasConsented, OVERWHELM, PRIVACY_VERSION, savedAnswers, type Focus, type Overwhelm, type SavedAnswers } from "@/lib/memory/profile";
 import { useSignedIn } from "../auth/useSignedIn";
 import { Checkbox, ConsentTerms } from "./ConsentTerms";
 import { RenewConsent } from "./RenewConsent";
@@ -117,13 +117,18 @@ function Cards({ saved }: { saved: SavedAnswers }) {
           day_start_hour: typeof answers.dayStart === "number" ? answers.dayStart : null,
           overwhelm: answers.overwhelm,
           sensitive_consent: answers.consent,
+          privacy_version: PRIVACY_VERSION,
           tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
           locale,
         }),
       });
       if (response.ok) router.replace("/app");
       else if (response.status === 401) router.replace("/login");
-      else setNotice(t(response.status === 409 ? "errors.conflict" : "errors.unavailable"));
+      else if (response.status === 409) {
+        // A newer notice came out with this page open: load it again to show that one.
+        if ((await response.json()).error === "notice_changed") window.location.reload();
+        else setNotice(t("errors.conflict"));
+      } else setNotice(t("errors.unavailable"));
     } catch {
       setNotice(t("errors.unavailable"));
     } finally {
