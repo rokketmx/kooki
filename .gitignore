@@ -35,6 +35,7 @@ docs/SETUP.md
 docs/HACKATHON.md
 docs/devlog/STATUS.md
 docs/devlog/BLOCKED.md
+docs/drafts/
 
 # Third-party skills installed by the Agent Toolkit (install them, don't vendor them)
 .claude/skills/aws-amplify/
