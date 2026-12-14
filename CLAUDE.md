@@ -32,7 +32,7 @@ PWA que hace de **memoria de trabajo externa** para personas con TDAH y mentes s
 | Backend | Backend de Amplify: Postgres + Better Auth + Data API con RLS | Login y datos incluidos en el plan; mismo modelo mental que Supabase |
 | Memoria | Documentos **JSONB**, una fila por "archivo" de la spec (`memory_docs`) | Transparente, exportable como JSON y atómica con columna `version` |
 | IA | Bedrock por **integración de Amplify** (sin llaves). Modelo: **Amazon Nova 2 Lite** (texto + imagen) | Los modelos de Anthropic piden suscripción de Marketplace que el rol acotado no tiene |
-| Voz | Web Speech API en el navegador; sin soporte → teclado | $0 y el audio nunca sale del dispositivo |
+| Voz | Web Speech API en el navegador; sin soporte → teclado | $0 y kooki nunca recibe el audio; según el navegador, se transcribe en el dispositivo o en el servicio de su fabricante |
 | Fotos | S3 **privado** por integración. Retención 30 días por lifecycle, ajustable con `scripts/set-photo-retention.sh` | Son datos de salud: mínimo tiempo guardadas |
 | Nutrición | Modo `meals` (regularidad) por defecto; `calories` solo si el usuario lo activa | El TDAH se asocia con más riesgo de trastornos alimentarios |
 | Explicabilidad | Cada pista proactiva lleva `evidence` (doc, id, campos) y la UI la muestra en "¿Por qué?" | Confianza y transparencia demostrables ante el jurado |
