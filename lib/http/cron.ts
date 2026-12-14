@@ -3,7 +3,8 @@ import { requireEnv } from "@/lib/env";
 import { answer } from "@/lib/http/json-request";
 import { log } from "@/lib/log";
 
-// The daily job's routes (.github/workflows/keepalive.yml) only answer `Authorization: Bearer <CRON_TOKEN>`;
+// The scheduled routes (/api/cron/daily from .github/workflows/keepalive.yml, /api/push/daily from
+// EventBridge) only answer `Authorization: Bearer <CRON_TOKEN>`;
 // while CRON_TOKEN isn't set on the server they don't exist. Returns the response to send instead, or null.
 
 const digest = (value: string) => createHash("sha256").update(value).digest();

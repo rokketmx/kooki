@@ -59,7 +59,8 @@ flowchart LR
   API -->|write as the signed-in user| DB
   API -->|one call per turn| Bedrock["Amazon Bedrock<br/>Nova 2 Lite"]
   API -->|photos, 30 days| S3[("Private S3 bucket")]
-  Cron["GitHub Actions, daily"] --> API
+  Cron["GitHub Actions, daily<br/>keep-alive and clean-up"] --> API
+  Push["Amazon EventBridge, 8:17 am<br/>card of the day by push"] --> API
 ```
 
 **The model interprets, the code calculates.** Each capture is one Bedrock request with a forced tool, so the answer is structured data (an invalid answer gets one retry). That answer is untrusted input: the server checks it against a schema and an allowlist of documents and operations before writing. Dates, purchase cycles, free minutes, clashes and the evidence behind each question are computed in code, not by the model.
