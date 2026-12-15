@@ -56,12 +56,15 @@ describe("how it was said", () => {
       settled({ words, said_as: "still_to_do", doc: "calendar_context", op: "add", data: { title: "Junta", day: said } }).data?.day;
     expect(day("el 30 junta con el contador a las 9")).toBe("day_30");
     expect(day("meeting on the 30th at 9", "Wednesday")).toBe("day_30");
+    expect(day("30 junta con el contador a las 9")).toBe("day_30");
     // Another day is named, it has its month, it isn't a day, or there are two.
     expect(day("kermés el viernes, el pago es el 30", "friday")).toBe("friday");
     expect(day("el 6 de enero es la rosca", "wednesday")).toBe("wednesday");
     expect(day("the 3 kids have a game", "saturday")).toBe("saturday");
     expect(day("del 28 al 30, o el 28 o el 30", "monday")).toBe("monday");
     expect(day("el 99 algo", "monday")).toBe("monday");
+    expect(day("2.5 horas de junta", "monday")).toBe("monday");
+    expect(day("9:30 dentista", "monday")).toBe("monday");
     // The model's own reading stays when it isn't a weekday.
     expect(day("el 30 junta", "december_30")).toBe("december_30");
   });

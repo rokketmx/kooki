@@ -115,7 +115,7 @@ Tipos (`lib/hint-types.ts`): `restock | followup_due | meal_gap | idea_review | 
 - `still_to_do` quita `done_today`, `bought_today` y `paid`; `already_done` en `household` pone `done_today`.
 - Estado de un seguimiento: `still_to_do` → `pending_send`; `waiting_for_someone` → `waiting_reply`; `they_answered` → `done`; `already_done` → `waiting_reply`, salvo que venga `done`. Unas palabras que empiezan con "esperando" o "waiting for" valen como `waiting_for_someone`.
 - Un seguimiento nuevo con `day` y `start` se vuelve evento de `calendar_context`.
-- Si las palabras traen un solo número de día ("el 30") y ningún otro día, y el modelo puso un día de la semana, vale el número (`day_30`).
+- Si las palabras traen un solo número de día ("el 30", o "30" al inicio) y ningún otro día, y el modelo puso un día de la semana, vale el número (`day_30`).
 - Un `add` de `groceries` sin nombre toma las palabras de la persona.
 
 Sin `assistant_reply` pero con algo en `state_updates`, el turno vale y la UI dice "Anotado". Si nada se pudo guardar, la captura se estaciona.
