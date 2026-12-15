@@ -92,6 +92,7 @@
 - Variable `NEXT_PUBLIC_APP_URL`, que ningún código usaba (ver REMOVED.md).
 
 ### Fixed
+- Un encargo nuevo ("mándale la cotización") ya no regresa a "por mandar" un seguimiento que ya esperaba respuesta.
 - "30 junta con el contador" queda el día 30, aunque el modelo copie las palabras sin "el". La respuesta ya no mete una pregunta en el texto.
 - El asistente distingue un encargo de algo ya hecho: "mándale la cotización" queda por mandar y "ya pagué la luz" no marca el pago del festival. Ver DECISIONS, 14 dic.
 - Una junta o llamada con día y hora va al calendario y avisa del choque, aunque el modelo la mande como seguimiento.

@@ -161,9 +161,12 @@ const followups: Handler<Docs["followups"]> = (doc, op, { at, profile, followupH
   const { words } = op;
   const current = op.op === "update" ? doc.items.find((item) => item.id === op.id) : undefined;
   if (op.op === "update" && !current) return null;
-  const other = !!current && !!words && !namesItem(words, current, doc.items, status === "done");
+  // Something already sent isn't "still to send" again: "mándale la cotización" while the networks quote
+  // waits for an answer is another quote.
+  const back = !!current && status === "pending_send" && current.status !== "pending_send";
+  const other = back || (!!current && !!words && !namesItem(words, current, doc.items, status === "done"));
   // A new one is named by the model when that fits what the person said, otherwise by their words.
-  const named = data.data.topic && (!other || shareWords(words, data.data.topic)) ? data.data.topic : undefined;
+  const named = data.data.topic && (!other || (!!words && shareWords(words, data.data.topic))) ? data.data.topic : undefined;
   const topic = named ?? (!current || other ? words : undefined);
   const checkAt = (who: string | null) =>
     new Date(at.getTime() + (followupHours?.(who) ?? profile.followup_hours) * 3_600_000).toISOString();

@@ -187,6 +187,15 @@ describe("a follow-up the person didn't name", () => {
     expect(items(apply("followups", clinic, [{ op: "update", id: ID(1), words: "ya le mande a la clinica", data: { status: "waiting_reply" } }]).content)).toEqual([["Cotización", "waiting_reply"]]);
   });
 
+  it("never moves one that was sent back to still to send: that's another one", () => {
+    const waiting = { items: [item(1, "Cotización de redes", "Clínica Sol", "waiting_reply")] };
+    const { content } = apply("followups", waiting, [{ op: "update", id: ID(1), words: "mándale la cotización al cliente", data: { status: "pending_send" } }]);
+    expect(items(content)).toEqual([
+      ["Cotización de redes", "waiting_reply"],
+      ["mándale la cotización al cliente", "pending_send"],
+    ]);
+  });
+
   it("takes \"I already sent it\" for the only one still to send", () => {
     const sent = (current: unknown) => items(apply("followups", current, [{ op: "update", id: ID(1), words: "ya se la mandé", data: { status: "waiting_reply" } }]).content);
     expect(sent(report)).toEqual([["Monthly report", "waiting_reply"]]);
