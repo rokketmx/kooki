@@ -149,7 +149,7 @@ export function SignedInHome() {
         <button type="button" onClick={() => {
             setProfile({ status: "loading" });
             void loadProfile();
-          }} className="self-start rounded-xl bg-foreground px-6 py-3 text-lg text-background">
+          }} className="self-start rounded-xl bg-accent px-6 py-3 text-lg text-on-accent">
           {t("retry")}
         </button>
         <button type="button" onClick={logOut} className="min-h-11 self-start py-2 text-lg underline">
@@ -241,7 +241,7 @@ export function SignedInHome() {
         <section aria-label={t("logOut")} className="flex flex-col gap-3 rounded-2xl border p-5">
           <p className="text-lg">{t("leaving.what")}</p>
           <div className="flex flex-wrap items-center gap-3">
-            <button type="button" autoFocus onClick={() => setLeaving(false)} className="rounded-xl bg-foreground px-5 py-3 text-lg text-background">
+            <button type="button" autoFocus onClick={() => setLeaving(false)} className="rounded-xl bg-accent px-5 py-3 text-lg text-on-accent">
               {t("leaving.stay")}
             </button>
             <button type="button" onClick={logOut} className="min-h-11 py-2 text-lg underline">

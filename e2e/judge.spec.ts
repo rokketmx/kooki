@@ -12,7 +12,7 @@ test("G: the whole walk works with the backend and the model down", async ({ pag
   await page.route("**/api/**", (route) => route.abort());
 
   await page.goto("/en");
-  await page.getByRole("link", { name: "Try the demo" }).click();
+  await page.getByRole("link", { name: "Try the demo", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Alex's memory" })).toBeVisible();
 
   // A messy thought: one action, one question, and why kooki asks it.

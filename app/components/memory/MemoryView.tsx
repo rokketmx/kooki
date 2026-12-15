@@ -14,7 +14,7 @@ type State =
   | { status: "ready"; docs: DocRow[]; archived: ArchiveRow[]; photos: ReadonlySet<string> };
 const NO_PHOTOS: ReadonlySet<string> = new Set();
 
-const PRIMARY = "rounded-xl bg-foreground px-6 py-3 text-lg text-background aria-busy:opacity-80";
+const PRIMARY = "rounded-xl bg-accent px-6 py-3 text-lg text-on-accent aria-busy:opacity-80";
 const SECONDARY = "rounded-xl border px-5 py-3 text-lg aria-busy:opacity-80";
 const QUIET = "min-h-11 py-2 text-lg underline";
 

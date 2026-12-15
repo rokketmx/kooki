@@ -13,7 +13,7 @@ test("A2a: the demo of Alex works without the backend, keeps changes and starts 
   });
 
   await page.goto("/es");
-  await page.getByRole("link", { name: "Probar la demo" }).click();
+  await page.getByRole("link", { name: "Probar la demo", exact: true }).click();
   await expect(page).toHaveURL(/\/es\/demo$/);
   await expect(page.getByRole("heading", { name: "La memoria de Alex" })).toBeVisible();
   await expect(page.getByText("Te llamo Alex.")).toBeVisible();
@@ -58,7 +58,7 @@ test("A2a: the demo of Alex works without the backend, keeps changes and starts 
 
 test("A2a: the demo speaks English too", async ({ page }) => {
   await page.goto("/en");
-  await page.getByRole("link", { name: "Try the demo" }).click();
+  await page.getByRole("link", { name: "Try the demo", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Alex's memory" })).toBeVisible();
   await expect(page.getByText("Coffee beans", { exact: true })).toBeVisible();
 });
@@ -75,7 +75,8 @@ test("I4: the sample flyer becomes the school play, with its fee and costume, in
   expect(await (await turn).json()).toEqual({ mode: "scripted" });
 
   await expect(page.getByText("Leí la circular: obra de teatro el viernes a las 12:00.", { exact: false })).toBeVisible();
-  await expect(page.getByText("Siguiente: Apartar los $100 de la cuota · 2 min")).toBeVisible();
+  await expect(page.getByText("Apartar los $100 de la cuota", { exact: true })).toBeVisible();
+  await expect(page.getByText("2 min", { exact: true })).toBeVisible();
   const dated = page.getByRole("list", { name: "Lo que anoté con fecha" });
   await expect(dated.getByText(/^Anotado: el pago de Obra de teatro \(\$100\) vence /)).toBeVisible();
   await expect(dated.getByText(/hay que llevar Disfraz de pirata\.$/)).toBeVisible();
@@ -127,7 +128,9 @@ test("D: after an idea, Alex reviews the ideas one at a time and starts with one
   const chosen = (await idea.locator("p.text-2xl").textContent()) ?? "";
   await idea.getByRole("button", { name: "Start with this one" }).click();
   // The review ends: the idea is the next action, with its "Make it smaller", on the same card.
-  await expect(page.getByText(`Starting with: ${chosen}`)).toBeFocused();
+  await expect(page.getByText("Starting with", { exact: true })).toBeVisible();
+  // The idea is also listed in Alex's memory, further down: the first one is on the card.
+  await expect(page.getByText(chosen, { exact: true }).first()).toBeFocused();
   await expect(idea).toBeHidden();
   await page.getByRole("button", { name: "Make it smaller" }).click();
   await expect(page.getByRole("button", { name: /^Done: / })).toHaveCount(3);
@@ -151,7 +154,7 @@ test("D3: \"Make it smaller\" splits the next action into 3 steps that fit befor
   await page.goto("/en/demo");
   await page.getByRole("textbox", { name: "What's on your mind?" }).fill("I can't start the report");
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Next: Open the document and write only the title · 2 min")).toBeVisible();
+  await expect(page.getByText("Open the document and write only the title", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Make it smaller" }).click();
   // Alex's supplier meeting is about 25 minutes away.
   await expect(page.getByText(/^You have 2\d min free before what's next\.$/)).toBeVisible();

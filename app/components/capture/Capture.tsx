@@ -278,7 +278,7 @@ export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAn
           <button
             type="submit"
             aria-disabled={sending || preparing}
-            className="rounded-xl bg-foreground px-6 py-3 text-lg text-background"
+            className="rounded-xl bg-accent px-6 py-3 text-lg text-on-accent"
           >
             {sending ? t("sending") : t("send")}
           </button>

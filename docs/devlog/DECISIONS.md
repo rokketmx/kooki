@@ -247,3 +247,19 @@
 - **Descartado:** un paso nuevo del modelo para elegir la idea (gasta Bedrock y decide por la persona) y llevar la revisión a Mi memoria (cambia de pantalla, que era la queja).
 - **Medición con el modelo (15 dic, 20 llamadas por versión, ~USD 0.013 cada una):** con `2026-12-15.1`, 0 de 20 mandan a una app de notas. Pero 2 de 20 tratan una idea como app ya hecha ("Open the carpool app") y 10 de 20 empiezan navegando dentro de kooki ("Abre la lista de ideas", "Open kooki app"). Con `2026-12-15.2` (ningún paso abre kooki, una lista o una sección; una idea se empieza): la idea sale bien en 2 de 2 ("Sketch the app idea on paper") y el súper en 1 de 2. Pero "Abre la lista de ideas" (6 de 6) y "Open the follow-ups section" (2 de 2) siguen. **Riesgo aceptado:** ese primer paso estorba, pero no saca a la persona de kooki. Para las ideas, el botón "Revisar mis ideas" ya está en la misma tarjeta. No se filtra en código, porque quitar un paso rompería "3 pasos".
 
+## 2026-12-15 · Imagen: calma con un solo acento
+- **Contexto:** un experto en TDAH y diseño revisó kooki. Hasta hoy era blanco y negro con Arial: tranquila, pero sin identidad.
+- **Decisión (prioridad 1, aprobada por Jaime):**
+  - Un acento verde salvia, nunca rojo: `#1E6B52` en claro y `#6EC4A7` en oscuro.
+  - En oscuro, el texto sobre el botón es casi negro: con blanco quedaba en 2.1:1 y no pasaba AA.
+  - La siguiente acción va en su propia caja verde suave, a 24 px; lo que kooki entendió, pequeño y en gris.
+  - Tipografía Atkinson Hyperlegible (OFL), servida desde la app.
+  - La portada muestra la Now Card real del demo.
+- **Contraste:** todos los pares de texto pasan AA en claro y oscuro (6.3 a 16:1). Los bordes verdes solo enmarcan cajas; ningún control depende de ellos.
+- **Pendiente (prioridades 2 y 3, antes del 10 ene):**
+  - Ordenar la pantalla principal.
+  - "Revisar ideas" sin el "Idea 1 de 5" (Jaime lo había aprobado: se pregunta aparte).
+  - Que el modo niebla encoja la pantalla.
+  - Ícono y textos.
+  - Las capturas del README siguen con el diseño anterior.
+

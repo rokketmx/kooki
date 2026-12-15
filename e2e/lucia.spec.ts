@@ -72,7 +72,7 @@ test("A2b + B: Lucía signs up, onboards in six cards and is greeted by name", a
   await page.getByRole("button", { name: "Cerrar sesión" }).click();
   await expect(page).toHaveURL(/\/es$/);
   // Let the home page settle after sign-out, so the next tap isn't lost to its refresh.
-  await expect(page.getByText("Suelta un pensamiento desordenado. Recibe una sola acción siguiente.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Suelta un pensamiento desordenado. Recibe una sola acción siguiente." })).toBeVisible();
 
   await page.getByRole("link", { name: "Iniciar sesión" }).click();
   await page.getByLabel("Correo").fill(email);

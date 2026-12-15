@@ -84,7 +84,7 @@ export function LearnedCard({ source, onChanged, onDone }: Props) {
           disabled={busy}
           aria-busy={busy}
           onClick={() => void answer("accept")}
-          className="rounded-xl bg-foreground px-5 py-3 text-lg text-background aria-busy:opacity-80"
+          className="rounded-xl bg-accent px-5 py-3 text-lg text-on-accent aria-busy:opacity-80"
         >
           {t("yes")}
         </button>

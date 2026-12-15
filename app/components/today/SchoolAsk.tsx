@@ -57,7 +57,7 @@ export function SchoolAsk({ source, onDone, onSkip }: Props) {
       </h2>
       <p className="text-base">{t("example")}</p>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={onDone} className="rounded-xl bg-foreground px-5 py-3 text-lg text-background">
+        <button type="button" onClick={onDone} className="rounded-xl bg-accent px-5 py-3 text-lg text-on-accent">
           {t("yes")}
         </button>
         <button type="button" onClick={onDone} className="min-h-11 py-2 text-lg underline">

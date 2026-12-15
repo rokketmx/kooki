@@ -100,7 +100,7 @@ export function RestartCard({ source, onDone, onArchived }: Props) {
         </p>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={close} className="rounded-xl bg-foreground px-5 py-3 text-lg text-background">
+        <button type="button" onClick={close} className="rounded-xl bg-accent px-5 py-3 text-lg text-on-accent">
           {t("start")}
         </button>
         <button type="button" onClick={close} className="min-h-11 py-2 text-lg underline">
