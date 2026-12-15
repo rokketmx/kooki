@@ -375,6 +375,13 @@ export type Planned = { doc: ModelDoc; ops: Op[] };
 const MAX_ARCHIVES = 2;
 
 // Groups the updates by document and drops the ones that can't apply anywhere (unknown doc or op).
+// A capture written in several lines comes back with its line breaks, which no text field takes: they
+// become spaces, so the text isn't refused.
+const LINE_BREAKS = /[\p{Cc}\u2028\u2029]+/gu;
+const oneLine = (value: unknown): unknown =>
+  typeof value === "string" ? value.replace(LINE_BREAKS, " ").replace(/ {2,}/g, " ") : Array.isArray(value) ? value.map(oneLine) : value;
+const oneLineData = (data: Record<string, unknown>) => Object.fromEntries(Object.entries(data).map(([field, value]) => [field, oneLine(value)]));
+
 export function planUpdates(updates: readonly StateUpdate[]): { planned: Planned[]; dropped: number } {
   const byDoc = new Map<ModelDoc, Op[]>();
   let dropped = 0;
@@ -386,7 +393,7 @@ export function planUpdates(updates: readonly StateUpdate[]): { planned: Planned
       dropped++;
       continue;
     }
-    byDoc.set(doc, [...(byDoc.get(doc) ?? []), { op, id: op === "add" ? undefined : update.id, words: update.words, data: update.data ?? {} }]);
+    byDoc.set(doc, [...(byDoc.get(doc) ?? []), { op, id: op === "add" ? undefined : update.id, words: oneLine(update.words) as string | undefined, data: oneLineData(update.data ?? {}) }]);
   }
   return { planned: [...byDoc].map(([doc, ops]) => ({ doc, ops })), dropped };
 }

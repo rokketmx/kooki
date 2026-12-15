@@ -92,6 +92,8 @@
 - Variable `NEXT_PUBLIC_APP_URL`, que ningún código usaba (ver REMOVED.md).
 
 ### Fixed
+- Una captura en varios renglones ya no falla con "No pude conectar ahora": los saltos de línea se vuelven espacios, y si el modelo no responde, el texto largo se guarda completo en varias ideas.
+- Un documento lleno (4 KB) ya no rechaza lo nuevo: lo más viejo pasa a Archivado y la respuesta lo dice.
 - Un encargo nuevo ("mándale la cotización") ya no regresa a "por mandar" un seguimiento que ya esperaba respuesta.
 - "30 junta con el contador" queda el día 30, aunque el modelo copie las palabras sin "el". La respuesta ya no mete una pregunta en el texto.
 - El asistente distingue un encargo de algo ya hecho: "mándale la cotización" queda por mandar y "ya pagué la luz" no marca el pago del festival. Ver DECISIONS, 14 dic.

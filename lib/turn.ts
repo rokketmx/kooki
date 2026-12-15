@@ -6,6 +6,7 @@ import { findItem, type ArchiveDoc, type ArchivedItem } from "@/lib/memory/archi
 import { changeItem, type ItemDoc, type MemoryDoc } from "@/lib/memory/docs";
 import { DOC_SCHEMAS, parseDocs, type LoadedDocs } from "@/lib/memory/schema";
 import { hasConsented } from "@/lib/memory/profile";
+import { makeRoom } from "@/lib/memory/room";
 import { writeDoc } from "@/lib/memory/write";
 import { toArchive } from "@/lib/turn-result";
 
@@ -69,8 +70,12 @@ export async function saveUpdates(
   const { planned, dropped } = planUpdates(updates);
   let skipped = 0;
   const results = await Promise.all(
-    planned.map(async (plan) => {
-      const { doc } = plan;
+    planned.map(async (given) => {
+      const { doc } = given;
+      // A full document first files its oldest items in Archived (lib/memory/room.ts).
+      const room = makeRoom(given, docs[doc], ctx);
+      const plan = { doc, ops: [...room.map((id) => ({ op: "archive" as const, id, data: {} })), ...given.ops] };
+      if (room.length > 0) log.info("turn.made_room", { doc, archived: room.length });
       const copies = await keepCopies(db, toArchive(plan, docs)).catch((error: unknown) => {
         log.error("turn.archive_threw", { error });
         return null;

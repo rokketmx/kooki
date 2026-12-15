@@ -50,12 +50,23 @@ export function applyUpdates(updates: readonly StateUpdate[], ctx: ApplyContext,
   return { written, archived, dropped: dropped + skipped };
 }
 
-// When the model can't answer, the capture still isn't lost: it goes to parked ideas.
+// When the model can't answer, the capture still isn't lost: it goes to parked ideas, whole. An idea holds
+// 280 characters, so a long one is kept in several, cut between sentences where it can be.
 const PARKED_MAX = 280;
 
-export function parkedUpdate(input: string): StateUpdate {
-  const text = input.length > PARKED_MAX ? `${input.slice(0, PARKED_MAX - 1).trimEnd()}…` : input;
-  return { doc: "parking_lot", op: "add", data: { text } };
+export function parkedUpdates(input: string): StateUpdate[] {
+  const pieces: string[] = [];
+  let rest = input.replace(/\s+/g, " ").trim();
+  while (rest.length > PARKED_MAX) {
+    const head = rest.slice(0, PARKED_MAX + 1);
+    const sentence = Math.max(...[". ", "? ", "! ", "; "].map((end) => head.lastIndexOf(end)));
+    const space = head.lastIndexOf(" ");
+    const cut = sentence >= PARKED_MAX / 2 ? sentence + 1 : space > 0 ? space : PARKED_MAX;
+    pieces.push(rest.slice(0, cut).trim());
+    rest = rest.slice(cut).trim();
+  }
+  if (rest) pieces.push(rest);
+  return pieces.map((text) => ({ doc: "parking_lot", op: "add", data: { text } }));
 }
 
 export type Reply = {
