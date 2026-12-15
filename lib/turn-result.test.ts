@@ -97,13 +97,15 @@ describe("parkedUpdates", () => {
   const texts = (input: string) => parkedUpdates(input).map((update) => update.data?.text as string);
 
   it("keeps a long capture whole, in ideas of 280 characters at most, cut between sentences", () => {
-    const sentence = "Quiero vender kits de afinación para motos y probar en el mercado del domingo. ";
-    const input = `${sentence.repeat(20)}\nY otra idea al final`;
+    // Two sentences fill a piece: the cut falls between them.
+    const sentence = `Quiero vender kits de afinación ${"y probar en el mercado ".repeat(4)}${"x".repeat(2)}. `.padStart(126, "a");
+    const input = `${sentence.repeat(15)}\nY otra idea al final`;
     const parts = texts(input);
     expect(parts.every((part) => part.length <= 280)).toBe(true);
     expect(parts.join(" ")).toBe(input.replace(/\s+/g, " ").trim());
     expect(parts[0].endsWith(".")).toBe(true);
     expect(parts.length).toBeLessThanOrEqual(8);
+    expect(texts("palabras sueltas y frases cortas. ".repeat(59)).length).toBeLessThanOrEqual(8);
   });
 
   it("cuts a text without sentences between words, and a word with no spaces where it must", () => {

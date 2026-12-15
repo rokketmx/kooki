@@ -50,6 +50,16 @@ describe("makeRoom", () => {
     expect(room[0]).toBe(ID(6));
   });
 
+  it("files only events already past, never one still to come", () => {
+    const event = (n: number, date: string) => ({ id: ID(n), title: `${n} ${"evento con nombre largo ".repeat(3)}`.slice(0, 80), date, start: null, kind: "other", source: "text" });
+    const events: ReturnType<typeof event>[] = [];
+    for (let n = 1; storedBytes({ events: [...events, event(n, "2026-12-20")], recurring: [] }) <= DOC_BYTES - 40; n++) events.push(event(n, n === 3 ? "2026-12-10" : "2026-12-20"));
+    const add = planUpdates([{ doc: "calendar_context", op: "add", data: { title: "Junta con el contador del despacho", day: "friday", kind: "meeting" } }]).planned[0];
+    expect(makeRoom(add, { events, recurring: [] }, ctx)).toEqual([ID(3)]);
+    const future = events.map((e) => ({ ...e, date: "2026-12-20" }));
+    expect(makeRoom(add, { events: future, recurring: [] }, ctx)).toEqual([]);
+  });
+
   it("leaves documents that don't only grow alone", () => {
     expect(makeRoom(planUpdates([{ doc: "groceries", op: "add", data: { name: "Pan" } }]).planned[0], { items: [] }, ctx)).toEqual([]);
   });

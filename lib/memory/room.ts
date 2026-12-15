@@ -20,20 +20,25 @@ export function storedBytes(value: unknown): number {
   return new TextEncoder().encode(JSON.stringify(value) ?? "null").length;
 }
 
-type Event = { id: string; date?: string };
-type Followup = { id: string; status?: string };
+// A turn files this many at most, however much the model adds (a flyer could ask for 8 long items).
+const MAX_ROOM = 8;
 
-// Which items go first: what's over (a done follow-up, a past event) before the oldest of the rest.
+type Dated = { id: string; created_at?: string; date?: string; status?: string };
+const oldest = (items: Dated[]) => [...items].sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? "")).map((item) => item.id);
+
+// Which items may go, first to last: the oldest ideas; closed follow-ups before the oldest open ones; and
+// only events already past, never one still to come.
 const ORDER: Partial<Record<ModelDoc, (content: Json, today: string) => string[]>> = {
-  parking_lot: (content) => listItems("parking_lot", content).map((idea) => idea.id),
+  parking_lot: (content) => oldest(listItems("parking_lot", content) as Dated[]),
   followups: (content) => {
-    const items = listItems("followups", content) as Followup[];
-    return [...items.filter((item) => item.status === "done"), ...items.filter((item) => item.status !== "done")].map((item) => item.id);
+    const items = listItems("followups", content) as Dated[];
+    return [...oldest(items.filter((item) => item.status === "done")), ...oldest(items.filter((item) => item.status !== "done"))];
   },
   calendar_context: (content, today) => {
-    const events = (Array.isArray(content.events) ? content.events : []) as Event[];
-    return [...events]
-      .sort((a, b) => Number((b.date ?? "") < today) - Number((a.date ?? "") < today) || (a.date ?? "").localeCompare(b.date ?? ""))
+    const events = (Array.isArray(content.events) ? content.events : []) as Dated[];
+    return events
+      .filter((event) => (event.date ?? today) < today)
+      .sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""))
       .map((event) => event.id);
   },
 };
@@ -52,7 +57,7 @@ export function makeRoom(plan: Planned, current: unknown, ctx: ApplyContext): st
   };
   const now = fits([]);
   if (!now || (now.small && now.applied === plan.ops.length)) return [];
-  const candidates = order(current as Json, ctx.now.date);
+  const candidates = order(current as Json, ctx.now.date).slice(0, MAX_ROOM);
   const best = fits(candidates);
   if (!best || !best.small || best.applied < now.applied) return [];
   for (let n = 1; n <= candidates.length; n++) {

@@ -51,8 +51,10 @@ export function applyUpdates(updates: readonly StateUpdate[], ctx: ApplyContext,
 }
 
 // When the model can't answer, the capture still isn't lost: it goes to parked ideas, whole. An idea holds
-// 280 characters, so a long one is kept in several, cut between sentences where it can be.
+// 280 characters, so a long one is kept in several, cut between sentences where it can be. Each piece but
+// the last has at least 250, so the 2,000 a capture may have fit in 8, the most a turn writes.
 const PARKED_MAX = 280;
+const PARKED_MIN = 250;
 
 export function parkedUpdates(input: string): StateUpdate[] {
   const pieces: string[] = [];
@@ -61,7 +63,7 @@ export function parkedUpdates(input: string): StateUpdate[] {
     const head = rest.slice(0, PARKED_MAX + 1);
     const sentence = Math.max(...[". ", "? ", "! ", "; "].map((end) => head.lastIndexOf(end)));
     const space = head.lastIndexOf(" ");
-    const cut = sentence >= PARKED_MAX / 2 ? sentence + 1 : space > 0 ? space : PARKED_MAX;
+    const cut = sentence >= PARKED_MIN ? sentence + 1 : space >= PARKED_MIN ? space : PARKED_MAX;
     pieces.push(rest.slice(0, cut).trim());
     rest = rest.slice(cut).trim();
   }
