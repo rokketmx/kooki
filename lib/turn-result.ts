@@ -83,13 +83,20 @@ function ownCurrency(value: string, said: string | null): string {
   return value.replace(CURRENCY, (match) => (theirs(match) ? match : ""));
 }
 
+// "text" only says what was filed: a question there would be a second one, with no "Why?" (kooki-memoria).
+// Its sentences that ask something go, unless that's all there is.
+function noQuestions(value: string): string {
+  const told = value.split(/(?<=[.?!])\s+/).filter((sentence) => !sentence.includes("?"));
+  return told.length > 0 ? told.join(" ") : value;
+}
+
 // `said`: what the person wrote this turn, or null when there's a photo or nothing to compare.
 export function cleanReply(reply: ApplyTurnOutput["assistant_reply"], hints: readonly Hint[], said: string | null): Reply {
   const clean = (value: string) => calm(ownCurrency(value, said));
   const hint = reply.hint_id ? (hints.find((h) => h.id === reply.hint_id) ?? null) : null;
   const question = hint && reply.question ? clean(reply.question) : "";
   return {
-    text: clean(reply.text) || reply.text,
+    text: clean(noQuestions(reply.text)) || reply.text,
     question: question || null,
     next_action: reply.next_action ? { ...reply.next_action, title: ownCurrency(reply.next_action.title, said) } : null,
     hint: question ? hint : null,

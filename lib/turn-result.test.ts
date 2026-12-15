@@ -81,6 +81,13 @@ describe("cleanReply", () => {
     expect(text("Anotado: 3 europeos y 2 librerías", "hola")).toBe("Anotado: 3 europeos y 2 librerías");
   });
 
+  it("keeps questions out of the text: there's one at most, and it has its own place", () => {
+    expect(text("Anoté el café y tu desayuno. ¿Quieres revisar la junta de hoy antes de que empiece?", "x")).toBe("Anoté el café y tu desayuno.");
+    expect(text("Noted. Want to check it? It's on Friday.", "x")).toBe("Noted. It's on Friday.");
+    expect(text("¿Qué sigue? Tu junta a las 13:00", "x")).toBe("Tu junta a las 13:00");
+    expect(text("¿Te refieres a la luz o al internet?", "x")).toBe("¿Te refieres a la luz o al internet?");
+  });
+
   it("leaves the text empty when the model gave none, so the card says it", () => {
     expect(text("", "pan")).toBe("");
   });

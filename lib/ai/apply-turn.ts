@@ -61,10 +61,11 @@ function followupStatus(saidAs: SaidAs | undefined, status: unknown): unknown {
 const WEEKDAY = /^(?:mon|tues|wednes|thurs|fri|satur|sun)day(?:[_ ]next[_ ]week)?$/i;
 const NAMES_DAY =
   /lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo|(?:mon|tues|wednes|thurs|fri|satur|sun)day|semana|week|hoy|today|tonight|ma[nñ]ana|tomorrow/i;
-const DAY_NUMBER = /(?<![\p{L}\d])(?:el\s+(\d{1,2})|the\s+(\d{1,2})(?:st|nd|rd|th))(?![\p{L}\d:%]|\s+(?:de|of)\s)/giu;
+// "el 30", "the 30th", or the number that opens the words: the model sometimes copies "30 junta …" without "el".
+const DAY_NUMBER = /(?:^|(?<![\p{L}\d])el\s+)(\d{1,2})(?![\p{L}\d:%.,]|\s+(?:de|of)\s)|(?<![\p{L}\d])the\s+(\d{1,2})(?:st|nd|rd|th)(?![\p{L}\d])/giu;
 function saidDay(day: unknown, words: string | undefined): unknown {
   if (typeof day !== "string" || !words || !WEEKDAY.test(day.trim()) || NAMES_DAY.test(words)) return day;
-  const numbers = [...words.matchAll(DAY_NUMBER)].map((match) => match[1] ?? match[2]);
+  const numbers = [...words.trim().matchAll(DAY_NUMBER)].map((match) => match[1] ?? match[2]);
   const said = `day_${numbers[0]}`;
   return numbers.length === 1 && readableDay(said) ? said : day;
 }
