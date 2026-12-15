@@ -13,8 +13,8 @@ import { CaloriesSetting } from "./CaloriesSetting";
 
 type State = { status: "loading" } | { status: "unavailable" } | { status: "ready"; answers: SavedAnswers; calories: boolean };
 
-const PRIMARY = "rounded-xl bg-foreground px-6 py-3 text-lg text-background aria-busy:opacity-80";
-const CHOICE = "rounded-xl border px-5 py-3 text-left text-lg aria-pressed:bg-foreground aria-pressed:text-background";
+const PRIMARY = "rounded-xl bg-accent px-6 py-3 text-lg text-on-accent aria-busy:opacity-80";
+const CHOICE = "rounded-xl border px-5 py-3 text-left text-lg aria-pressed:bg-accent aria-pressed:text-on-accent";
 
 // USER-FLOWS F: change the onboarding answers, turn calorie estimates and the daily push on or off, and
 // delete the account.

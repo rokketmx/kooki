@@ -73,7 +73,7 @@ export function Breakdown({ title, breakDown, onProgress }: Props) {
                   aria-pressed={state.done[index]}
                   aria-label={t("doneItem", { title: step.title })}
                   onClick={() => toggle(index)}
-                  className={`min-h-11 rounded-xl border px-4 py-2 text-base ${state.done[index] ? "bg-foreground text-background" : ""}`}
+                  className={`min-h-11 rounded-xl border px-4 py-2 text-base ${state.done[index] ? "bg-accent text-on-accent" : ""}`}
                 >
                   {t("done")}
                   {state.done[index] && <span aria-hidden="true"> ✓</span>}
@@ -93,7 +93,7 @@ export function Breakdown({ title, breakDown, onProgress }: Props) {
         onClick={() => void ask()}
         aria-disabled={state.status === "busy"}
         aria-busy={state.status === "busy"}
-        className="min-h-11 self-start py-2 text-lg underline"
+        className="min-h-11 self-start rounded-xl border px-5 py-2 text-lg aria-busy:opacity-60"
       >
         {t("button")}
       </button>

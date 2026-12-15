@@ -19,8 +19,8 @@ export function Switch({ on, busy, label, hint, failed, onToggle }: Props) {
         onClick={onToggle}
         className="flex min-h-11 items-center gap-3 self-start py-2 text-left text-lg"
       >
-        <span aria-hidden="true" className={`flex h-7 w-12 shrink-0 items-center rounded-full border-2 p-0.5 ${on ? "justify-end bg-foreground" : "justify-start"}`}>
-          <span className={`h-5 w-5 rounded-full ${on ? "bg-background" : "bg-foreground"}`} />
+        <span aria-hidden="true" className={`flex h-7 w-12 shrink-0 items-center rounded-full border-2 p-0.5 ${on ? "justify-end border-accent bg-accent" : "justify-start"}`}>
+          <span className={`h-5 w-5 rounded-full ${on ? "bg-on-accent" : "bg-foreground"}`} />
         </span>
         {label}
       </button>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useFormatter, useTranslations } from "next-intl";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type Ref } from "react";
 import { ideaTitle } from "@/lib/memory/ideas";
 import type { Evidence, Hint } from "@/lib/proactive";
 import { MAX_FREE_MINUTES } from "@/lib/schedule";
@@ -55,20 +55,17 @@ export function NowCard({ reply, deadlines, agenda, freeMinutes, memory, ideas, 
 
   return (
     <div ref={card} tabIndex={-1} className="flex flex-col gap-4 rounded-2xl border p-5">
-      <p className="text-lg">{reply.text || t("noted")}</p>
-      {started !== null && (
-        <p ref={startedRef} tabIndex={-1} className="text-lg font-semibold break-words">
-          {t("startedIdea", { title: started })}
-        </p>
-      )}
+      {/* What kooki understood stays small: the next action is what the eye should land on. */}
+      <p className="text-base text-muted">{reply.text || t("noted")}</p>
+      {started !== null && <NextStep label={t("startedLabel")} title={started} titleRef={startedRef} />}
       {started !== null && breakDown && <Breakdown key={started} title={ideaTitle(started)} breakDown={breakDown} onProgress={onBreakdownProgress} />}
       {reply.next_action && started === null && (
-        <p className="text-lg font-semibold">
-          {t("nextAction", { title: reply.next_action.title, minutes: reply.next_action.minutes })}
-          {freeMinutes > 0 && freeMinutes < MAX_FREE_MINUTES && (
-            <span className="block text-base font-normal">{t("freeTime", { minutes: freeMinutes })}</span>
-          )}
-        </p>
+        <NextStep
+          label={t("nextLabel")}
+          title={reply.next_action.title}
+          minutes={t("minutes", { minutes: reply.next_action.minutes })}
+          note={freeMinutes > 0 && freeMinutes < MAX_FREE_MINUTES ? t("freeTime", { minutes: freeMinutes }) : undefined}
+        />
       )}
       {reply.next_action && started === null && breakDown && (
         <Breakdown title={reply.next_action.title} breakDown={breakDown} onProgress={onBreakdownProgress} />
@@ -168,6 +165,27 @@ export function NowCard({ reply, deadlines, agenda, freeMinutes, memory, ideas, 
   );
 }
 
+// The one next action, in its own box: the largest text on the card, with its minutes apart.
+function NextStep({ label, title, minutes, note, titleRef }: { label: string; title: string; minutes?: string; note?: string; titleRef?: Ref<HTMLParagraphElement> }) {
+  const labelId = useId();
+  return (
+    <div role="group" aria-labelledby={labelId} className="flex flex-col gap-2 rounded-xl border border-accent-line bg-accent-soft p-4 text-accent-ink">
+      <p id={labelId} className="text-base">
+        {label}
+      </p>
+      <p ref={titleRef} tabIndex={titleRef ? -1 : undefined} className="text-2xl font-bold break-words">
+        {title}
+      </p>
+      {minutes && (
+        <p>
+          <span className="inline-block rounded-full border border-accent-ink px-3 py-0.5 text-base">{minutes}</span>
+        </p>
+      )}
+      {note && <p className="text-base">{note}</p>}
+    </div>
+  );
+}
+
 // One line per piece of evidence, from the real numbers. Every (type, doc) pair lib/proactive.ts
 // produces has its template (i18n/i18n.test.ts); anything else is left out rather than made up.
 function EvidenceLine({ hint, evidence }: { hint: Hint; evidence: Evidence }) {
@@ -218,7 +236,7 @@ function WeeklyRow({ weekly, memory, onChanged }: { weekly: Weekly; memory: Prop
             aria-busy={state === "busy"}
             onClick={() => void run(() => memory.confirmWeekly(weekly.id), "confirmed")}
             aria-label={t("confirmItem", { title: weekly.title })}
-            className="rounded-xl bg-foreground px-5 py-3 text-lg text-background"
+            className="rounded-xl bg-accent px-5 py-3 text-lg text-on-accent"
           >
             {t("confirm")}
           </button>

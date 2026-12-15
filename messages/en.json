@@ -11,7 +11,9 @@
     "notMedical": "kooki is not a medical device.",
     "createAccount": "Create account",
     "logIn": "Log in",
-    "tryDemo": "Try the demo"
+    "tryDemo": "Try the demo",
+    "example": "You type “I can't start the report, I'm overwhelmed” and kooki gives you back one action:",
+    "exampleAlt": "Example kooki card. Next: open the document and write only the title, 2 min. You have 25 min free before what's next."
   },
   "Auth": {
     "email": "Email",
@@ -369,7 +371,8 @@
     "sending": "Saving…",
     "thinking": "Sorting what you wrote…",
     "readingPhoto": "Reading your photo… it takes a few seconds.",
-    "nextAction": "Next: {title} · {minutes} min",
+    "nextLabel": "Next",
+    "minutes": "{minutes} min",
     "breakdown": {
       "button": "Make it smaller",
       "busy": "Splitting it into steps…",
@@ -468,7 +471,7 @@
       "failed": "Dictation isn't working right now. You can type it instead."
     },
     "queued": "There's no connection right now. I kept it on this phone.",
-    "startedIdea": "Starting with: {title}"
+    "startedLabel": "Starting with"
   },
   "Today": {
     "title": "Today",

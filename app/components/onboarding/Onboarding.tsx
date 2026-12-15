@@ -21,9 +21,9 @@ type Answers = {
 };
 
 const TOTAL = 6;
-const PRIMARY = "rounded-xl bg-foreground px-6 py-3 text-lg text-background aria-busy:opacity-80";
+const PRIMARY = "rounded-xl bg-accent px-6 py-3 text-lg text-on-accent aria-busy:opacity-80";
 const SECONDARY = "rounded-xl border px-6 py-3 text-lg";
-const CHOICE = "rounded-xl border px-5 py-3 text-left text-lg aria-pressed:bg-foreground aria-pressed:text-background";
+const CHOICE = "rounded-xl border px-5 py-3 text-left text-lg aria-pressed:bg-accent aria-pressed:text-on-accent";
 
 type Stage = { show: "loading" } | { show: "unavailable" } | { show: "renew" } | { show: "cards"; saved: SavedAnswers };
 
@@ -255,7 +255,7 @@ function Cards({ saved }: { saved: SavedAnswers }) {
     <form onSubmit={submit} className="flex flex-col gap-6">
       {/* Visual only: the step text below says the same for screen readers. */}
       <div aria-hidden className="h-2 w-full overflow-hidden rounded-full border">
-        <div className="h-full bg-foreground transition-[width] motion-reduce:transition-none" style={{ width: `${((step + 1) / TOTAL) * 100}%` }} />
+        <div className="h-full bg-accent transition-[width] motion-reduce:transition-none" style={{ width: `${((step + 1) / TOTAL) * 100}%` }} />
       </div>
       <p className="text-base">{t("progress", { step: step + 1, total: TOTAL })}</p>
       <h1 ref={heading} tabIndex={-1} className="text-3xl font-semibold outline-none">

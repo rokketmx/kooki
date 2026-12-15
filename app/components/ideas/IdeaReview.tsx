@@ -111,7 +111,7 @@ export function IdeaReview({ source, onOpen, onStart, onChanged }: Props) {
           onClick={() => void choose("start")}
           aria-disabled={state.busy}
           aria-busy={state.busy}
-          className="min-h-11 rounded-xl bg-foreground px-5 py-3 text-lg text-background aria-disabled:opacity-60"
+          className="min-h-11 rounded-xl bg-accent px-5 py-3 text-lg text-on-accent aria-disabled:opacity-60"
         >
           {t("start")}
         </button>

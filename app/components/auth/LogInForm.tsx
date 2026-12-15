@@ -45,7 +45,7 @@ export function LogInForm() {
     <form onSubmit={submit} className="flex flex-col gap-4">
       <AuthFields newPassword={false} />
       <AuthNotice message={notice} />
-      <button type="submit" aria-busy={busy} className="rounded-xl bg-foreground px-6 py-3 text-lg text-background aria-busy:opacity-80">
+      <button type="submit" aria-busy={busy} className="rounded-xl bg-accent px-6 py-3 text-lg text-on-accent aria-busy:opacity-80">
         {t("submit")}
       </button>
       <p>

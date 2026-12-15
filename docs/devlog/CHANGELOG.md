@@ -62,6 +62,7 @@
 - H4: e2e de Diego (Android), del juez con backend y modelo caídos, de I1 y de calorías; `.gitleaks.toml` excluye carpetas generadas.
 
 ### Changed
+- Imagen (prioridad 1 del experto en TDAH y diseño): acento verde salvia en claro y oscuro, tipografía Atkinson Hyperlegible, Now Card con la siguiente acción en su propia caja y la portada con la Now Card real.
 - El push diario lo dispara EventBridge a las 8:17 de Ciudad de México (`scripts/schedule-push.sh`), no GitHub Actions. Sale solo por la mañana y una vez al día.
 - Aviso de privacidad `2026-12-v3`: dictado, notificaciones, Turnstile y capturas que esperan en el teléfono. Las cuentas existentes vuelven a ver B6.
 - H4: `/api/breakdown` lee solo el perfil, la agenda y lo aprendido. Prompt `2026-12-13.2`.
