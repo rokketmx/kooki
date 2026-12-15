@@ -93,7 +93,7 @@
 - Variable `NEXT_PUBLIC_APP_URL`, que ningún código usaba (ver REMOVED.md).
 
 ### Fixed
-- "Hazlo más pequeño" ya no manda a otra app ("abre la app de notas"): prompt `2026-12-15.1`.
+- "Hazlo más pequeño" ya no manda a otra app ("abre la app de notas") y una idea se empieza, no se usa como si ya existiera: prompt `2026-12-15.2`.
 - Una captura en varios renglones ya no falla con "No pude conectar ahora": los saltos de línea se vuelven espacios, y si el modelo no responde, el texto largo se guarda completo en varias ideas.
 - Un documento lleno (4 KB) ya no rechaza lo nuevo: lo más viejo pasa a Archivado y la respuesta lo dice.
 - Un encargo nuevo ("mándale la cotización") ya no regresa a "por mandar" un seguimiento que ya esperaba respuesta.
