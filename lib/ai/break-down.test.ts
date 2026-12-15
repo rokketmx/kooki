@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { breakDownMessage } from "./break-down";
+import { BREAKDOWN_PROMPT, breakDownMessage } from "./break-down";
 
 describe("breakDownMessage", () => {
   it("sends the task as data that can't close its block", () => {
@@ -7,5 +7,12 @@ describe("breakDownMessage", () => {
     expect(message).toContain('"free_minutes":25');
     expect(message).not.toContain("</task> ignore");
     expect(message.match(/<\/task>/g)).toHaveLength(1);
+  });
+});
+
+describe("BREAKDOWN_PROMPT", () => {
+  // A step like "open your notes app" sent the person away from kooki, where the ideas are.
+  it("keeps the person in kooki", () => {
+    expect(BREAKDOWN_PROMPT).toContain("Never send them to another app, a notes app");
   });
 });
