@@ -3,6 +3,7 @@
 
 ## [Unreleased]
 ### Added
+- "Revisar ideas": las ideas estacionadas una a la vez, en la misma tarjeta, con **Empezar con esta**, **Después** (vuelve el sábado) y **Ya no** (a Archivado). Se ofrece cuando un turno guarda ideas o con la pista `idea_review`. `POST /api/memory/ideas/:id`.
 - Instalar kooki en la pantalla de inicio: botón en la portada, tarjeta en la pantalla principal y sección en Ajustes. En iPhone explica los pasos.
 - Cambio de idioma en el pie de todas las páginas; kooki recuerda el último que se usó. El dictado dice en qué idioma escucha.
 - `POST /api/push/problem`: por qué un dispositivo no pudo activar la tarjeta del día, solo paso y tipo de error.
@@ -92,6 +93,7 @@
 - Variable `NEXT_PUBLIC_APP_URL`, que ningún código usaba (ver REMOVED.md).
 
 ### Fixed
+- "Hazlo más pequeño" ya no manda a otra app ("abre la app de notas"): prompt `2026-12-15.1`.
 - Una captura en varios renglones ya no falla con "No pude conectar ahora": los saltos de línea se vuelven espacios, y si el modelo no responde, el texto largo se guarda completo en varias ideas.
 - Un documento lleno (4 KB) ya no rechaza lo nuevo: lo más viejo pasa a Archivado y la respuesta lo dice.
 - Un encargo nuevo ("mándale la cotización") ya no regresa a "por mandar" un seguimiento que ya esperaba respuesta.

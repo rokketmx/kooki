@@ -214,3 +214,35 @@ test("E5: Diego installs kooki from the card; 'Not now' keeps it away but Settin
   await expect(page.getByText("Listo. En unos segundos encuentras kooki entre tus apps.")).toBeFocused();
   await expect(install).toBeHidden();
 });
+
+test("D: Diego reviews his parked ideas one at a time: one for Saturday, one to Archived", async ({ page }) => {
+  const first = "un canal de videos de afinación";
+  const second = "vender kits de frenos";
+  for (const text of [first, second]) {
+    await box(page).fill(text);
+    await save(page).click();
+    await expect(page.getByText(PARKED)).toBeVisible();
+  }
+  // A turn the model filed as an idea (e2e has no model).
+  const reply = { text: "Guardé tu idea.", hint: null, question: null, next_action: null };
+  await page.route("**/api/turn", (route) =>
+    route.fulfill({ json: { mode: "ai", reply, saved: ["parking_lot"], unsaved: 0, archived: 0, deadlines: [], free_minutes: 0 } }),
+  );
+  await box(page).fill("otra idea");
+  await save(page).click();
+  await page.getByRole("button", { name: "Revisar mis ideas, una por una" }).click();
+  // The newest first: what he just parked.
+  await expect(page.getByRole("heading", { name: "Idea 1 de 2" })).toBeVisible();
+  await expect(page.getByText(second, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Después" }).click();
+  await expect(page.getByRole("heading", { name: "Idea 2 de 2" })).toBeVisible();
+  await expect(page.getByText(first, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Ya no" }).click();
+  await expect(page.getByText("Listo, repasaste tus ideas. La que dejaste para después vuelve el sábado.")).toBeFocused();
+
+  await page.goto("/es/app/memory");
+  await expect(page.getByText("Archivado (1)")).toBeVisible();
+  const ideas = page.locator("section", { has: page.getByRole("heading", { name: "Ideas estacionadas" }) });
+  await expect(ideas.getByText(second, { exact: true })).toBeVisible();
+  await expect(ideas.getByText(first, { exact: true })).toBeHidden();
+});

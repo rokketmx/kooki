@@ -83,6 +83,7 @@ export function demoTurn(source: DemoSource, locale: string): SendTurn {
         freeMinutes: turn.free_minutes,
         unsaved: 0,
         archived: turn.archived.length,
+        ideas: "parking_lot" in turn.docs,
       };
     } catch {
       // Only when this browser can't read its own demo (the seed couldn't load): the text stays in the box.

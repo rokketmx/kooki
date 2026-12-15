@@ -2,9 +2,11 @@
 
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
+import { ideaTitle } from "@/lib/memory/ideas";
 import type { Evidence, Hint } from "@/lib/proactive";
 import { MAX_FREE_MINUTES } from "@/lib/schedule";
 import type { Agenda, Deadline, Reply, Weekly } from "@/lib/turn-result";
+import { IdeaReview } from "../ideas/IdeaReview";
 import type { MemorySource } from "../memory/source";
 import { Breakdown, type BreakDown } from "./Breakdown";
 
@@ -17,7 +19,9 @@ type Props = {
   deadlines: readonly Deadline[];
   agenda: Agenda;
   freeMinutes: number;
-  memory: Pick<MemorySource, "confirmWeekly" | "deleteItem">;
+  memory: Pick<MemorySource, "confirmWeekly" | "deleteItem" | "load" | "reviewIdea">;
+  // This turn filed something in the parked ideas: "Revisar mis ideas" is offered.
+  ideas?: boolean;
   onMemoryChanged?: () => void;
   // "Not now" on the question: it goes away (and the account counts it, for "Lo que aprendí de ti").
   onDismissHint: () => void;
@@ -30,18 +34,35 @@ type Props = {
 const weekdayDate = (day: number) => new Date(Date.UTC(2024, 0, day, 12));
 const dayOf = (date: string) => new Date(`${date}T12:00:00Z`);
 
-export function NowCard({ reply, deadlines, agenda, freeMinutes, memory, onMemoryChanged, onDismissHint, breakDown, onBreakdownProgress }: Props) {
+export function NowCard({ reply, deadlines, agenda, freeMinutes, memory, ideas, onMemoryChanged, onDismissHint, breakDown, onBreakdownProgress }: Props) {
   const t = useTranslations("Capture");
   const format = useFormatter();
   const [why, setWhy] = useState(false);
   const whyId = useId();
   // "Not now" goes away with the question: focus lands on the card instead of getting lost.
   const card = useRef<HTMLDivElement>(null);
+  // "Revisar ideas": once it's open, the question about the ideas is answered; once an idea is chosen,
+  // it is the next action.
+  const [reviewing, setReviewing] = useState(false);
+  const [started, setStarted] = useState<string | null>(null);
+  const startedRef = useRef<HTMLParagraphElement>(null);
+  const offerReview = (ideas === true || reply.hint?.type === "idea_review") && started === null;
+  const hint = reviewing ? null : reply.hint;
+
+  useEffect(() => {
+    if (started !== null) startedRef.current?.focus();
+  }, [started]);
 
   return (
     <div ref={card} tabIndex={-1} className="flex flex-col gap-4 rounded-2xl border p-5">
       <p className="text-lg">{reply.text || t("noted")}</p>
-      {reply.next_action && (
+      {started !== null && (
+        <p ref={startedRef} tabIndex={-1} className="text-lg font-semibold break-words">
+          {t("startedIdea", { title: started })}
+        </p>
+      )}
+      {started !== null && breakDown && <Breakdown key={started} title={ideaTitle(started)} breakDown={breakDown} onProgress={onBreakdownProgress} />}
+      {reply.next_action && started === null && (
         <p className="text-lg font-semibold">
           {t("nextAction", { title: reply.next_action.title, minutes: reply.next_action.minutes })}
           {freeMinutes > 0 && freeMinutes < MAX_FREE_MINUTES && (
@@ -49,12 +70,20 @@ export function NowCard({ reply, deadlines, agenda, freeMinutes, memory, onMemor
           )}
         </p>
       )}
-      {reply.next_action && breakDown && (
+      {reply.next_action && started === null && breakDown && (
         <Breakdown title={reply.next_action.title} breakDown={breakDown} onProgress={onBreakdownProgress} />
       )}
       {/* One action per answer: the time to leave shows when there's no other next step. */}
-      {agenda.leave && !reply.next_action && <p className="text-lg">{t("leave", { ...agenda.leave })}</p>}
-      {reply.question && <p className="text-lg">{reply.question}</p>}
+      {agenda.leave && !reply.next_action && started === null && <p className="text-lg">{t("leave", { ...agenda.leave })}</p>}
+      {reply.question && !reviewing && <p className="text-lg">{reply.question}</p>}
+      {offerReview && (
+        <IdeaReview
+          source={memory}
+          onOpen={() => setReviewing(true)}
+          onStart={setStarted}
+          onChanged={onMemoryChanged}
+        />
+      )}
       {deadlines.length > 0 && (
         <ul role="list" aria-label={t("deadlines.label")} className="flex flex-col gap-1 text-base">
           {deadlines.map((deadline, index) => (
@@ -103,7 +132,7 @@ export function NowCard({ reply, deadlines, agenda, freeMinutes, memory, onMemor
           </ul>
         </div>
       )}
-      {reply.hint && (
+      {hint && (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-x-6">
             <button
@@ -128,8 +157,8 @@ export function NowCard({ reply, deadlines, agenda, freeMinutes, memory, onMemor
           </div>
           {why && (
             <ul id={whyId} className="flex list-disc flex-col gap-1 pl-6 text-base">
-              {reply.hint.evidence.map((evidence) => (
-                <EvidenceLine key={`${evidence.doc}-${evidence.id ?? ""}`} hint={reply.hint!} evidence={evidence} />
+              {hint.evidence.map((evidence) => (
+                <EvidenceLine key={`${evidence.doc}-${evidence.id ?? ""}`} hint={hint} evidence={evidence} />
               ))}
             </ul>
           )}

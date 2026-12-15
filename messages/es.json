@@ -467,7 +467,8 @@
       "nothing": "No alcancé a oír nada. Intenta de nuevo o escríbelo.",
       "failed": "El dictado no funciona ahora. Puedes escribirlo."
     },
-    "queued": "Ahora no hay conexión. Lo guardé en este teléfono."
+    "queued": "Ahora no hay conexión. Lo guardé en este teléfono.",
+    "startedIdea": "Empiezas con: {title}"
   },
   "Today": {
     "title": "Hoy",
@@ -612,5 +613,21 @@
     "example": "Dímelo como te salga. Ej.: entran a las 8 y salen a las 2; natación los martes a las 5.",
     "yes": "Sí, te cuento",
     "notNow": "Ahora no"
+  },
+  "Ideas": {
+    "open": "Revisar mis ideas, una por una",
+    "count": "Idea {n} de {total}",
+    "start": "Empezar con esta",
+    "later": "Después",
+    "archive": "Ya no",
+    "help": "«Después» vuelve el sábado. «Ya no» la guarda en Archivado, en Mi memoria, por si la quieres de vuelta.",
+    "notes": {
+      "later": "Guardada. Vuelve el sábado.",
+      "archived": "Está en Archivado, en Mi memoria.",
+      "notSaved": "No pude guardar eso ahora. Puedes intentarlo otra vez."
+    },
+    "finished": "{later, plural, =0 {Listo, repasaste tus ideas.} one {Listo, repasaste tus ideas. La que dejaste para después vuelve el sábado.} other {Listo, repasaste tus ideas. Las que dejaste para después vuelven el sábado.}}",
+    "empty": "Ahora no tienes ideas guardadas.",
+    "failed": "Ahora no pude abrir tus ideas. Puedes intentarlo otra vez."
   }
 }

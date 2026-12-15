@@ -4,7 +4,7 @@ import { z } from "zod";
 // 3 steps and guesses their minutes; lib/breakdown.ts caps and fits them to the real free time.
 
 // Bump on every change to the wording, so logs can tell which prompt answered.
-export const BREAKDOWN_PROMPT_VERSION = "2026-12-13.1";
+export const BREAKDOWN_PROMPT_VERSION = "2026-12-15.1";
 
 const STEPS = 3;
 const MAX_TITLE = 80;
@@ -48,6 +48,7 @@ The person is stuck on the task in <task> and asked you to make it smaller.
 
 - Split it into exactly 3 steps, in order. Each one is a single physical action they can start right now ("Open the laptop", "Put the dishes by the sink"), not a goal, a plan or a feeling.
 - Each step takes at most step_minutes minutes, and the 3 together fit in free_minutes.
+- The person is reading this in kooki, and kooki is where their lists, ideas, follow-ups and plans are kept. Never send them to another app, a notes app, a file or a link, and never ask them to find or open where something is written: what kooki keeps is on this screen. A step about the task's own content works with it directly ("Read the first idea", "Pick the one that excites you most").
 - Each title is an instruction of at most 8 words. No blame, no "you should have", no exclamation marks.
 - Write in the language of the task. If unsure, use the locale in <context>.
 - Talk to the person as "you"/"tú". Never assume their gender or their role in the family.

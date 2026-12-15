@@ -20,7 +20,7 @@ type ErrorKey = "dailyCap" | "photoCap" | "unavailable" | "invalid" | "invalidPh
 // going somewhere else (sign in again, finish onboarding). "queued": no connection, so it waits on this
 // phone (outbox.ts).
 export type TurnOutcome =
-  | { status: "answered"; reply: Reply; deadlines: Deadline[]; agenda: Agenda; freeMinutes: number; unsaved: number; archived: number }
+  | { status: "answered"; reply: Reply; deadlines: Deadline[]; agenda: Agenda; freeMinutes: number; unsaved: number; archived: number; ideas: boolean }
   | { status: "parked"; parked: boolean; photoUnread: boolean }
   | { status: "queued" }
   | { status: "error"; key: ErrorKey }
@@ -43,8 +43,8 @@ type Photo = { base64: string; url: string; sample?: DemoSample };
 type Props = {
   focus: readonly Focus[];
   send: SendTurn;
-  // Where the Now Card confirms or drops a weekly event kooki proposed.
-  memory: Pick<MemorySource, "confirmWeekly" | "deleteItem">;
+  // Where the Now Card confirms or drops a weekly event kooki proposed, and reviews the parked ideas.
+  memory: Pick<MemorySource, "confirmWeekly" | "deleteItem" | "load" | "reviewIdea">;
   // The demo's sample photos, so nobody needs a camera to try it.
   samples?: readonly { sample: DemoSample; label: string; src: string }[];
   // Where "Archived" is: the account's "Mi memoria" page, or a section of the same page (the demo).
@@ -326,6 +326,7 @@ export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAn
               agenda={result.agenda}
               freeMinutes={result.freeMinutes}
               memory={memory}
+              ideas={result.ideas}
               onMemoryChanged={onMemoryChanged}
               onDismissHint={() => {
                 const hint = result.reply.hint;

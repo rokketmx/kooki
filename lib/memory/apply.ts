@@ -2,7 +2,8 @@ import { z } from "zod";
 import type { ModelDoc, StateUpdate } from "@/lib/ai/apply-turn";
 import { MODEL_DOCS, readableDay } from "@/lib/ai/apply-turn";
 import { choreStatus, cycleOf, groceryStatus } from "@/lib/cycles";
-import { addDays, clockToMinutes, minutesToClock, nextWeekday, resolveDay, type LocalNow } from "@/lib/time";
+import { addDays, clockToMinutes, minutesToClock, resolveDay, type LocalNow } from "@/lib/time";
+import { nextReview } from "./ideas";
 import { DOC_SCHEMAS, text, type DocData } from "./schema";
 
 // Applies the model's state_updates to one document (kooki-memoria, "Límites duros"). The model's
@@ -331,14 +332,12 @@ const calendarContext: Handler<Docs["calendar_context"]> = (doc, op, { now, sour
   return { ...doc, recurring: doc.recurring.map((e) => (e.id === next.id ? next : e)) };
 };
 
-const SATURDAY = 6;
-
 const parkingLot: Handler<Docs["parking_lot"]> = (doc, op, { at, now }) => {
   if (op.op === "archive") return removeById(doc, "ideas", op.id);
   const data = ideaData.safeParse(op.data);
   if (!data.success) return null;
   if (op.op === "add") {
-    const idea = { id: uuid(), text: data.data.text, created_at: at.toISOString(), review_on: nextWeekday(addDays(now.date, 1), SATURDAY) };
+    const idea = { id: uuid(), text: data.data.text, created_at: at.toISOString(), review_on: nextReview(now.date) };
     return { ideas: [...doc.ideas, idea] };
   }
   if (!doc.ideas.some((idea) => idea.id === op.id)) return null;
