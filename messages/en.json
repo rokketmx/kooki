@@ -467,7 +467,8 @@
       "nothing": "I didn't catch anything. Try again or type it.",
       "failed": "Dictation isn't working right now. You can type it instead."
     },
-    "queued": "There's no connection right now. I kept it on this phone."
+    "queued": "There's no connection right now. I kept it on this phone.",
+    "startedIdea": "Starting with: {title}"
   },
   "Today": {
     "title": "Today",
@@ -612,5 +613,21 @@
     "example": "However you'd say it. E.g.: school starts at 8 and ends at 2; swimming on Tuesdays at 5.",
     "yes": "Yes, I'll tell you",
     "notNow": "Not now"
+  },
+  "Ideas": {
+    "open": "Review my ideas, one by one",
+    "count": "Idea {n} of {total}",
+    "start": "Start with this one",
+    "later": "Later",
+    "archive": "Let it go",
+    "help": "“Later” comes back on Saturday. “Let it go” keeps it in Archived, in My memory, in case you want it back.",
+    "notes": {
+      "later": "Saved. It comes back on Saturday.",
+      "archived": "It's in Archived, in My memory.",
+      "notSaved": "I couldn't save that right now. You can try again."
+    },
+    "finished": "{later, plural, =0 {Done, you went through your ideas.} one {Done, you went through your ideas. The one you left for later comes back on Saturday.} other {Done, you went through your ideas. The ones you left for later come back on Saturday.}}",
+    "empty": "You have no saved ideas right now.",
+    "failed": "I couldn't open your ideas right now. You can try again."
   }
 }

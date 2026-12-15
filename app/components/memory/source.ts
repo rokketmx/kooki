@@ -3,6 +3,7 @@
 import { backend } from "@/lib/backend/browser";
 import type { ArchiveDoc } from "@/lib/memory/archive";
 import type { LearnedAction } from "@/lib/learning";
+import type { IdeaAction } from "@/lib/memory/ideas";
 import type { Item, MemoryDoc } from "@/lib/memory/docs";
 import { photoCutoff } from "@/lib/photos/retention";
 
@@ -21,6 +22,8 @@ export type MemorySource = {
   confirmWeekly(id: string): Promise<Outcome>;
   // "Lo que aprendí de ti" (USER-FLOWS E1–E2): yes to a proposal, forget a learning or start it over.
   answerLearned(id: string, action: LearnedAction): Promise<Outcome>;
+  // "Revisar ideas" (USER-FLOWS D): start with a parked idea, leave it for Saturday or archive it.
+  reviewIdea(id: string, action: IdeaAction): Promise<Outcome>;
   // Fog mode (USER-FLOWS I8): profile_rules.low_energy.
   setLowEnergy(on: boolean): Promise<Outcome>;
   exportFile(): Promise<ExportFile | Outcome>;
@@ -74,6 +77,12 @@ export const accountSource: MemorySource = {
   confirmWeekly: (id) => send(`/api/memory/recurring/${id}`, { method: "POST" }),
   answerLearned: (id, action) =>
     send(`/api/learned/${id}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action }),
+    }),
+  reviewIdea: (id, action) =>
+    send(`/api/memory/ideas/${id}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ action }),

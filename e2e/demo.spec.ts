@@ -109,6 +109,44 @@ test("G: with the demo API out of reach, a capture still gets its answer and lan
   await expect(page.getByText(idea, { exact: true })).toBeVisible();
 });
 
+test("D: after an idea, Alex reviews the ideas one at a time and starts with one, right there", async ({ page }) => {
+  await page.route("**/api/demo/**", (route) => route.abort());
+  await page.goto("/en/demo");
+  await page.getByRole("textbox", { name: "What's on your mind?" }).fill("Idea: a lemonade stand for the school fair");
+  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Review my ideas, one by one" }).click();
+  // Alex had 2 ideas parked; with this one, 3.
+  const idea = page.getByRole("region", { name: /^Idea \d of 3$/ });
+  await expect(idea.getByRole("heading", { name: "Idea 1 of 3" })).toBeVisible();
+  await idea.getByRole("button", { name: "Later" }).click();
+  await expect(idea.getByRole("heading", { name: "Idea 2 of 3" })).toBeVisible();
+  await expect(idea.getByText("Saved. It comes back on Saturday.")).toBeVisible();
+  await idea.getByRole("button", { name: "Let it go" }).click();
+  await expect(idea.getByRole("heading", { name: "Idea 3 of 3" })).toBeVisible();
+  await expect(idea.getByText("It's in Archived, in My memory.")).toBeVisible();
+  const chosen = (await idea.locator("p.text-2xl").textContent()) ?? "";
+  await idea.getByRole("button", { name: "Start with this one" }).click();
+  // The review ends: the idea is the next action, with its "Make it smaller", on the same card.
+  await expect(page.getByText(`Starting with: ${chosen}`)).toBeFocused();
+  await expect(idea).toBeHidden();
+  await page.getByRole("button", { name: "Make it smaller" }).click();
+  await expect(page.getByRole("button", { name: /^Done: / })).toHaveCount(3);
+  await expect(page.getByText("Archived (1)")).toBeVisible();
+});
+
+test("D: leaving every idea for later ends the review without guilt", async ({ page }) => {
+  await page.route("**/api/demo/**", (route) => route.abort());
+  await page.goto("/en/demo");
+  await page.getByRole("textbox", { name: "What's on your mind?" }).fill("Idea: a lemonade stand for the school fair");
+  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Review my ideas, one by one" }).click();
+  for (const n of [1, 2, 3]) {
+    await expect(page.getByRole("heading", { name: `Idea ${n} of 3` })).toBeVisible();
+    await page.getByRole("button", { name: "Later" }).click();
+  }
+  await expect(page.getByText("Done, you went through your ideas. The ones you left for later come back on Saturday.")).toBeFocused();
+});
+
 test("D3: \"Make it smaller\" splits the next action into 3 steps that fit before the meeting", async ({ page }) => {
   await page.goto("/en/demo");
   await page.getByRole("textbox", { name: "What's on your mind?" }).fill("I can't start the report");

@@ -4,8 +4,9 @@ import { MODEL_DOCS, type ModelDoc } from "@/lib/ai/apply-turn";
 import { localDate, resolveSeed, seedEvents, type SeedDocs } from "@/lib/demo/seed";
 import { answerLearned, learn, storedLearned, type LearnedKey } from "@/lib/learning";
 import { EMPTY } from "@/lib/memory/apply";
-import { ARCHIVE_DOCS, restoreItem, type ArchivedItem } from "@/lib/memory/archive";
+import { ARCHIVE_DOCS, findItem, restoreItem, type ArchivedItem } from "@/lib/memory/archive";
 import { applyChanges, changeItem, confirmWeekly, isItem, MEMORY_DOCS, type ItemDoc, type MemoryDoc } from "@/lib/memory/docs";
+import { postpone, type IdeaAction } from "@/lib/memory/ideas";
 import { DOC_SCHEMAS, parseDocs, type LoadedDocs } from "@/lib/memory/schema";
 import type { ArchiveRow, DocRow, MemorySource, Outcome } from "../memory/source";
 
@@ -182,8 +183,36 @@ export function demoSource(locale: string): DemoSource {
     return "ok";
   }
 
+  // Same rules as POST /api/memory/ideas/[id]: keep it until Saturday, or file it in Archived.
+  async function reviewIdea(id: string, action: IdeaAction): Promise<Outcome> {
+    if (action !== "archive") {
+      return update("parking_lot", (content) => {
+        const parked = DOC_SCHEMAS.parking_lot.safeParse(content);
+        // The demo's day is this browser's, as for its seed.
+        return parked.success ? postpone(parked.data, id, localDate(new Date())) : null;
+      });
+    }
+    const state = await current();
+    const row = state.docs.find((r) => r.doc === "parking_lot");
+    const found = row && findItem("parking_lot", row.content, id);
+    const next = found && changeItem("parking_lot", row.content, id, () => null);
+    if (!row || !found || !next) return "gone";
+    const valid = DOC_SCHEMAS.parking_lot.safeParse(next);
+    if (!valid.success) return "invalid";
+    const at = new Date().toISOString();
+    const updated = { ...row, content: valid.data as Record<string, unknown>, version: row.version + 1, updated_at: at };
+    const copy = { id: crypto.randomUUID(), doc: "parking_lot" as const, place: found.place, item: found.item, archived_at: at };
+    await write(locale, {
+      ...state,
+      docs: state.docs.map((r) => (r.doc === "parking_lot" ? updated : r)),
+      archived: [...state.archived, copy].slice(-MAX_ARCHIVED),
+    });
+    return "ok";
+  }
+
   return {
     load: async () => (await current()).docs,
+    reviewIdea,
     archive: {
       load: async () => [...(await current()).archived].reverse(),
       restore,

@@ -64,6 +64,7 @@ export function useAccountTurn(userId: string | null): SendTurn {
         freeMinutes: body.free_minutes as number,
         unsaved: body.unsaved as number,
         archived: body.archived as number,
+        ideas: Array.isArray(body.saved) && body.saved.includes("parking_lot"),
       };
     } catch {
       return unreachable();
