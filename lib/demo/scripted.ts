@@ -7,7 +7,7 @@ import { MEMORY_DOCS } from "@/lib/memory/docs";
 import type { LoadedDocs } from "@/lib/memory/schema";
 import { HINT_TYPES } from "@/lib/hint-types";
 import { turnContext, type Hint } from "@/lib/proactive";
-import { applyUpdates, cleanReply, deadlinesFor, parkedUpdate, type Deadline, type Reply } from "@/lib/turn-result";
+import { applyUpdates, cleanReply, deadlinesFor, parkedUpdates, type Deadline, type Reply } from "@/lib/turn-result";
 import { followupHoursFor } from "@/lib/learning";
 
 // The demo's scripted replies (ARCHITECTURE §6, skill modo-demo). When the model, the backend or a cap
@@ -143,7 +143,7 @@ export function playScripted(entry: ScriptedEntry, input: { text: string; photo:
     familyIds: new Set((docs.family?.members ?? []).map((member) => member.id)),
     followupHours: followupHoursFor(docs.learned),
   };
-  const updates = [...entry.state_updates, ...(entry.park_input && input.text ? [parkedUpdate(input.text)] : [])];
+  const updates = [...entry.state_updates, ...(entry.park_input && input.text ? parkedUpdates(input.text) : [])];
   const result = applyUpdates(updates, applyContext, docs);
 
   // The question is about the memory as it is now, after this turn: a hint the turn settled is gone.

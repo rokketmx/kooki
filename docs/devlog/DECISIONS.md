@@ -232,3 +232,10 @@
 - **Decisión:** se guarda la oferta del navegador (`beforeinstallprompt`) y se abre con un toque. iPhone no da ese botón, así que ahí van los pasos. "Ahora no" vale 14 días, como el push; Ajustes siempre lo tiene.
 - **No sale en la demo:** la app instalada abre `/app`, que pide una cuenta. Quien venga de la demo terminaría en el inicio de sesión.
 - **Límite:** en Android, una pestaña del navegador no sabe si kooki ya está instalado. Por eso, sin oferta del navegador, solo Ajustes explica dónde buscarla.
+
+## 2026-12-15 · Una captura nunca se pierde por su forma ni por memoria llena
+- **Problema (Jaime, en producción):** una idea larga en varios renglones respondió "No pude conectar ahora". Ningún campo de texto acepta saltos de línea, así que fallaron la idea del modelo y también el respaldo de guardarla en ideas estacionadas, que además cortaba a 280 caracteres.
+- **Decisión:** los saltos de línea se vuelven espacios antes de validar, y el respaldo guarda el texto completo en varias ideas, cortado entre oraciones.
+- **Mismo riesgo, otra causa:** cada documento cabe en 4 KB (unas 10 ideas largas) y nada lo vigilaba. Antes de escribir, si no cabe, lo más viejo pasa a Archivado (primero lo cerrado o pasado), con el aviso de siempre en la respuesta. **Descartado:** subir el tope, porque el turno manda toda la memoria al modelo (≤ 15 KB) y crecería el costo por turno.
+- **Límites de lo que se archiva solo:** máximo 8 por turno, solo ideas, seguimientos (primero los cerrados) y eventos ya pasados; un evento por venir nunca. **Riesgo aceptado:** si aun así no cabe (texto con muchos emoji o acentos y la memoria llena de lo que no se archiva), la captura se queda en la caja. El comentario del trigger de `archive_docs` ("a turn archives at most 2") ya no es exacto; la migración no se edita.
+- **Bajas de `seguridad` aceptadas:** si otro dispositivo cambia el documento a la vez, puede archivarse algo sin que entre lo nuevo (se recupera desde Archivado); `storedBytes` no cuenta números con decimales como Postgres, y hoy ningún documento los tiene.

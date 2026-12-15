@@ -17,7 +17,8 @@ function isTimeZone(value: string): boolean {
 }
 
 const timeZone = z.string().min(1).max(64).refine(isTimeZone);
-const NO_CONTROL = /^[^\p{C}]+$/u;
+// No control or invisible formatting characters, except the joiners inside emoji like 👨‍👩‍👧.
+const NO_CONTROL = /^(?=.*[^\p{C}\s])(?:[^\p{C}]|[\u200C\u200D])+$/u;
 export const text = (max: number) => z.string().trim().min(1).max(max).regex(NO_CONTROL);
 const displayName = text(30).nullable();
 const focusList = z

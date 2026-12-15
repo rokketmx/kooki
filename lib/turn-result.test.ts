@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { clashKey } from "./clashes";
 import type { LoadedDocs } from "./memory/schema";
 import type { LocalNow } from "./time";
-import { agendaFor, cleanReply } from "./turn-result";
+import { agendaFor, cleanReply, parkedUpdates } from "./turn-result";
 
 const ID = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 // Wednesday 9 Dec 2026, 12:00.
@@ -90,5 +90,27 @@ describe("cleanReply", () => {
 
   it("leaves the text empty when the model gave none, so the card says it", () => {
     expect(text("", "pan")).toBe("");
+  });
+});
+
+describe("parkedUpdates", () => {
+  const texts = (input: string) => parkedUpdates(input).map((update) => update.data?.text as string);
+
+  it("keeps a long capture whole, in ideas of 280 characters at most, cut between sentences", () => {
+    // Two sentences fill a piece: the cut falls between them.
+    const sentence = `Quiero vender kits de afinación ${"y probar en el mercado ".repeat(4)}${"x".repeat(2)}. `.padStart(126, "a");
+    const input = `${sentence.repeat(15)}\nY otra idea al final`;
+    const parts = texts(input);
+    expect(parts.every((part) => part.length <= 280)).toBe(true);
+    expect(parts.join(" ")).toBe(input.replace(/\s+/g, " ").trim());
+    expect(parts[0].endsWith(".")).toBe(true);
+    expect(parts.length).toBeLessThanOrEqual(8);
+    expect(texts("palabras sueltas y frases cortas. ".repeat(59)).length).toBeLessThanOrEqual(8);
+  });
+
+  it("cuts a text without sentences between words, and a word with no spaces where it must", () => {
+    expect(texts("palabra ".repeat(60)).every((part) => part.length <= 280 && !part.startsWith(" "))).toBe(true);
+    expect(texts("x".repeat(600)).map((part) => part.length)).toEqual([280, 280, 40]);
+    expect(texts("una idea")).toEqual(["una idea"]);
   });
 });

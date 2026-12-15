@@ -338,6 +338,11 @@ describe("calendar_context payments and flyers", () => {
 });
 
 describe("parking_lot", () => {
+  it("takes an idea written in several lines, with the lines as spaces, and an emoji with joiners", () => {
+    const { content } = apply("parking_lot", null, [{ op: "add", data: { text: "Vender kits:\n- afinación\r\n- frenos 👨‍👩‍👧" } }]);
+    expect((content as unknown as DocData["parking_lot"]).ideas[0].text).toBe("Vender kits: - afinación - frenos 👨‍👩‍👧");
+  });
+
   it("schedules the review for the next Saturday", () => {
     const { content } = apply("parking_lot", null, [{ op: "add", data: { text: "App para recetas" } }]);
     expect((content.ideas as DocData["parking_lot"]["ideas"])[0]).toMatchObject({ review_on: "2026-12-12", created_at: "2026-12-09T21:00:00.000Z" });

@@ -12,7 +12,7 @@ import { HINT_TYPES, type HintType } from "@/lib/hint-types";
 import { turnContext } from "@/lib/proactive";
 import { takeGlobalTurn, takePhoto, takeTurn } from "@/lib/quota";
 import { keepsPhoto, loadConsentedDocs, saveUpdates } from "@/lib/turn";
-import { agendaFor, cleanReply, deadlinesFor, parkedUpdate } from "@/lib/turn-result";
+import { agendaFor, cleanReply, deadlinesFor, parkedUpdates } from "@/lib/turn-result";
 import { followupHoursFor } from "@/lib/learning";
 
 // One capture → one model call → memory updates → one reply (CLAUDE §6). Same-origin JSON only.
@@ -101,11 +101,11 @@ export async function POST(request: Request): Promise<Response> {
   // Only the text can wait in parked ideas; the photo stays in the person's capture box.
   const park = async (reason: string): Promise<Response> => {
     const { saved } = input
-      ? await saveUpdates(user.db, user.userId, [parkedUpdate(input)], applyContext, docs)
+      ? await saveUpdates(user.db, user.userId, parkedUpdates(input), applyContext, docs)
       : { saved: [] };
     await recordEvents(user.userId, capturedEvents(parsed.data));
-    log.warn("turn.parked", { reason, parked: saved.length === 1, photo: !!photo, ms: Date.now() - started });
-    return answer(200, { mode: "parked", parked: saved.length === 1, photo_unread: !!photo });
+    log.warn("turn.parked", { reason, parked: saved.length > 0, photo: !!photo, ms: Date.now() - started });
+    return answer(200, { mode: "parked", parked: saved.length > 0, photo_unread: !!photo });
   };
 
   const model = await runTurn(turnMessage(docs, context, input), photo);
