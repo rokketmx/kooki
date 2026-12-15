@@ -14,5 +14,6 @@ describe("BREAKDOWN_PROMPT", () => {
   // A step like "open your notes app" sent the person away from kooki, where the ideas are.
   it("keeps the person in kooki", () => {
     expect(BREAKDOWN_PROMPT).toContain("Never send them to another app, a notes app");
+    expect(BREAKDOWN_PROMPT).toContain("No step opens kooki, a list, a section or a screen");
   });
 });
