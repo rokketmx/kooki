@@ -351,8 +351,9 @@ describe("parking_lot", () => {
     expect((next.content.ideas as DocData["parking_lot"]["ideas"])[0].review_on).toBe("2026-12-19");
   });
 
-  it("skips an update that would break the schema", () => {
-    const { applied } = apply("parking_lot", null, [{ op: "add", data: { text: "x".repeat(300) } }]);
+  it("writes an idea of up to 350 characters, leaving room to correct it, and skips a longer one", () => {
+    expect(apply("parking_lot", null, [{ op: "add", data: { text: "x".repeat(350) } }]).applied).toBe(1);
+    const { applied } = apply("parking_lot", null, [{ op: "add", data: { text: "x".repeat(351) } }]);
     expect(applied).toBe(0);
   });
 });

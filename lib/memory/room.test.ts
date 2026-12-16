@@ -30,7 +30,7 @@ describe("makeRoom", () => {
     const ideas = Array.from({ length: 6 }, (_, n) => idea(n + 1));
     const full = { ideas };
     expect(storedBytes(full)).toBeLessThanOrEqual(DOC_BYTES);
-    const room = makeRoom(plan("parking_lot", { text: "x".repeat(280) }), full, ctx);
+    const room = makeRoom(plan("parking_lot", { text: "x".repeat(350) }), full, ctx);
     expect(room).toEqual([ID(1)]);
   });
 

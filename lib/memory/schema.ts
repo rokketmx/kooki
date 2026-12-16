@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { routing } from "@/i18n/routing";
 import { HINT_TYPES } from "@/lib/hint-types";
-import { EDITABLE, MEMORY_DOCS, type ItemDoc, type MemoryDoc } from "./docs";
+import { EDITABLE, EDIT_MAX, MEMORY_DOCS, type ItemDoc, type MemoryDoc } from "./docs";
 import { DAY_START_HOURS, FOCUS, OVERWHELM } from "./profile";
 
 // Source of truth for the memory documents (the kooki-memoria skill mirrors it).
@@ -20,6 +20,10 @@ const timeZone = z.string().min(1).max(64).refine(isTimeZone);
 // No control or invisible formatting characters, except the joiners inside emoji like 👨‍👩‍👧.
 const NO_CONTROL = /^(?=.*[^\p{C}\s])(?:[^\p{C}]|[\u200C\u200D])+$/u;
 export const text = (max: number) => z.string().trim().min(1).max(max).regex(NO_CONTROL);
+// A parked idea holds 400 characters. What kooki writes there itself (from the model, or a long capture
+// in pieces) stays at 350, so the person always has room to correct it in "Mi memoria".
+const IDEA_MAX = 400;
+export const IDEA_WRITTEN_MAX = 350;
 const displayName = text(30).nullable();
 const focusList = z
   .array(z.enum(FOCUS))
@@ -217,7 +221,7 @@ const calendarContext = z.strictObject({
 });
 
 const parkingLot = z.strictObject({
-  ideas: list(z.strictObject({ id, text: text(280), created_at: instant, review_on: day })),
+  ideas: list(z.strictObject({ id, text: text(IDEA_MAX), created_at: instant, review_on: day })),
 });
 
 // "Lo que aprendí de ti" (lib/learning.ts). Only server code (or the demo, in the browser) computes it;
@@ -273,7 +277,7 @@ export const DOC_SCHEMAS = {
 export function itemPatch(doc: ItemDoc) {
   const fields = EDITABLE[doc];
   if (fields.length === 0) return null;
-  const shape = Object.fromEntries(fields.map((field) => [field, z.string().max(280).optional()]));
+  const shape = Object.fromEntries(fields.map((field) => [field, z.string().max(EDIT_MAX[field] ?? IDEA_MAX).optional()]));
   return z
     .strictObject({ changes: z.strictObject(shape) })
     .refine(({ changes }) => Object.values(changes).some((value) => value !== undefined));

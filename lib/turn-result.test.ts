@@ -96,12 +96,12 @@ describe("cleanReply", () => {
 describe("parkedUpdates", () => {
   const texts = (input: string) => parkedUpdates(input).map((update) => update.data?.text as string);
 
-  it("keeps a long capture whole, in ideas of 280 characters at most, cut between sentences", () => {
+  it("keeps a long capture whole, in ideas of 350 characters at most, cut between sentences", () => {
     // Two sentences fill a piece: the cut falls between them.
     const sentence = `Quiero vender kits de afinación ${"y probar en el mercado ".repeat(4)}${"x".repeat(2)}. `.padStart(126, "a");
     const input = `${sentence.repeat(15)}\nY otra idea al final`;
     const parts = texts(input);
-    expect(parts.every((part) => part.length <= 280)).toBe(true);
+    expect(parts.every((part) => part.length <= 350)).toBe(true);
     expect(parts.join(" ")).toBe(input.replace(/\s+/g, " ").trim());
     expect(parts[0].endsWith(".")).toBe(true);
     expect(parts.length).toBeLessThanOrEqual(8);
@@ -109,8 +109,8 @@ describe("parkedUpdates", () => {
   });
 
   it("cuts a text without sentences between words, and a word with no spaces where it must", () => {
-    expect(texts("palabra ".repeat(60)).every((part) => part.length <= 280 && !part.startsWith(" "))).toBe(true);
-    expect(texts("x".repeat(600)).map((part) => part.length)).toEqual([280, 280, 40]);
+    expect(texts("palabra ".repeat(60)).every((part) => part.length <= 350 && !part.startsWith(" "))).toBe(true);
+    expect(texts("x".repeat(800)).map((part) => part.length)).toEqual([350, 350, 100]);
     expect(texts("una idea")).toEqual(["una idea"]);
   });
 });
