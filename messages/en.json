@@ -194,6 +194,7 @@
     "editItem": "Edit: {item}",
     "save": "Save",
     "cancel": "Cancel",
+    "full": "This holds up to {max} characters. If you delete something, you can add more.",
     "delete": "Delete",
     "deleteItem": "Delete: {item}",
     "confirmDelete": "Yes, delete",

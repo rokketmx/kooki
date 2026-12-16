@@ -194,6 +194,7 @@
     "editItem": "Editar: {item}",
     "save": "Guardar",
     "cancel": "Cancelar",
+    "full": "Aquí caben hasta {max} caracteres. Si borras algo, puedes agregar más.",
     "delete": "Borrar",
     "deleteItem": "Borrar: {item}",
     "confirmDelete": "Sí, borrar",

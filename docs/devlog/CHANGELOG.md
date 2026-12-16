@@ -96,6 +96,7 @@
 - Variable `NEXT_PUBLIC_APP_URL`, que ningún código usaba (ver REMOVED.md).
 
 ### Fixed
+- Mi memoria → Editar: una idea larga se ve completa en varias líneas y se puede corregir. Antes era un campo de una línea con tope de 280 para todo: con la idea llena no entraba ni un espacio, y un tema de más de 80 letras fallaba al guardar. Ahora cada campo para en su tope real y lo dice bajo el campo.
 - "Hazlo más pequeño" ya no manda a otra app ("abre la app de notas") y una idea se empieza, no se usa como si ya existiera: prompt `2026-12-15.2`.
 - Una captura en varios renglones ya no falla con "No pude conectar ahora": los saltos de línea se vuelven espacios, y si el modelo no responde, el texto largo se guarda completo en varias ideas.
 - Un documento lleno (4 KB) ya no rechaza lo nuevo: lo más viejo pasa a Archivado y la respuesta lo dice.
