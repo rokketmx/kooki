@@ -117,13 +117,13 @@ test("D: after an idea, Alex reviews the ideas one at a time and starts with one
   await page.getByRole("button", { name: "Save" }).click();
   await page.getByRole("button", { name: "Review my ideas, one by one" }).click();
   // Alex had 2 ideas parked; with this one, 3.
-  const idea = page.getByRole("region", { name: /^Idea \d of 3$/ });
-  await expect(idea.getByRole("heading", { name: "Idea 1 of 3" })).toBeVisible();
+  const idea = page.getByRole("region", { name: /^One idea at a time \(\d of 3\)$/ });
+  await expect(idea.getByRole("heading", { name: "One idea at a time (1 of 3)" })).toBeVisible();
   await idea.getByRole("button", { name: "Later" }).click();
-  await expect(idea.getByRole("heading", { name: "Idea 2 of 3" })).toBeVisible();
+  await expect(idea.getByRole("heading", { name: "One idea at a time (2 of 3)" })).toBeVisible();
   await expect(idea.getByText("Saved. It comes back on Saturday.")).toBeVisible();
   await idea.getByRole("button", { name: "Let it go" }).click();
-  await expect(idea.getByRole("heading", { name: "Idea 3 of 3" })).toBeVisible();
+  await expect(idea.getByRole("heading", { name: "One idea at a time (3 of 3)" })).toBeVisible();
   await expect(idea.getByText("It's in Archived, in My memory.")).toBeVisible();
   const chosen = (await idea.locator("p.text-2xl").textContent()) ?? "";
   await idea.getByRole("button", { name: "Start with this one" }).click();
@@ -144,7 +144,7 @@ test("D: leaving every idea for later ends the review without guilt", async ({ p
   await page.getByRole("button", { name: "Save" }).click();
   await page.getByRole("button", { name: "Review my ideas, one by one" }).click();
   for (const n of [1, 2, 3]) {
-    await expect(page.getByRole("heading", { name: `Idea ${n} of 3` })).toBeVisible();
+    await expect(page.getByRole("heading", { name: `One idea at a time (${n} of 3)` })).toBeVisible();
     await page.getByRole("button", { name: "Later" }).click();
   }
   await expect(page.getByText("Done, you went through your ideas. The ones you left for later come back on Saturday.")).toBeFocused();
@@ -175,6 +175,13 @@ test("I8: fog mode brings the day card down to the minimum, and stays on", async
   const today = page.getByRole("region", { name: "Hoy, lo mínimo:" });
   await expect(today).toBeVisible();
   expect(await today.getByRole("listitem").count()).toBeLessThanOrEqual(2);
+  // The screen shrinks: no proposal of what kooki learned, and an idea isn't offered for review.
+  await expect(page.getByRole("region", { name: "Algo que noté" })).toBeHidden();
+  await page.route("**/api/demo/**", (route) => route.abort());
+  await page.getByRole("textbox", { name: "¿Qué traes en la cabeza?" }).fill("idea: pintar la puerta de azul");
+  await page.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(page.getByText("Guardé tu idea en el estacionamiento.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Revisar mis ideas, una por una" })).toBeHidden();
   await page.reload();
   await expect(page.getByRole("switch", { name: "Modo niebla" })).toHaveAttribute("aria-checked", "true");
   await page.getByRole("switch", { name: "Modo niebla" }).click();

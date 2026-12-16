@@ -40,6 +40,18 @@
   }
 }
 
+/* Borders in the muted gray (7.8:1, still well over the 3:1 a control's edge needs): softer than the
+   text color, so outlined buttons and cards don't compete with the green. */
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--muted);
+  }
+}
+
 /* Visible keyboard focus everywhere, in the page's text color: it sits outside the control, on the page
    background, so it keeps its contrast even around a green button. */
 :focus-visible {

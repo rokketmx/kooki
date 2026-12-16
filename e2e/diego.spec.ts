@@ -232,10 +232,10 @@ test("D: Diego reviews his parked ideas one at a time: one for Saturday, one to 
   await save(page).click();
   await page.getByRole("button", { name: "Revisar mis ideas, una por una" }).click();
   // The newest first: what he just parked.
-  await expect(page.getByRole("heading", { name: "Idea 1 de 2" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Una idea a la vez (1 de 2)" })).toBeVisible();
   await expect(page.getByText(second, { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Después" }).click();
-  await expect(page.getByRole("heading", { name: "Idea 2 de 2" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Una idea a la vez (2 de 2)" })).toBeVisible();
   await expect(page.getByText(first, { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Ya no" }).click();
   await expect(page.getByText("Listo, repasaste tus ideas. La que dejaste para después vuelve el sábado.")).toBeFocused();

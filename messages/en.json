@@ -619,7 +619,8 @@
   },
   "Ideas": {
     "open": "Review my ideas, one by one",
-    "count": "Idea {n} of {total}",
+    "heading": "One idea at a time",
+    "position": "{n} of {total}",
     "start": "Start with this one",
     "later": "Later",
     "archive": "Let it go",

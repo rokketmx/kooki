@@ -26,6 +26,7 @@ export function DemoHome() {
   const [resets, setResets] = useState(0);
   // Once a capture is answered the Now Card has the one question on screen: the proposal steps aside.
   const [captured, setCaptured] = useState(false);
+  const [fog, setFog] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -65,6 +66,7 @@ export function DemoHome() {
         }}
         onMemoryChanged={() => setRound((n) => n + 1)}
         breakDown={breakDown}
+        fog={fog}
       />
       {/* Under the box, so on a small phone the box is on the first screen. */}
       <div className="flex flex-col gap-2">
@@ -80,8 +82,8 @@ export function DemoHome() {
           {notice}
         </p>
       </div>
-      {!captured && <LearnedCard key={`learned-${resets}`} source={source} onChanged={() => setRound((n) => n + 1)} />}
-      <FogToggle key={`fog-${round}`} source={source} onChanged={() => setRound((n) => n + 1)} />
+      {!captured && !fog && <LearnedCard key={`learned-${resets}`} source={source} onChanged={() => setRound((n) => n + 1)} />}
+      <FogToggle key={`fog-${round}`} source={source} onChanged={() => setRound((n) => n + 1)} onRead={setFog} />
       <TodayCard key={`today-${round}`} source={source} />
       <MemoryView key={`memory-${round}`} source={source} />
     </div>
