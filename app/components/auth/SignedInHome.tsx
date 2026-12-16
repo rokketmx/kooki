@@ -16,6 +16,7 @@ import { LearnedCard } from "../learned/LearnedCard";
 import { PushOffer } from "../push/PushOffer";
 import { accountSource } from "../memory/source";
 import { FogToggle } from "../today/FogToggle";
+import { NextCard } from "../today/NextCard";
 import { RestartCard } from "../today/RestartCard";
 import { SchoolAsk } from "../today/SchoolAsk";
 import { TodayCard } from "../today/TodayCard";
@@ -224,6 +225,8 @@ export function SignedInHome() {
       {ready && fog === false && (
         <RestartCard source={accountSource} onDone={() => captureBox.current?.focus()} onArchived={reread} onShown={setRestartShown} />
       )}
+      {/* What to pick up, on opening: once a capture is answered, its Now Card has the one action. */}
+      {ready && fog !== null && !captured && !restartShown && <NextCard source={accountSource} breakDown={breakDown} fog={fog} onChanged={reread} />}
       {ready && !captured && !restartShown && (
         <LearnedCard
           key={`learned-${learnedRound}`}

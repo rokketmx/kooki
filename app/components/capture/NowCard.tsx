@@ -168,7 +168,7 @@ export function NowCard({ reply, deadlines, agenda, freeMinutes, memory, ideas, 
 }
 
 // The one next action, in its own box: the largest text on the card, with its minutes apart.
-function NextStep({ label, title, minutes, note, titleRef }: { label: string; title: string; minutes?: string; note?: string; titleRef?: Ref<HTMLParagraphElement> }) {
+export function NextStep({ label, title, minutes, note, titleRef }: { label: string; title: string; minutes?: string; note?: string; titleRef?: Ref<HTMLParagraphElement> }) {
   const labelId = useId();
   return (
     <div role="group" aria-labelledby={labelId} className="flex flex-col gap-2 rounded-xl border border-accent-line bg-accent-soft p-4 text-accent-ink">

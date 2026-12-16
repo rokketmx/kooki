@@ -194,6 +194,21 @@ test("D3: \"Make it smaller\" splits the next action into 3 steps that fit befor
   await expect(first).toHaveAttribute("aria-pressed", "true");
 });
 
+test("I3b: opening kooki shows the one thing to pick up, where it comes from and \"Hazlo más pequeño\"", async ({ page }) => {
+  await page.goto("/es/demo");
+  const card = page.getByRole("region", { name: "Ahora" });
+  // Alex's follow-up with Clínica Sol was due 2 hours ago: no model call to bring it up.
+  await expect(card.getByText("Revisa si Clínica Sol ya respondió: Cotización de redes")).toBeVisible();
+  await expect(card.getByText(/^De tus seguimientos · lo anotaste el /)).toBeVisible();
+  await card.getByRole("button", { name: "Hazlo más pequeño" }).click();
+  await expect(card.getByRole("listitem")).toHaveCount(3);
+
+  // Once a capture is answered, its Now Card has the one action: this card steps aside.
+  await page.getByRole("textbox", { name: "¿Qué traes en la cabeza?" }).fill("no puedo empezar el reporte");
+  await page.getByRole("button", { name: "Guardar", exact: true }).first().click();
+  await expect(card).toHaveCount(0);
+});
+
 test("I8: fog mode brings the day card down to the minimum, and stays on", async ({ page }) => {
   await page.goto("/es/demo");
   const fog = page.getByRole("switch", { name: "Modo niebla" });
