@@ -1,7 +1,8 @@
 // kooki's service worker (ARCHITECTURE §1): keeps the last pages seen so kooki opens without a
 // connection, and shows the daily card's push. Never caches /api or another origin (the backend):
 // pages are static and carry no one's data, which the browser reads from the backend after loading.
-const CACHE = "kooki-v1";
+// Bumped when a file keeps its name but changes (the icons, the landing pictures): the old copies go.
+const CACHE = "kooki-v2";
 // The local dev server rebuilds chunks under the same names: nothing is cached there.
 const DEV = self.location.hostname === "localhost";
 

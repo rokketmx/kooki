@@ -78,7 +78,7 @@
       "title": "¿En qué te ayudo primero?",
       "hint": "Elige todas las que quieras.",
       "options": {
-        "work": "Trabajo y pendientes",
+        "work": "Trabajo y lo que traigo en el aire",
         "groceries": "Súper",
         "home": "Casa y quehaceres",
         "kids_school": "Hijos y escuela",
@@ -114,7 +114,7 @@
     },
     "renew": {
       "title": "Cambió el aviso de privacidad",
-      "intro": "Tu memoria y tus respuestas siguen como las dejaste. Solo falta que confirmes el aviso nuevo.",
+      "intro": "Tu memoria y tus respuestas siguen como las dejaste. Solo confirma el aviso nuevo para seguir.",
       "needed": "Marca la casilla para continuar. Sin ella, kooki no puede guardarte nada nuevo.",
       "submit": "Continuar"
     },
@@ -224,7 +224,7 @@
     },
     "profile": {
       "name": "Te llamo {name}.",
-      "noName": "Todavía no me dices cómo llamarte.",
+      "noName": "Aún no sé cómo llamarte.",
       "focus": "Te ayudo primero con: {list}.",
       "change": "Cambiar en Ajustes"
     },
@@ -382,7 +382,7 @@
       "done": "Hecho",
       "doneItem": "Hecho: {title}",
       "errors": {
-        "dailyCap": "Por hoy ya no puedo dividir más pendientes. Mañana seguimos.",
+        "dailyCap": "Por hoy ya no puedo dividir más tareas. Mañana seguimos.",
         "unavailable": "Ahora no pude dividirlo. Puedes intentarlo otra vez."
       }
     },
@@ -412,7 +412,7 @@
       "meal_gap": {
         "nutrition_log": "Tu última comida anotada fue hace {hours_since_last_meal, plural, one {# hora} other {# horas}}; tu ritmo es cada {meal_gap_hours, plural, one {# hora} other {# horas}}.",
         "calendar_context": "Más tarde tienes {title} a las {start}.",
-        "learned": "Sueles comer a las {usual_meal} y hoy todavía no anotas esa comida."
+        "learned": "Sueles comer a las {usual_meal} y hoy no tengo anotada esa comida."
       },
       "idea_review": {
         "parking_lot": "Estacionaste esta idea hace {days_parked, plural, one {# día} other {# días}} y hoy toca darle una vuelta."
@@ -504,7 +504,7 @@
       "hint_weights": "Qué preguntas te sirven más",
       "step_minutes": "Tamaño de los pasos",
       "meal_times": "Tus horas de comida",
-      "followup_hours": "Cuándo revisar cada seguimiento"
+      "followup_hours": "Cuándo volver a cada seguimiento"
     },
     "question": {
       "push_hour": "Noté que casi siempre abres kooki a las {hour}. ¿Muevo tu tarjeta del día a esa hora?",
@@ -554,7 +554,7 @@
       "reset": "Listo. Lo aprendo de nuevo desde hoy."
     },
     "failed": "No pude guardarlo ahora. Sigue en Mi memoria.",
-    "empty": "Todavía no he notado nada. Lo voy aprendiendo con el uso."
+    "empty": "No he notado nada aún. Lo voy aprendiendo con el uso."
   },
   "Install": {
     "title": "kooki en tu pantalla de inicio",
@@ -618,7 +618,7 @@
     "notNow": "Ahora no"
   },
   "Ideas": {
-    "open": "Revisar mis ideas, una por una",
+    "open": "Ver mis ideas, una a la vez",
     "heading": "Una idea a la vez",
     "position": "{n} de {total}",
     "start": "Empezar con esta",

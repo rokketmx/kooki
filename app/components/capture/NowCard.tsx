@@ -20,7 +20,7 @@ type Props = {
   agenda: Agenda;
   freeMinutes: number;
   memory: Pick<MemorySource, "confirmWeekly" | "deleteItem" | "load" | "reviewIdea">;
-  // This turn filed something in the parked ideas: "Revisar mis ideas" is offered.
+  // This turn filed something in the parked ideas: "Ver mis ideas" is offered.
   ideas?: boolean;
   // Fog mode: no reviewing ideas and no weekly events to confirm, only the answer and its action.
   fog?: boolean;

@@ -230,7 +230,7 @@ test("D: Diego reviews his parked ideas one at a time: one for Saturday, one to 
   );
   await box(page).fill("otra idea");
   await save(page).click();
-  await page.getByRole("button", { name: "Revisar mis ideas, una por una" }).click();
+  await page.getByRole("button", { name: "Ver mis ideas, una a la vez" }).click();
   // The newest first: what he just parked.
   await expect(page.getByRole("heading", { name: "Una idea a la vez (1 de 2)" })).toBeVisible();
   await expect(page.getByText(second, { exact: true })).toBeVisible();

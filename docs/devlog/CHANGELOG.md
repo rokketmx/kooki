@@ -62,6 +62,7 @@
 - H4: e2e de Diego (Android), del juez con backend y modelo caídos, de I1 y de calorías; `.gitleaks.toml` excluye carpetas generadas.
 
 ### Changed
+- Imagen, prioridad 3: ícono nuevo (la "k" sobre verde salvia, con trazos redondeados y el punto menta), favicon, textos que sonaban a orden, y capturas de la portada y del README con el diseño nuevo. La caché del service worker pasa a `kooki-v2`.
 - Imagen, prioridad 2: debajo de la caja sale una sola tarjeta a la vez; el modo niebla deja solo la caja, su respuesta y lo mínimo de hoy; "Hoy" compacto; "Revisar ideas" con puntos en lugar de "Idea 1 de 5"; bordes en gris suave.
 - Imagen (prioridad 1 del experto en TDAH y diseño): acento verde salvia en claro y oscuro, tipografía Atkinson Hyperlegible, Now Card con la siguiente acción en su propia caja y la portada con la Now Card real.
 - El push diario lo dispara EventBridge a las 8:17 de Ciudad de México (`scripts/schedule-push.sh`), no GitHub Actions. Sale solo por la mañana y una vez al día.

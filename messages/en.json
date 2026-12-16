@@ -78,7 +78,7 @@
       "title": "What should I help with first?",
       "hint": "Pick as many as you like.",
       "options": {
-        "work": "Work and to-dos",
+        "work": "Work and what's up in the air",
         "groceries": "Groceries",
         "home": "Home and chores",
         "kids_school": "Kids and school",
@@ -114,7 +114,7 @@
     },
     "renew": {
       "title": "The privacy notice changed",
-      "intro": "Your memory and your answers are just as you left them. One thing left: confirm the new notice.",
+      "intro": "Your memory and your answers are just as you left them. Just confirm the new notice to continue.",
       "needed": "Tick the box to continue. Without it, kooki can't keep anything new for you.",
       "submit": "Continue"
     },
@@ -224,7 +224,7 @@
     },
     "profile": {
       "name": "I call you {name}.",
-      "noName": "You haven't told me what to call you yet.",
+      "noName": "I don't know what to call you yet.",
       "focus": "I help you first with: {list}.",
       "change": "Change in Settings"
     },
@@ -412,7 +412,7 @@
       "meal_gap": {
         "nutrition_log": "Your last logged meal was {hours_since_last_meal, plural, one {# hour} other {# hours}} ago; your rhythm is every {meal_gap_hours, plural, one {# hour} other {# hours}}.",
         "calendar_context": "Later you have {title} at {start}.",
-        "learned": "You usually eat at {usual_meal} and haven't logged that meal today."
+        "learned": "You usually eat at {usual_meal}, and I have no note of that meal today."
       },
       "idea_review": {
         "parking_lot": "You parked this idea {days_parked, plural, one {# day} other {# days}} ago and today is its review day."
@@ -504,7 +504,7 @@
       "hint_weights": "Which questions help you most",
       "step_minutes": "Size of the steps",
       "meal_times": "Your meal times",
-      "followup_hours": "When to check each follow-up"
+      "followup_hours": "When to come back to each follow-up"
     },
     "question": {
       "push_hour": "I noticed you usually open kooki at {hour}. Shall I move your daily card to that time?",
@@ -618,7 +618,7 @@
     "notNow": "Not now"
   },
   "Ideas": {
-    "open": "Review my ideas, one by one",
+    "open": "See my ideas, one at a time",
     "heading": "One idea at a time",
     "position": "{n} of {total}",
     "start": "Start with this one",
