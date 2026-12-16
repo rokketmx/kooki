@@ -43,7 +43,7 @@ export const EDIT_MAX: Record<string, number> = {
   title: 80,
   date: 10,
   start: 5,
-  text: 280,
+  text: 400,
 };
 
 // Top-level arrays of items per document. nutrition_log nests its meals by day instead.

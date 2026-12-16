@@ -19,6 +19,8 @@ const SECONDARY = "rounded-xl border px-5 py-3 text-lg aria-busy:opacity-80";
 const QUIET = "min-h-11 py-2 text-lg underline";
 // From this many characters a field wraps onto several lines while it's edited.
 const LONG_FIELD = 80;
+// A long field counts down from here, so the limit never comes as a surprise.
+const NEAR_LIMIT = 40;
 
 // The text kooki shows first for an item: the field a person would recognize it by.
 const PRIMARY_FIELD: Record<ItemDoc, string> = {
@@ -433,6 +435,9 @@ function ItemRow({
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
+    // A field past its limit says so under it; nothing is sent until it fits, and the field gets focus back.
+    const over = event.currentTarget.querySelector<HTMLElement>("[aria-invalid=true]");
+    if (over) return over.focus();
     const changes = Object.fromEntries(Object.entries(draft).filter(([field, value]) => value !== item[field]));
     if (Object.keys(changes).length === 0) return back("edit");
     void run(() => onEdit(changes), "edit");
@@ -458,8 +463,7 @@ function ItemRow({
                 </>
               }
               value={draft[field] ?? ""}
-              max={EDIT_MAX[field] ?? 280}
-              full={t("full", { max: EDIT_MAX[field] ?? 280 })}
+              max={EDIT_MAX[field]!}
               onChange={(value) => setDraft((current) => ({ ...current, [field]: value }))}
               autoFocus={index === 0}
             />
@@ -570,23 +574,25 @@ function ItemRow({
 // One field of an item being corrected. A long one (an idea, a topic) wraps onto several lines so all of
 // it shows; the memory keeps one line, so a pasted line break becomes a space and a typed one saves, as
 // in a plain field. That comes from the native beforeinput: Android keyboards often send Enter without a
-// key name. At the most it holds, the browser stops taking letters: a note under it says why, out loud too.
+// key name. There is no maxLength: at the limit, Chrome on Android drops the typed space and only moves
+// the cursor, while autocorrect slips past it. So every key is taken; near the limit a long field says
+// how much is left, and past it a note (out loud too) says how much to remove before it saves.
 function EditField({
   label,
   value,
   max,
-  full,
   onChange,
   autoFocus,
 }: {
   label: ReactNode;
   value: string;
   max: number;
-  full: string;
   onChange: (value: string) => void;
   autoFocus: boolean;
 }) {
+  const t = useTranslations("Memory");
   const noteId = useId();
+  const overId = useId();
   const area = useRef<HTMLTextAreaElement>(null);
   const long = max >= LONG_FIELD;
 
@@ -602,7 +608,10 @@ function EditField({
     return () => field.removeEventListener("beforeinput", enter);
   }, [long]);
 
-  const shared = { maxLength: max, autoFocus, enterKeyHint: "done", "aria-describedby": noteId, className: "rounded-xl border px-4 py-3" } as const;
+  const left = max - value.length;
+  const near = long && left >= 0 && left <= NEAR_LIMIT;
+  const describedBy = [near && noteId, left < 0 && overId].filter(Boolean).join(" ") || undefined;
+  const shared = { autoFocus, enterKeyHint: "done", "aria-describedby": describedBy, "aria-invalid": left < 0, className: "rounded-xl border px-4 py-3" } as const;
   return (
     <div className="flex flex-col gap-1">
       <label className="flex flex-col gap-1 text-lg">
@@ -620,8 +629,12 @@ function EditField({
           <input value={value} onChange={(event) => onChange(event.target.value)} {...shared} />
         )}
       </label>
-      <p id={noteId} role="status" aria-live="polite" className="text-base">
-        {value.length >= max ? full : null}
+      <p id={noteId} className="text-base empty:hidden">
+        {near ? t("left", { count: left }) : null}
+      </p>
+      {/* Always in the page, so a screen reader announces the note when it appears. */}
+      <p id={overId} role="status" aria-live="polite" className="text-base empty:sr-only">
+        {left < 0 ? t("over", { count: -left }) : null}
       </p>
     </div>
   );

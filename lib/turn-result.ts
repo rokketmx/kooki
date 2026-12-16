@@ -1,7 +1,7 @@
 import type { ApplyTurnOutput, ModelDoc, StateUpdate } from "@/lib/ai/apply-turn";
 import { applyToDoc, planUpdates, type ApplyContext, type Planned } from "@/lib/memory/apply";
 import { ARCHIVE_DOCS, findItem, type ArchiveDoc, type ArchivedItem } from "@/lib/memory/archive";
-import type { LoadedDocs } from "@/lib/memory/schema";
+import { IDEA_WRITTEN_MAX, type LoadedDocs } from "@/lib/memory/schema";
 import { clashKey, findClashes, type Clash } from "@/lib/clashes";
 import type { Hint } from "@/lib/proactive";
 import { todayEvents } from "@/lib/schedule";
@@ -50,10 +50,10 @@ export function applyUpdates(updates: readonly StateUpdate[], ctx: ApplyContext,
   return { written, archived, dropped: dropped + skipped };
 }
 
-// When the model can't answer, the capture still isn't lost: it goes to parked ideas, whole. An idea holds
-// 280 characters, so a long one is kept in several, cut between sentences where it can be. Each piece but
-// the last has at least 250, so the 2,000 a capture may have fit in 8, the most a turn writes.
-const PARKED_MAX = 280;
+// When the model can't answer, the capture still isn't lost: it goes to parked ideas, whole. kooki writes
+// up to 350 characters in an idea, so a long one is kept in several, cut between sentences where it can
+// be. Each piece but the last has at least 250, so the 2,000 a capture may have fit in 8, the most a turn writes.
+const PARKED_MAX = IDEA_WRITTEN_MAX;
 const PARKED_MIN = 250;
 
 export function parkedUpdates(input: string): StateUpdate[] {

@@ -4,7 +4,7 @@ import { MODEL_DOCS, readableDay } from "@/lib/ai/apply-turn";
 import { choreStatus, cycleOf, groceryStatus } from "@/lib/cycles";
 import { addDays, clockToMinutes, minutesToClock, resolveDay, type LocalNow } from "@/lib/time";
 import { nextReview } from "./ideas";
-import { DOC_SCHEMAS, text, type DocData } from "./schema";
+import { DOC_SCHEMAS, IDEA_WRITTEN_MAX, text, type DocData } from "./schema";
 
 // Applies the model's state_updates to one document (kooki-memoria, "Límites duros"). The model's
 // output is untrusted: each update is checked on its own and dropped if anything is off (unknown doc
@@ -67,7 +67,7 @@ const eventData = z.object({
   payment_due: saidDay.optional(),
   paid: z.boolean().optional(),
 });
-const ideaData = z.object({ text: text(280) });
+const ideaData = z.object({ text: text(IDEA_WRITTEN_MAX) });
 const profileData = z.object({ low_energy: z.boolean() });
 
 export const EMPTY: { [K in Exclude<ModelDoc, "profile_rules">]: Docs[K] } = {

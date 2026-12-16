@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { IDEA_WRITTEN_MAX } from "@/lib/memory/schema";
 import { resolveDay } from "@/lib/time";
 
 // The apply_turn tool (kooki-memoria): what the model may hand back. This is the shape only; every
@@ -212,7 +213,7 @@ export const APPLY_TURN_TOOL = {
                 payment_amount: { type: "number", minimum: 0, maximum: 20000, description: "calendar_context: amount to pay for the event" },
                 payment_due: str(MAX_SAID_DAY, `calendar_context: the last day to pay, as said. ${SAID_DAY}`),
                 paid: { type: "boolean", description: "calendar_context update: the person says they paid the fee of this very event, not another bill" },
-                text: str(280, "parking_lot: the idea"),
+                text: str(IDEA_WRITTEN_MAX, "parking_lot: the idea"),
                 low_energy: { type: "boolean", description: "profile_rules: the person says they're drained" },
               },
             },

@@ -56,7 +56,7 @@ test("A2a: the demo of Alex works without the backend, keeps changes and starts 
   expect(backendCalls).toEqual([]);
 });
 
-test("A2a: a long idea wraps while it's edited, says when it's full and Enter saves it", async ({ page }) => {
+test("A2a: a long idea wraps while it's edited, counts down near its limit, never drops a key and Enter saves it", async ({ page }) => {
   await page.goto("/es/demo");
   await page.getByRole("button", { name: "Editar: App para turnarnos el carpool de la escuela" }).click();
   const idea = page.getByRole("textbox", { name: "Idea", exact: true });
@@ -66,22 +66,27 @@ test("A2a: a long idea wraps while it's edited, says when it's full and Enter sa
   await idea.fill("App de carpool\npara la escuela");
   await expect(idea).toHaveValue("App de carpool para la escuela");
 
-  // At the most it holds, typing stops and a note under it says why; deleting makes room again.
-  const full = page.getByText("Aquí caben hasta 280 caracteres. Si borras algo, puedes agregar más.");
-  await idea.fill(`App de carpool ${"y más ".repeat(50)}`.slice(0, 280));
-  await expect(full).toBeVisible();
-  await expect(idea).toHaveAccessibleDescription(/Aquí caben hasta 280 caracteres/);
+  // Near the limit it counts down. At the limit a space still goes in (Android used to drop it): a note
+  // says how much to remove, and Enter doesn't save until it fits.
+  await idea.fill(`App de carpool ${"y más ".repeat(70)}`.slice(0, 398));
+  await expect(page.getByText("Quedan 2 caracteres.")).toBeVisible();
   await idea.press("End");
-  await idea.press("Backspace");
-  await idea.press("Backspace");
-  await expect(full).toHaveCount(0);
-  await idea.pressSequentially(" z");
-  await expect(idea).toHaveValue(/ z$/);
-  await expect(full).toBeVisible();
+  await idea.pressSequentially("ab z");
+  await expect(idea).toHaveValue(/ab z$/);
+  const over = page.getByText("Sobran 2 caracteres: quita algunos para guardar.");
+  await expect(over).toBeVisible();
+  await expect(idea).toHaveAccessibleDescription(/Sobran 2 caracteres/);
+  await idea.press("Enter");
+  await expect(idea).toBeVisible();
+  await idea.press("Control+Home");
+  await idea.press("Delete");
+  await idea.press("Delete");
+  await expect(over).toHaveCount(0);
+  await expect(page.getByText("Ya está lleno.")).toBeVisible();
 
   await idea.press("Enter");
   await expect(idea).toHaveCount(0);
-  await expect(page.getByText(/^App de carpool y más .* z$/)).toBeVisible();
+  await expect(page.getByText(/^p de carpool y más .*ab z$/)).toBeVisible();
 });
 
 test("A2a: the demo speaks English too", async ({ page }) => {
