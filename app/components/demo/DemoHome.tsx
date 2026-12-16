@@ -7,6 +7,7 @@ import { Capture } from "../capture/Capture";
 import { MemoryView } from "../memory/MemoryView";
 import { LearnedCard } from "../learned/LearnedCard";
 import { FogToggle } from "../today/FogToggle";
+import { NextCard } from "../today/NextCard";
 import { TodayCard } from "../today/TodayCard";
 import { demoSource } from "./source";
 import { demoBreakdown, demoTurn } from "./turn";
@@ -82,6 +83,7 @@ export function DemoHome() {
           {notice}
         </p>
       </div>
+      {!captured && <NextCard key={`next-${resets}`} source={source} breakDown={breakDown} fog={fog} onChanged={() => setRound((n) => n + 1)} />}
       {!captured && !fog && <LearnedCard key={`learned-${resets}`} source={source} onChanged={() => setRound((n) => n + 1)} />}
       <FogToggle key={`fog-${round}`} source={source} onChanged={() => setRound((n) => n + 1)} onRead={setFog} />
       <TodayCard key={`today-${round}`} source={source} />

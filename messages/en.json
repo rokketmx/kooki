@@ -486,6 +486,16 @@
     "payment": "{title} payment (${amount, number}): {in_days, plural, =0 {today} other {tomorrow}}",
     "chore": "{name}: last time was {last}"
   },
+  "Next": {
+    "title": "Now",
+    "send": "Move ahead on: {topic}",
+    "sendTo": "Move ahead on: {topic} ({contact})",
+    "wait": "Check whether they've answered: {topic}",
+    "waitFrom": "Check whether {contact} has answered: {topic}",
+    "from": "From your follow-ups · you noted it on {day}.",
+    "update": "Done? Tell me above and I'll update it.",
+    "ideas": "{count, plural, one {You have # saved idea.} other {You have # saved ideas.}}"
+  },
   "Fog": {
     "label": "Fog mode",
     "off": "For heavy days: just the minimum.",

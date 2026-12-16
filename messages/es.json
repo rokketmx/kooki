@@ -486,6 +486,16 @@
     "payment": "Pago de {title} (${amount, number}): {in_days, plural, =0 {hoy} other {mañana}}",
     "chore": "{name}: la última vez fue el {last}"
   },
+  "Next": {
+    "title": "Ahora",
+    "send": "Avanza con: {topic}",
+    "sendTo": "Avanza con: {topic} ({contact})",
+    "wait": "Revisa si ya te respondieron: {topic}",
+    "waitFrom": "Revisa si {contact} ya respondió: {topic}",
+    "from": "De tus seguimientos · lo anotaste el {day}.",
+    "update": "¿Ya quedó? Cuéntamelo arriba y lo actualizo.",
+    "ideas": "{count, plural, one {Tienes # idea guardada.} other {Tienes # ideas guardadas.}}"
+  },
   "Fog": {
     "label": "Modo niebla",
     "off": "Para días pesados: solo lo mínimo.",
