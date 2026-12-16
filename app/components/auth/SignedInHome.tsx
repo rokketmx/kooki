@@ -61,6 +61,8 @@ export function SignedInHome() {
   // in fog mode (E5).
   const [asked, setAsked] = useState(false);
   const [fog, setFog] = useState<boolean | null>(null);
+  // Under the box, one card at a time: the restart first, then a learning, then installing.
+  const [restartShown, setRestartShown] = useState(false);
   // Text shared from another app (/share, USER-FLOWS I5), waiting in the box.
   const [shared, setShared] = useState<string | undefined>();
   // The daily push is offered once, right after the person took a question up (E3).
@@ -191,11 +193,12 @@ export function SignedInHome() {
         onMemoryChanged={() => setRound((n) => n + 1)}
         onHintDismissed={(hint) => reportEvent({ type: "hint_dismissed", hint })}
         breakDown={breakDown}
+        fog={fog === true}
       />
       {userId && <WaitingCaptures userId={userId} canSend={ready} attempt={attempt} onSent={reread} />}
       {/* Right under the answer that brought it; announced when it appears, without taking focus. */}
       <div aria-live="polite" className="empty:hidden">
-        {offerPush && (
+        {offerPush && fog !== true && (
           <PushOffer
             onDone={() => {
               setOfferPush(false);
@@ -204,7 +207,7 @@ export function SignedInHome() {
             }}
           />
         )}
-        {askSchool && (
+        {askSchool && fog !== true && (
           <SchoolAsk
             source={accountSource}
             onSkip={skipSchool}
@@ -217,8 +220,11 @@ export function SignedInHome() {
         )}
       </div>
       {/* Under the box: it appears after a read and mustn't push the box down while the person types. */}
-      {ready && <RestartCard source={accountSource} onDone={() => captureBox.current?.focus()} onArchived={reread} />}
-      {ready && !captured && (
+      {/* Fog mode shrinks the screen to the box, its answer, the switch and the minimum of the day. */}
+      {ready && fog === false && (
+        <RestartCard source={accountSource} onDone={() => captureBox.current?.focus()} onArchived={reread} onShown={setRestartShown} />
+      )}
+      {ready && !captured && !restartShown && (
         <LearnedCard
           key={`learned-${learnedRound}`}
           source={accountSource}
@@ -226,7 +232,7 @@ export function SignedInHome() {
           onDone={() => captureBox.current?.focus()}
         />
       )}
-      {ready && captured && !asked && !offerPush && !askSchool && fog === false && <InstallApp place="home" />}
+      {ready && captured && !asked && !offerPush && !askSchool && !restartShown && fog === false && <InstallApp place="home" />}
       {ready && <FogToggle key={`fog-${round}`} source={accountSource} onChanged={() => setRound((n) => n + 1)} onRead={setFog} />}
       {ready && <TodayCard key={round} source={accountSource} />}
       <nav aria-label={t("navLabel")} className="flex flex-col gap-3">

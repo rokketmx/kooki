@@ -15,6 +15,8 @@ type Props = {
   onDone: () => void;
   // Something was filed: the screens that show memory read it again.
   onArchived: () => void;
+  // Whether the card is on screen, so the main screen shows one card under the box at a time.
+  onShown?: (shown: boolean) => void;
 };
 
 const SEEN_KEY = "kooki_restart_seen";
@@ -50,7 +52,7 @@ function restartOnce(latest: string): Promise<number | null> {
   return running.filed;
 }
 
-export function RestartCard({ source, onDone, onArchived }: Props) {
+export function RestartCard({ source, onDone, onArchived, onShown }: Props) {
   const t = useTranslations("Restart");
   const headingId = useId();
   const [archived, setArchived] = useState<number | null>(null);
@@ -76,6 +78,10 @@ export function RestartCard({ source, onDone, onArchived }: Props) {
   useEffect(() => {
     if (archived) onArchived();
   }, [archived, onArchived]);
+
+  useEffect(() => {
+    onShown?.(archived !== null);
+  }, [archived, onShown]);
 
   if (archived === null) return null;
   const close = () => {

@@ -39,8 +39,8 @@ export function TodayCard({ source }: Props) {
   // In fog mode the card stays, so the minimum is visibly nothing at all.
   if (lines.length === 0 && !fog) return null;
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-2 rounded-2xl border p-5">
-      <h2 id={headingId} className="text-lg font-semibold">
+    <section aria-labelledby={headingId} className="flex flex-col gap-1 border-l-4 border-accent pl-3">
+      <h2 id={headingId} className="text-base font-bold">
         {t(fog ? "titleFog" : "title")}
       </h2>
       {lines.length === 0 && <p className="text-base">{t("nothing")}</p>}

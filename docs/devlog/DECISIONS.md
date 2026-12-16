@@ -262,4 +262,5 @@
   - Que el modo niebla encoja la pantalla.
   - Ícono y textos.
   - Las capturas del README siguen con el diseño anterior.
+- **Prioridad 2 (decisiones de Jaime, 15 dic):** en "Revisar ideas", puntos sin número (el lector de pantalla sí dice "2 de 5"). En modo niebla quedan la caja, su respuesta, el interruptor y lo mínimo de hoy: olvidar la salida de la escuela cuesta más que verla. "Hoy" queda abierto y compacto. Debajo de la caja sale una sola tarjeta a la vez, en este orden: reinicio, "Algo que noté" e instalar. El modo niebla oculta además la revisión de ideas, los semanales por confirmar, la oferta del push y la pregunta de la escuela.
 

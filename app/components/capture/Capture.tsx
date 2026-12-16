@@ -63,13 +63,15 @@ type Props = {
   inputRef?: Ref<HTMLTextAreaElement>;
   // Text shared from another app (USER-FLOWS I5): it waits in the box for the person's "Save".
   shared?: string;
+  // Fog mode (USER-FLOWS I8): the Now Card keeps to the answer and its one action.
+  fog?: boolean;
 };
 
 // One box for whatever is on the person's mind (flow C): text, typed or dictated, a photo or both. What they typed or
 // chose stays in the box until kooki has it, so nothing is lost to a failed request. Focus stays in
 // the box (the keyboard stays open for the next thought); the answer is announced through the live
 // region.
-export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAnswered, onMemoryChanged, onHintDismissed, onQueued, breakDown, inputRef, shared }: Props) {
+export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAnswered, onMemoryChanged, onHintDismissed, onQueued, breakDown, inputRef, shared, fog = false }: Props) {
   const t = useTranslations("Capture");
   const [text, setText] = useState("");
   const [photo, setPhoto] = useState<Photo | null>(null);
@@ -327,6 +329,7 @@ export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAn
               freeMinutes={result.freeMinutes}
               memory={memory}
               ideas={result.ideas}
+              fog={fog}
               onMemoryChanged={onMemoryChanged}
               onDismissHint={() => {
                 const hint = result.reply.hint;

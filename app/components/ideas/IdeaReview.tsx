@@ -96,16 +96,22 @@ export function IdeaReview({ source, onOpen, onStart, onChanged }: Props) {
 
   const idea = state.ideas[state.index];
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-4 rounded-2xl border p-4">
+    <section aria-labelledby={headingId} className="flex flex-col gap-6 rounded-2xl border p-5">
       {/* What happened to the last idea is read first, with the next one, when the focus lands here. */}
       <div ref={focusTarget} tabIndex={-1} className="flex flex-col gap-2">
         {state.note === "later" || state.note === "archived" ? <p className="text-base">{t(`notes.${state.note}`)}</p> : null}
         <h3 id={headingId} className="text-base">
-          {t("count", { n: state.index + 1, total: state.ideas.length })}
+          {t("heading")} <span className="sr-only">({t("position", { n: state.index + 1, total: state.ideas.length })})</span>
         </h3>
-        <p className="text-2xl break-words">{idea.text}</p>
+        {/* How close the end is, without a number to count down. */}
+        <p aria-hidden="true" className="flex gap-2">
+          {state.ideas.map((other, n) => (
+            <span key={other.id} className={`h-2.5 w-2.5 rounded-full ${n <= state.index ? "bg-accent" : "border border-accent"}`} />
+          ))}
+        </p>
+        <p className="py-2 text-2xl break-words">{idea.text}</p>
       </div>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-4">
         <button
           type="button"
           onClick={() => void choose("start")}
@@ -124,7 +130,7 @@ export function IdeaReview({ source, onOpen, onStart, onChanged }: Props) {
       </div>
       <p className="text-base">{t("help")}</p>
       {/* Always mounted, so screen readers announce what lands in it. The focus stays on the buttons. */}
-      <p role="status" aria-live="polite" className="min-h-6 text-base">
+      <p role="status" aria-live="polite" className="text-base empty:-mt-6">
         {state.note === "notSaved" ? t("notes.notSaved") : null}
       </p>
     </section>

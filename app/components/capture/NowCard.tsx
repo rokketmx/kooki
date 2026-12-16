@@ -22,6 +22,8 @@ type Props = {
   memory: Pick<MemorySource, "confirmWeekly" | "deleteItem" | "load" | "reviewIdea">;
   // This turn filed something in the parked ideas: "Revisar mis ideas" is offered.
   ideas?: boolean;
+  // Fog mode: no reviewing ideas and no weekly events to confirm, only the answer and its action.
+  fog?: boolean;
   onMemoryChanged?: () => void;
   // "Not now" on the question: it goes away (and the account counts it, for "Lo que aprendí de ti").
   onDismissHint: () => void;
@@ -34,7 +36,7 @@ type Props = {
 const weekdayDate = (day: number) => new Date(Date.UTC(2024, 0, day, 12));
 const dayOf = (date: string) => new Date(`${date}T12:00:00Z`);
 
-export function NowCard({ reply, deadlines, agenda, freeMinutes, memory, ideas, onMemoryChanged, onDismissHint, breakDown, onBreakdownProgress }: Props) {
+export function NowCard({ reply, deadlines, agenda, freeMinutes, memory, ideas, fog = false, onMemoryChanged, onDismissHint, breakDown, onBreakdownProgress }: Props) {
   const t = useTranslations("Capture");
   const format = useFormatter();
   const [why, setWhy] = useState(false);
@@ -46,7 +48,7 @@ export function NowCard({ reply, deadlines, agenda, freeMinutes, memory, ideas, 
   const [reviewing, setReviewing] = useState(false);
   const [started, setStarted] = useState<string | null>(null);
   const startedRef = useRef<HTMLParagraphElement>(null);
-  const offerReview = (ideas === true || reply.hint?.type === "idea_review") && started === null;
+  const offerReview = (ideas === true || reply.hint?.type === "idea_review") && started === null && !fog;
   const hint = reviewing ? null : reply.hint;
 
   useEffect(() => {
@@ -119,7 +121,7 @@ export function NowCard({ reply, deadlines, agenda, freeMinutes, memory, ideas, 
           ))}
         </ul>
       )}
-      {agenda.weekly.length > 0 && (
+      {agenda.weekly.length > 0 && !fog && (
         <div className="flex flex-col gap-3">
           <p className="text-base">{t("weekly.intro", { count: agenda.weekly.length })}</p>
           <ul role="list" className="flex flex-col gap-3">
