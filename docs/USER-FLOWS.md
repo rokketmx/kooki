@@ -100,7 +100,7 @@ Aceptación: de la primera captura a la Now Card, < 8 s con Bedrock; si falla, r
 
 | Acción | Dónde | Resultado |
 |---|---|---|
-| Corregir un dato | Mi memoria → tarjeta → Editar (solo textos: nombre, tema, idea, hora…; lo calculado no se edita) | Se valida con el esquema; sube `version`. Si falla, el borrador se queda y el aviso sale junto a la fila |
+| Corregir un dato | Mi memoria → tarjeta → Editar (solo textos: nombre, tema, idea, hora…; lo calculado no se edita). Idea, tema y título se ven completos en varias líneas; Enter guarda. Cada campo para en su tope y lo dice debajo: *"Aquí caben hasta 280 caracteres. Si borras algo, puedes agregar más."* | Se valida con el esquema; sube `version`. Si falla, el borrador se queda y el aviso sale junto a la fila |
 | Corregir el perfil (nombre, foco, hora, qué agobia) | Mi memoria → Tu perfil → "Cambiar en Ajustes" | Mismas opciones que el onboarding; los consentimientos no se tocan |
 | Borrar un dato o un aprendizaje | Mi memoria → Borrar → "¿Borrar «…»?" → Sí, borrar | Se borra; si era evidencia de una pista, la pista desaparece |
 | Recuperar lo que archivó el asistente | Mi memoria → Archivado (plegado) → Recuperar · o Borrar para siempre → "¿Borrar «…» para siempre?" → Sí | Vuelve a su lista (si ya estaba, no se duplica; si el doc ya no tiene espacio, lo dice sin borrar nada). Tras un turno que archivó algo, la captura avisa en una línea dónde encontrarlo |

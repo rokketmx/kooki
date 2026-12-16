@@ -1,9 +1,9 @@
 "use client";
 
 import { useFormatter, useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
-import { EDITABLE, listItems, type Item, type ItemDoc } from "@/lib/memory/docs";
+import { EDITABLE, EDIT_MAX, listItems, type Item, type ItemDoc } from "@/lib/memory/docs";
 import { displayName } from "@/lib/memory/profile";
 import { LearnedSection } from "../learned/LearnedSection";
 import type { ArchiveRow, DocRow, MemorySource, Outcome } from "./source";
@@ -17,6 +17,8 @@ const NO_PHOTOS: ReadonlySet<string> = new Set();
 const PRIMARY = "rounded-xl bg-accent px-6 py-3 text-lg text-on-accent aria-busy:opacity-80";
 const SECONDARY = "rounded-xl border px-5 py-3 text-lg aria-busy:opacity-80";
 const QUIET = "min-h-11 py-2 text-lg underline";
+// From this many characters a field wraps onto several lines while it's edited.
+const LONG_FIELD = 80;
 
 // The text kooki shows first for an item: the field a person would recognize it by.
 const PRIMARY_FIELD: Record<ItemDoc, string> = {
@@ -430,6 +432,7 @@ function ItemRow({
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     const changes = Object.fromEntries(Object.entries(draft).filter(([field, value]) => value !== item[field]));
     if (Object.keys(changes).length === 0) return back("edit");
     void run(() => onEdit(changes), "edit");
@@ -446,19 +449,20 @@ function ItemRow({
       <li>
         <form onSubmit={save} className="flex flex-col gap-3">
           {fields.map((field, index) => (
-            <label key={field} className="flex flex-col gap-1 text-lg">
-              <span>
-                {t(`fields.${field}` as "fields.name")}
-                {t.has(`formats.${field}`) && <span className="text-base"> ({t(`formats.${field}` as "formats.time")})</span>}
-              </span>
-              <input
-                value={draft[field] ?? ""}
-                onChange={(event) => setDraft((current) => ({ ...current, [field]: event.target.value }))}
-                maxLength={280}
-                autoFocus={index === 0}
-                className="rounded-xl border px-4 py-3"
-              />
-            </label>
+            <EditField
+              key={field}
+              label={
+                <>
+                  {t(`fields.${field}` as "fields.name")}
+                  {t.has(`formats.${field}`) && <span className="text-base"> ({t(`formats.${field}` as "formats.time")})</span>}
+                </>
+              }
+              value={draft[field] ?? ""}
+              max={EDIT_MAX[field] ?? 280}
+              full={t("full", { max: EDIT_MAX[field] ?? 280 })}
+              onChange={(value) => setDraft((current) => ({ ...current, [field]: value }))}
+              autoFocus={index === 0}
+            />
           ))}
           {status}
           <div className="flex flex-wrap gap-3">
@@ -560,5 +564,65 @@ function ItemRow({
       )}
       {status}
     </li>
+  );
+}
+
+// One field of an item being corrected. A long one (an idea, a topic) wraps onto several lines so all of
+// it shows; the memory keeps one line, so a pasted line break becomes a space and a typed one saves, as
+// in a plain field. That comes from the native beforeinput: Android keyboards often send Enter without a
+// key name. At the most it holds, the browser stops taking letters: a note under it says why, out loud too.
+function EditField({
+  label,
+  value,
+  max,
+  full,
+  onChange,
+  autoFocus,
+}: {
+  label: ReactNode;
+  value: string;
+  max: number;
+  full: string;
+  onChange: (value: string) => void;
+  autoFocus: boolean;
+}) {
+  const noteId = useId();
+  const area = useRef<HTMLTextAreaElement>(null);
+  const long = max >= LONG_FIELD;
+
+  useEffect(() => {
+    const field = area.current;
+    if (!field) return;
+    const enter = (event: InputEvent) => {
+      if (event.inputType !== "insertLineBreak" && event.inputType !== "insertParagraph") return;
+      event.preventDefault();
+      field.form?.requestSubmit();
+    };
+    field.addEventListener("beforeinput", enter);
+    return () => field.removeEventListener("beforeinput", enter);
+  }, [long]);
+
+  const shared = { maxLength: max, autoFocus, enterKeyHint: "done", "aria-describedby": noteId, className: "rounded-xl border px-4 py-3" } as const;
+  return (
+    <div className="flex flex-col gap-1">
+      <label className="flex flex-col gap-1 text-lg">
+        <span>{label}</span>
+        {long ? (
+          <textarea
+            ref={area}
+            value={value}
+            onChange={(event) => onChange(event.target.value.replace(/\r?\n/g, " "))}
+            rows={Math.min(8, Math.max(2, Math.ceil(value.length / 28)))}
+            {...shared}
+            className={`${shared.className} max-h-72 min-h-20 [field-sizing:content]`}
+          />
+        ) : (
+          <input value={value} onChange={(event) => onChange(event.target.value)} {...shared} />
+        )}
+      </label>
+      <p id={noteId} role="status" aria-live="polite" className="text-base">
+        {value.length >= max ? full : null}
+      </p>
+    </div>
   );
 }

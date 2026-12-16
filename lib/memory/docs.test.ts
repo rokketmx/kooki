@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { applyChanges, changeItem, confirmWeekly, listItems } from "./docs";
+import { readFileSync } from "node:fs";
+import { applyChanges, changeItem, confirmWeekly, EDIT_MAX, EDITABLE, listItems, type ItemDoc } from "./docs";
+import { DOC_SCHEMAS } from "./schema";
+import { resolveSeed } from "@/lib/demo/seed";
 
 const A = "6f1c1b7e-0000-4000-8000-000000000001";
 const B = "6f1c1b7e-0000-4000-8000-000000000002";
@@ -75,5 +78,30 @@ describe("confirmWeekly", () => {
   it("is null for a one-off event or an unknown id", () => {
     expect(confirmWeekly(calendar, A)).toBeNull();
     expect(confirmWeekly(calendar, "6f1c1b7e-0000-4000-8000-0000000000ff")).toBeNull();
+  });
+});
+
+describe("EDIT_MAX", () => {
+  // "Mi memoria" stops typing at these limits: each must be exactly what the document's schema accepts,
+  // or a correction fails on save. Checked on the demo's documents, which have every editable text field.
+  const seed = JSON.parse(readFileSync("public/demo/seed.es.json", "utf8"));
+  const docs = resolveSeed(seed, new Date("2026-12-14T16:20:00Z")) as Record<ItemDoc, Record<string, unknown>>;
+  const cases = (Object.keys(EDITABLE) as ItemDoc[]).flatMap((doc) =>
+    EDITABLE[doc]
+      .filter((field) => !["date", "time", "start"].includes(field))
+      .map((field) => {
+        const item = listItems(doc, docs[doc]).find((candidate) => typeof candidate[field] === "string");
+        return [doc, field, item] as const;
+      }),
+  );
+
+  it.each(cases)("%s.%s holds its limit and not one more", (doc, field, item) => {
+    expect(item).toBeDefined();
+    const max = EDIT_MAX[field];
+    const withLength = (length: number) =>
+      DOC_SCHEMAS[doc].safeParse(changeItem(doc, docs[doc], item!.id, (current) => applyChanges(doc, current, { [field]: "a".repeat(length) }))).success;
+    expect(DOC_SCHEMAS[doc].safeParse(docs[doc]).success).toBe(true);
+    expect(withLength(max)).toBe(true);
+    expect(withLength(max + 1)).toBe(false);
   });
 });

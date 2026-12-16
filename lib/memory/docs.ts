@@ -31,6 +31,21 @@ export const EDITABLE: Record<ItemDoc, readonly string[]> = {
   learned: [],
 };
 
+// The most characters each editable field holds, as DOC_SCHEMAS in schema.ts allows: "Mi memoria" stops
+// typing there and says so, instead of letting a correction fail on save.
+export const EDIT_MAX: Record<string, number> = {
+  name: 60,
+  nickname: 30,
+  topic: 80,
+  contact: 60,
+  label: 60,
+  time: 5,
+  title: 80,
+  date: 10,
+  start: 5,
+  text: 280,
+};
+
 // Top-level arrays of items per document. nutrition_log nests its meals by day instead.
 const LISTS: Record<Exclude<ItemDoc, "nutrition_log">, readonly string[]> = {
   groceries: ["items"],

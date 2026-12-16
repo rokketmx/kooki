@@ -56,6 +56,34 @@ test("A2a: the demo of Alex works without the backend, keeps changes and starts 
   expect(backendCalls).toEqual([]);
 });
 
+test("A2a: a long idea wraps while it's edited, says when it's full and Enter saves it", async ({ page }) => {
+  await page.goto("/es/demo");
+  await page.getByRole("button", { name: "Editar: App para turnarnos el carpool de la escuela" }).click();
+  const idea = page.getByRole("textbox", { name: "Idea", exact: true });
+  await expect(idea).toHaveJSProperty("tagName", "TEXTAREA");
+
+  // A line break from a paste becomes a space: the memory keeps one line.
+  await idea.fill("App de carpool\npara la escuela");
+  await expect(idea).toHaveValue("App de carpool para la escuela");
+
+  // At the most it holds, typing stops and a note under it says why; deleting makes room again.
+  const full = page.getByText("Aquí caben hasta 280 caracteres. Si borras algo, puedes agregar más.");
+  await idea.fill(`App de carpool ${"y más ".repeat(50)}`.slice(0, 280));
+  await expect(full).toBeVisible();
+  await expect(idea).toHaveAccessibleDescription(/Aquí caben hasta 280 caracteres/);
+  await idea.press("End");
+  await idea.press("Backspace");
+  await idea.press("Backspace");
+  await expect(full).toHaveCount(0);
+  await idea.pressSequentially(" z");
+  await expect(idea).toHaveValue(/ z$/);
+  await expect(full).toBeVisible();
+
+  await idea.press("Enter");
+  await expect(idea).toHaveCount(0);
+  await expect(page.getByText(/^App de carpool y más .* z$/)).toBeVisible();
+});
+
 test("A2a: the demo speaks English too", async ({ page }) => {
   await page.goto("/en");
   await page.getByRole("link", { name: "Try the demo", exact: true }).click();

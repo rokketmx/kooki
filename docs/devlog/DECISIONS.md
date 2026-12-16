@@ -268,3 +268,12 @@
   - Textos: "pendientes" y "revisar" cambian donde sonaban a deuda. Las confirmaciones de seguridad (borrar cuenta) se quedan como están.
   - Los íconos y las imágenes de la portada conservan su nombre, así que la caché del service worker sube de versión (`kooki-v2`) para que los teléfonos que ya instalaron kooki tomen los nuevos.
 
+## 2026-12-15 · Editar en Mi memoria: el campo dice cuánto cabe
+- **Contexto:** Jaime editó en Android una idea de 280 letras. El campo, de una sola línea, ya estaba lleno: el teclado no metía el espacio y parecía que el cursor saltaba.
+- **Decisión (aprobada por Jaime):**
+  - Los campos de 80 letras o más (idea, tema, título) se editan en un cuadro que crece de 2 a 8 líneas.
+  - La memoria guarda una línea: un salto pegado se vuelve espacio y Enter guarda, como en un campo normal.
+  - Cada campo para en el tope que acepta su esquema (`EDIT_MAX` en `lib/memory/docs.ts`, con una prueba que lo compara). Al llegar, una nota tranquila debajo: *"Aquí caben hasta 280 caracteres. Si borras algo, puedes agregar más."* Sin contador ni rojo.
+- **Descartado:** subir el tope de las ideas. 280 mantiene los documentos chicos (≤ 15 KB por turno).
+- **Dictado con palabras en inglés** ("Gemini" salió "jimmny"): el reconocedor del navegador usa un solo idioma por sesión. Por ahora se corrige en la caja antes de enviar o en Mi memoria. Lo de darle al reconocedor una lista de palabras queda para investigar, no antes del 10 ene.
+
