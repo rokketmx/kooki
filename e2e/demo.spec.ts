@@ -115,7 +115,7 @@ test("D: after an idea, Alex reviews the ideas one at a time and starts with one
   await page.goto("/en/demo");
   await page.getByRole("textbox", { name: "What's on your mind?" }).fill("Idea: a lemonade stand for the school fair");
   await page.getByRole("button", { name: "Save" }).click();
-  await page.getByRole("button", { name: "Review my ideas, one by one" }).click();
+  await page.getByRole("button", { name: "See my ideas, one at a time" }).click();
   // Alex had 2 ideas parked; with this one, 3.
   const idea = page.getByRole("region", { name: /^One idea at a time \(\d of 3\)$/ });
   await expect(idea.getByRole("heading", { name: "One idea at a time (1 of 3)" })).toBeVisible();
@@ -142,7 +142,7 @@ test("D: leaving every idea for later ends the review without guilt", async ({ p
   await page.goto("/en/demo");
   await page.getByRole("textbox", { name: "What's on your mind?" }).fill("Idea: a lemonade stand for the school fair");
   await page.getByRole("button", { name: "Save" }).click();
-  await page.getByRole("button", { name: "Review my ideas, one by one" }).click();
+  await page.getByRole("button", { name: "See my ideas, one at a time" }).click();
   for (const n of [1, 2, 3]) {
     await expect(page.getByRole("heading", { name: `One idea at a time (${n} of 3)` })).toBeVisible();
     await page.getByRole("button", { name: "Later" }).click();
@@ -181,7 +181,7 @@ test("I8: fog mode brings the day card down to the minimum, and stays on", async
   await page.getByRole("textbox", { name: "¿Qué traes en la cabeza?" }).fill("idea: pintar la puerta de azul");
   await page.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(page.getByText("Guardé tu idea en el estacionamiento.", { exact: false })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Revisar mis ideas, una por una" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Ver mis ideas, una a la vez" })).toBeHidden();
   await page.reload();
   await expect(page.getByRole("switch", { name: "Modo niebla" })).toHaveAttribute("aria-checked", "true");
   await page.getByRole("switch", { name: "Modo niebla" }).click();
