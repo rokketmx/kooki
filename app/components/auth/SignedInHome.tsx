@@ -16,6 +16,7 @@ import { InstallApp } from "../install/InstallApp";
 import { LearnedCard } from "../learned/LearnedCard";
 import { PushOffer } from "../push/PushOffer";
 import { accountSource } from "../memory/source";
+import { FogHello } from "../today/FogHello";
 import { FogToggle } from "../today/FogToggle";
 import { NextCard } from "../today/NextCard";
 import { RestartCard } from "../today/RestartCard";
@@ -198,6 +199,8 @@ export function SignedInHome() {
         breakDown={breakDown}
         fog={fog === true}
       />
+      {/* Under the box, so in fog the box and its button stay on the first screen of a small phone. */}
+      {fog === true && <FogHello />}
       {userId && <WaitingCaptures userId={userId} canSend={ready} attempt={attempt} onSent={reread} />}
       {/* Right under the answer that brought it; announced when it appears, without taking focus. */}
       <div aria-live="polite" className="empty:hidden">

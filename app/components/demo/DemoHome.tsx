@@ -7,6 +7,7 @@ import { clearSteps } from "../capture/Breakdown";
 import { Capture } from "../capture/Capture";
 import { MemoryView } from "../memory/MemoryView";
 import { LearnedCard } from "../learned/LearnedCard";
+import { FogHello } from "../today/FogHello";
 import { FogToggle } from "../today/FogToggle";
 import { NextCard } from "../today/NextCard";
 import { TodayCard } from "../today/TodayCard";
@@ -72,6 +73,7 @@ export function DemoHome() {
         fog={fog}
       />
       {/* Under the box, so on a small phone the box is on the first screen. */}
+      {fog && <FogHello />}
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" onClick={() => void reset()} aria-busy={busy} className="rounded-xl border px-5 py-3 text-lg aria-busy:opacity-80">

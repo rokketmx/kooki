@@ -258,6 +258,9 @@ test("I8: fog mode brings the day card down to the minimum, and stays on", async
   await expect(fog).toHaveAttribute("aria-checked", "false");
   await fog.click();
   await expect(fog).toHaveAttribute("aria-checked", "true");
+  // The companion says one quiet sentence, once a day, with no question.
+  const hello = page.getByText("Hoy, lo mínimo está bien.");
+  await expect(hello).toBeVisible();
   const today = page.getByRole("region", { name: "Hoy, lo mínimo:" });
   await expect(today).toBeVisible();
   expect(await today.getByRole("listitem").count()).toBeLessThanOrEqual(2);
@@ -267,9 +270,11 @@ test("I8: fog mode brings the day card down to the minimum, and stays on", async
   await page.getByRole("textbox", { name: "¿Qué traes en la cabeza?" }).fill("idea: pintar la puerta de azul");
   await page.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(page.getByText("Guardé tu idea en el estacionamiento.", { exact: false })).toBeVisible();
+  await expect(page.getByText("Ya lo tengo yo.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Ver mis ideas, una a la vez" })).toBeHidden();
   await page.reload();
   await expect(page.getByRole("switch", { name: "Modo niebla" })).toHaveAttribute("aria-checked", "true");
+  await expect(hello).toBeHidden();
   await page.getByRole("switch", { name: "Modo niebla" }).click();
   await expect(page.getByRole("region", { name: "Hoy", exact: true })).toBeVisible();
 });

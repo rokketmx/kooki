@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { Link } from "@/i18n/navigation";
 import { isAway } from "@/lib/restart";
+import { Companion } from "../Companion";
 import type { MemorySource } from "../memory/source";
 
 // Reinicio sin culpa (USER-FLOWS D6), for an account: opening kooki after days away asks, under the
@@ -90,8 +91,9 @@ export function RestartCard({ source, onDone, onArchived, onShown }: Props) {
   };
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3 rounded-2xl border p-5">
-      <h2 id={headingId} className="text-lg font-semibold">
-        {t("question")}
+      <h2 id={headingId} className="flex items-center gap-2 text-lg font-semibold">
+        <Companion mood="calm" />
+        <span>{t("question")}</span>
       </h2>
       {archived > 0 && (
         <p className="text-base">
