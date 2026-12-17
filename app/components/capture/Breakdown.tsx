@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Step } from "@/lib/breakdown";
 import { MAX_FREE_MINUTES } from "@/lib/schedule";
+import { Companion } from "../Companion";
 
 // What asking for smaller steps ends in, wherever it was sent (the account's /api/breakdown or the
 // demo). "left": the page is going somewhere else (sign in again, finish onboarding).
@@ -120,8 +121,10 @@ export function Breakdown({ title, breakDown, onProgress, onFinished, storeKey }
     const step = current !== null && current >= 0 ? state.steps[current] : null;
     return (
       <div role="group" aria-labelledby={listId} className="flex flex-col gap-3">
-        <p id={listId} className="text-base">
-          {state.fits && state.freeMinutes < MAX_FREE_MINUTES ? t("fits", { minutes: state.freeMinutes }) : t("intro")}
+        {/* Smaller is less friction, not giving up: the companion stays calm next to the steps. */}
+        <p id={listId} className="flex items-center gap-2 text-base">
+          <Companion mood="calm" />
+          <span>{state.fits && state.freeMinutes < MAX_FREE_MINUTES ? t("fits", { minutes: state.freeMinutes }) : t("intro")}</span>
         </p>
         {state.done.some(Boolean) && (
           <ul role="list" className="flex flex-col gap-1">

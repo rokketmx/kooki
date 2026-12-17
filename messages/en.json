@@ -515,6 +515,10 @@
     "on": "On: just today's minimum. Turn it off whenever you like.",
     "failed": "I couldn't change it right now. You can try again."
   },
+  "Companion": {
+    "kept": "I've got it.",
+    "fog": "Today, the minimum is enough."
+  },
   "Restart": {
     "question": "Shall we start today with just one thing?",
     "archived": "{count, plural, one {I put 1 earlier follow-up in Archived. If you want it back, it's in <link>My memory</link>.} other {I put # earlier follow-ups in Archived. If you want any back, they're in <link>My memory</link>.}}",

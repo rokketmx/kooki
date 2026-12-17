@@ -515,6 +515,10 @@
     "on": "Activo: solo lo mínimo de hoy. Apágalo cuando quieras.",
     "failed": "No pude cambiarlo ahora. Puedes intentarlo otra vez."
   },
+  "Companion": {
+    "kept": "Ya lo tengo yo.",
+    "fog": "Hoy, lo mínimo está bien."
+  },
   "Restart": {
     "question": "¿Arrancamos hoy con una sola cosa?",
     "archived": "{count, plural, one {Guardé 1 seguimiento anterior en Archivado. Si lo quieres de vuelta, está en <link>Mi memoria</link>.} other {Guardé # seguimientos anteriores en Archivado. Si quieres alguno de vuelta, están en <link>Mi memoria</link>.}}",

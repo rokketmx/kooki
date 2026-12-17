@@ -65,6 +65,8 @@ export function useAccountTurn(userId: string | null): SendTurn {
         unsaved: body.unsaved as number,
         archived: body.archived as number,
         ideas: Array.isArray(body.saved) && body.saved.includes("parking_lot"),
+        // Only when all of it was filed: "partly saved" and "I've got it" would contradict each other.
+        kept: Array.isArray(body.saved) && body.saved.length > 0 && body.unsaved === 0,
       };
     } catch {
       return unreachable();

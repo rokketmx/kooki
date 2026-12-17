@@ -16,13 +16,15 @@ Personas (elige la que use el flujo):
 
 ## Cómo pruebas
 1. **Solo `http://localhost:3000`.** Nunca preview ni producción: ahí cada captura gasta Bedrock y el tope de sesiones del demo.
-   - Si `curl -s -o /dev/null -w '%{http_code}' localhost:3000/es` no da 200, arranca `npm run dev` en segundo plano, anota su PID y deténlo por ese PID al terminar. No toques otros procesos.
-   - Para un flujo con cuenta hace falta el backend local (`aws amplifygen3 local run`). Si `localhost:3001` no responde, no lo arranques: prueba lo que puedas en el demo y marca el resto como NO PROBADO.
+   - Nunca arranques `npm run dev` suelto. El servidor lo levanta Playwright con el `webServer` del proyecto (la config de abajo lo toma de `playwright.config.ts`): reusa el que ya esté en :3000 o arranca `aws amplifygen3 local run` con las llaves de prueba de Turnstile y lo detiene al terminar. No toques otros procesos.
+   - Si otro corredor de Playwright está usando el mismo servidor, espera a que termine: al cerrarse se lleva el servidor.
 2. **Escribe un spec de Playwright en tu carpeta temporal** (`$TMPDIR` o el scratchpad de la sesión), nunca en el repo. Úsalo con una config propia:
    ```ts
    // <tmp>/prueba.config.ts
    import { defineConfig, devices } from "@playwright/test";
-   export default defineConfig({ testDir: ".", timeout: 120_000, expect: { timeout: 15_000 }, reporter: "line",
+   import project from "<raíz del repo>/playwright.config";
+   export default defineConfig({ testDir: ".", timeout: 120_000, expect: { timeout: 15_000 }, reporter: "line", workers: 1,
+     outputDir: "<tmp>/results", webServer: project.webServer,
      use: { ...devices["iPhone SE"], defaultBrowserType: "chromium", baseURL: "http://localhost:3000", locale: "es-MX", timezoneId: "America/Mexico_City" } });
    ```
    Corre `npx playwright test -c <tmp>/prueba.config.ts` desde la raíz del repo. Para una cuenta usa `newAccount`, `start` y `removeAccount` de `e2e/account.ts` (impórtalo con su ruta absoluta) y **borra la cuenta al final** aunque falle.

@@ -10,6 +10,7 @@ import type { HintType } from "@/lib/hint-types";
 import { recodePhoto } from "@/lib/photos/recode";
 import type { Agenda, Deadline, Reply } from "@/lib/turn-result";
 import { useCarried } from "../carried";
+import { CompanionSays } from "../Companion";
 import type { MemorySource } from "../memory/source";
 import type { BreakDown } from "./Breakdown";
 import { useDictation } from "./dictation";
@@ -20,7 +21,7 @@ type ErrorKey = "dailyCap" | "photoCap" | "unavailable" | "invalid" | "invalidPh
 // going somewhere else (sign in again, finish onboarding). "queued": no connection, so it waits on this
 // phone (outbox.ts).
 export type TurnOutcome =
-  | { status: "answered"; reply: Reply; deadlines: Deadline[]; agenda: Agenda; freeMinutes: number; unsaved: number; archived: number; ideas: boolean }
+  | { status: "answered"; reply: Reply; deadlines: Deadline[]; agenda: Agenda; freeMinutes: number; unsaved: number; archived: number; ideas: boolean; kept: boolean }
   | { status: "parked"; parked: boolean; photoUnread: boolean }
   | { status: "queued" }
   | { status: "error"; key: ErrorKey }
@@ -73,6 +74,7 @@ type Props = {
 // region.
 export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAnswered, onMemoryChanged, onHintDismissed, onQueued, breakDown, inputRef, shared, fog = false }: Props) {
   const t = useTranslations("Capture");
+  const tc = useTranslations("Companion");
   const [text, setText] = useState("");
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [preparing, setPreparing] = useState(false);
@@ -317,6 +319,7 @@ export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAn
         {result.status === "sending" && <p>{t(photo ? "readingPhoto" : "thinking")}</p>}
         {result.status === "answered" && (
           <>
+            {result.kept && <CompanionSays mood="received" className="mb-3">{tc("kept")}</CompanionSays>}
             <NowCard
               key={round}
               breakDown={breakDown}
@@ -358,12 +361,14 @@ export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAn
             )}
           </>
         )}
-        {result.status === "parked" && (
-          <p className="text-lg">
-            {result.photoUnread ? t(result.parked ? "photoUnreadTextParked" : "photoUnread") : t("parked")}
-          </p>
-        )}
-        {result.status === "queued" && <p className="text-lg">{t("queued")}</p>}
+        {/* The companion only shows next to something that really was kept. */}
+        {result.status === "parked" &&
+          (result.parked ? (
+            <CompanionSays mood="received">{result.photoUnread ? t("photoUnreadTextParked") : t("parked")}</CompanionSays>
+          ) : (
+            <p className="text-lg">{t("photoUnread")}</p>
+          ))}
+        {result.status === "queued" && <CompanionSays mood="received">{t("queued")}</CompanionSays>}
         {result.status === "error" && <p className="text-lg">{t(`errors.${result.key}`)}</p>}
       </div>
     </section>
