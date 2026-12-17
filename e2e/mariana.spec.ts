@@ -17,6 +17,7 @@ const OLD = { id: randomUUID(), topic: "Cotización para Clínica Sol", contact:
 const RECENT = { id: randomUUID(), topic: "Factura de noviembre", contact: null, status: "pending_send", created_at: day(-4), next_check_at: day(-2) };
 
 let other: Account | undefined;
+let closer: Account | undefined;
 
 async function findUser() {
   const { data } = await admin.listUsers({ search: { field: "email", value: email } });
@@ -27,6 +28,7 @@ test.afterAll(async () => {
   const user = await findUser();
   if (user) await admin.deleteUser({ userId: user.id });
   await removeAccount(other);
+  await removeAccount(closer);
 });
 
 test("D6: after 4 days away, the old follow-up is in Archived and kooki asks for just one thing", async ({ page }) => {
@@ -102,4 +104,46 @@ test("F3: calories are off until Mariana turns them on in Settings, and then the
   await expect(calories).toHaveAttribute("aria-checked", "true");
   await page.goto("/es/app/memory");
   await expect(page.getByText("Unas 640 kcal (estimación)")).toBeVisible();
+});
+
+test("I3b: Mariana closes a follow-up from the Ahora card in one tap, and it stays closed", async ({ page }) => {
+  test.setTimeout(90_000);
+  closer = await newAccount("mariana-i3b");
+  await start(page, closer, { display_name: "Mariana", focus: ["work"] });
+  const mariana = createClient(BACKEND, "hpk_v1.local");
+  await mariana.auth.signIn.email(closer);
+  const quote = { id: randomUUID(), topic: "cotizaciones pendientes", contact: null, status: "pending_send", created_at: day(-2), next_check_at: day(-1) };
+  const invoice = { id: randomUUID(), topic: "Factura de noviembre", contact: "Carlos", status: "waiting_reply", created_at: day(-3), next_check_at: day(-1) };
+  const seeded = await mariana.from("memory_docs").insert({ doc: "followups", content: { items: [quote, invoice] } });
+  expect(seeded.error).toBeNull();
+
+  await page.goto("/es/app");
+  const card = page.getByRole("region", { name: "Ahora" });
+  await card.getByRole("button", { name: "Ya lo hice: Avanza con: cotizaciones pendientes" }).click();
+  await expect(card.getByText("Listo, lo quité de tus pendientes.")).toBeVisible();
+  await card.getByRole("button", { name: "Dejar para mañana: Revisa si Carlos ya respondió: Factura de noviembre" }).click();
+  await expect(card.getByText("Queda para mañana.")).toBeVisible();
+  await expect(card.getByText("Nada pendiente por ahora.")).toBeVisible();
+
+  // Stored as she left it: the quote done, the invoice back tomorrow at the hour she starts the day.
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Ahora" })).toHaveCount(0);
+  const { data } = await mariana.from("memory_docs").select("content").eq("doc", "followups").single();
+  const items = (data!.content as { items: { id: string; status: string; done_at?: string; next_check_at: string }[] }).items;
+  expect(items.find((item) => item.id === quote.id)).toMatchObject({ status: "done", done_at: expect.any(String) });
+  const back = items.find((item) => item.id === invoice.id)!;
+  expect(back.status).toBe("waiting_reply");
+  expect(new Date(back.next_check_at).getTime()).toBeGreaterThan(Date.now());
+
+  // Only her own items, only these two actions.
+  const wrong = await page.request.post(`/api/memory/followups/${quote.id}`, { data: { action: "delete" } });
+  expect(wrong.status()).toBe(400);
+  const unknown = await page.request.post(`/api/memory/followups/${randomUUID()}`, { data: { action: "done" } });
+  expect(unknown.status()).toBe(404);
+  const anonymous = await page.context().request.fetch(`/api/memory/followups/${quote.id}`, {
+    method: "POST",
+    data: { action: "done" },
+    headers: { cookie: "" },
+  });
+  expect(anonymous.status()).toBe(401);
 });

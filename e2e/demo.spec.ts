@@ -166,7 +166,7 @@ test("D: after an idea, Alex reviews the ideas one at a time and starts with one
   await expect(page.getByText(chosen, { exact: true }).first()).toBeFocused();
   await expect(idea).toBeHidden();
   await page.getByRole("button", { name: "Make it smaller" }).click();
-  await expect(page.getByRole("button", { name: /^Done: / })).toHaveCount(3);
+  await expect(page.getByText("Step 1 of 3")).toBeVisible();
   await expect(page.getByText("Archived (1)")).toBeVisible();
 });
 
@@ -183,7 +183,7 @@ test("D: leaving every idea for later ends the review without guilt", async ({ p
   await expect(page.getByText("Done, you went through your ideas. The ones you left for later come back on Saturday.")).toBeFocused();
 });
 
-test("D3: \"Make it smaller\" splits the next action into 3 steps that fit before the meeting", async ({ page }) => {
+test("D3: \"Make it smaller\" gives 3 steps that fit before the meeting, one at a time", async ({ page }) => {
   await page.goto("/en/demo");
   await page.getByRole("textbox", { name: "What's on your mind?" }).fill("I can't start the report");
   await page.getByRole("button", { name: "Save" }).click();
@@ -191,27 +191,65 @@ test("D3: \"Make it smaller\" splits the next action into 3 steps that fit befor
   await page.getByRole("button", { name: "Make it smaller" }).click();
   // Alex's supplier meeting is about 25 minutes away.
   await expect(page.getByText(/^You have 2\d min free before what's next\.$/)).toBeVisible();
-  await expect(page.getByText("These 3 steps fit in that time.")).toBeVisible();
-  const steps = page.getByRole("list", { name: "These 3 steps fit in that time." }).getByRole("listitem");
-  await expect(steps).toHaveCount(3);
-  const first = page.getByRole("button", { name: "Done: Gather what you need in one place" });
-  await first.click();
-  await expect(first).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(/^These 3 steps fit in the 2\d free minutes you have\.$/)).toBeVisible();
+  // Only the step at hand shows; "Done" brings the next one up and keeps the first above, ticked.
+  await expect(page.getByText("Step 1 of 3")).toBeVisible();
+  await expect(page.getByText(/Do only the first bit/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Done: Gather what you need in one place" }).click();
+  await expect(page.getByText("Step 2 of 3")).toBeVisible();
+  await expect(page.getByText(/Do only the first bit, even if it's rough · 5 min$/)).toBeFocused();
+  const undo = page.getByRole("button", { name: "Undo: Gather what you need in one place" });
+  await expect(undo).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Done: Do only the first bit, even if it's rough" }).click();
+  await page.getByRole("button", { name: "Done: Write down where you stopped" }).click();
+  await expect(page.getByText("Done: you did all 3 steps.")).toBeFocused();
 });
 
-test("I3b: opening kooki shows the one thing to pick up, where it comes from and \"Hazlo más pequeño\"", async ({ page }) => {
+test("I3b: opening kooki shows the one thing to pick up; its steps survive a reload and it closes in one tap", async ({ page }) => {
+  // A Thursday: Alex's ideas come up for review on Saturday, so the follow-ups lead.
+  await page.clock.setFixedTime(new Date("2026-12-17T16:00:00Z"));
   await page.goto("/es/demo");
   const card = page.getByRole("region", { name: "Ahora" });
   // Alex's follow-up with Clínica Sol was due 2 hours ago: no model call to bring it up.
   await expect(card.getByText("Revisa si Clínica Sol ya respondió: Cotización de redes")).toBeVisible();
   await expect(card.getByText(/^De tus seguimientos · lo anotaste el /)).toBeVisible();
   await card.getByRole("button", { name: "Hazlo más pequeño" }).click();
-  await expect(card.getByRole("listitem")).toHaveCount(3);
+  await card.getByRole("button", { name: "Hecho: Juntar lo que necesitas en un solo lugar" }).click();
+  await expect(card.getByText("Paso 2 de 3")).toBeVisible();
+
+  // A reload keeps the steps where they were.
+  await page.reload();
+  await expect(card.getByText("Paso 2 de 3")).toBeVisible();
+  await card.getByRole("button", { name: "Hecho: Hacer solo la primera parte, aunque quede fea" }).click();
+  await card.getByRole("button", { name: "Hecho: Anotar dónde te quedaste" }).click();
+  await expect(card.getByText("Listo: hiciste los 3 pasos.")).toBeVisible();
+  await expect(card.getByText("¿Ya quedó todo?")).toBeVisible();
+
+  // "Ya lo hice" closes it with no typing, and the card moves on to what's next: Alex's ideas (the
+  // monthly report is for tomorrow).
+  await card.getByRole("button", { name: "Ya lo hice: Revisa si Clínica Sol ya respondió: Cotización de redes" }).click();
+  await expect(card.getByText("Listo, lo quité de tus pendientes.")).toBeVisible();
+  await expect(card.getByText("Tienes 2 ideas guardadas.")).toBeVisible();
+  await expect(card.getByText("Paso 2 de 3")).toHaveCount(0);
+  await page.reload();
+  await expect(card.getByText("Revisa si Clínica Sol ya respondió: Cotización de redes")).toHaveCount(0);
 
   // Once a capture is answered, its Now Card has the one action: this card steps aside.
   await page.getByRole("textbox", { name: "¿Qué traes en la cabeza?" }).fill("no puedo empezar el reporte");
   await page.getByRole("button", { name: "Guardar", exact: true }).first().click();
   await expect(card).toHaveCount(0);
+});
+
+test("I3b: \"Mañana\" leaves the follow-up for tomorrow in one tap, and the card moves on", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-17T16:00:00Z"));
+  await page.goto("/es/demo");
+  const card = page.getByRole("region", { name: "Ahora" });
+  await card.getByRole("button", { name: "Dejar para mañana: Revisa si Clínica Sol ya respondió: Cotización de redes" }).click();
+  await expect(card.getByText("Queda para mañana.")).toBeVisible();
+  await expect(card.getByText("Tienes 2 ideas guardadas.")).toBeVisible();
+  await page.reload();
+  await expect(card.getByText("Tienes 2 ideas guardadas.")).toBeVisible();
+  await expect(card.getByText("Revisa si Clínica Sol ya respondió: Cotización de redes")).toHaveCount(0);
 });
 
 test("I8: fog mode brings the day card down to the minimum, and stays on", async ({ page }) => {

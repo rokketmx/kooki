@@ -378,7 +378,7 @@
     "breakdown": {
       "button": "Hazlo más pequeño",
       "busy": "Dividiéndolo en pasos…",
-      "fits": "Estos 3 pasos caben en ese tiempo.",
+      "fits": "Estos 3 pasos caben en los {minutes} min libres que tienes.",
       "intro": "Tres pasos chiquitos. Con el primero basta para arrancar.",
       "step": "{title} · {minutes} min",
       "done": "Hecho",
@@ -386,7 +386,10 @@
       "errors": {
         "dailyCap": "Por hoy ya no puedo dividir más tareas. Mañana seguimos.",
         "unavailable": "Ahora no pude dividirlo. Puedes intentarlo otra vez."
-      }
+      },
+      "progress": "Paso {n} de {total}",
+      "finished": "Listo: hiciste los {total} pasos.",
+      "undoItem": "Desmarcar: {title}"
     },
     "deadlines": {
       "label": "Lo que anoté con fecha",
@@ -493,8 +496,18 @@
     "wait": "Revisa si ya te respondieron: {topic}",
     "waitFrom": "Revisa si {contact} ya respondió: {topic}",
     "from": "De tus seguimientos · lo anotaste el {day}.",
-    "update": "¿Ya quedó? Cuéntamelo arriba y lo actualizo.",
-    "ideas": "{count, plural, one {Tienes # idea guardada.} other {Tienes # ideas guardadas.}}"
+    "ideas": "{count, plural, one {Tienes # idea guardada.} other {Tienes # ideas guardadas.}}",
+    "done": "Ya lo hice",
+    "doneItem": "Ya lo hice: {title}",
+    "tomorrow": "Mañana",
+    "tomorrowItem": "Dejar para mañana: {title}",
+    "allDone": "¿Ya quedó todo?",
+    "clear": "Nada pendiente por ahora.",
+    "settled": {
+      "done": "Listo, lo quité de tus pendientes.",
+      "tomorrow": "Queda para mañana.",
+      "failed": "No pude guardarlo. Intenta otra vez."
+    }
   },
   "Fog": {
     "label": "Modo niebla",

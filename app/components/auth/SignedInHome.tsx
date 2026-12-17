@@ -9,6 +9,7 @@ import { displayName, focusOf, hasConsented, type Focus } from "@/lib/memory/pro
 import { useAccountBreakdown, useAccountTurn } from "../capture/account-turn";
 import { Capture } from "../capture/Capture";
 import { clearOutbox, knownAccount, rememberAccount, waitingFor } from "../capture/outbox";
+import { clearSteps } from "../capture/Breakdown";
 import { reportEvent, reportOpen } from "../capture/report-event";
 import { WaitingCaptures } from "../capture/WaitingCaptures";
 import { InstallApp } from "../install/InstallApp";
@@ -136,6 +137,7 @@ export function SignedInHome() {
   async function logOut() {
     if (userId && !leaving && waitingFor(userId).length > 0) return setLeaving(true);
     clearOutbox();
+    clearSteps();
     await backend()
       .auth.signOut()
       .catch(() => undefined);

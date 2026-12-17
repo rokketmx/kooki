@@ -18,27 +18,81 @@ type State =
   | { status: "busy" }
   | { status: "steps"; steps: Step[]; fits: boolean; freeMinutes: number; done: boolean[] }
   | { status: "error"; key: "dailyCap" | "unavailable" };
+type Steps = Extract<State, { status: "steps" }>;
 
 type Props = {
   title: string;
   breakDown: BreakDown;
   // Which steps are marked done, every time that changes (for breakdown_first_step_only).
   onProgress?: (done: readonly boolean[]) => void;
+  // Every step is done: the card can ask whether the whole thing is.
+  onFinished?: () => void;
+  // The memory item the steps are for (the "Ahora" card's follow-up): with it, a reload keeps them.
+  storeKey?: string;
 };
 
-// "Hazlo más pequeño" (SPEC D3) under the Now Card's next action: 3 physical steps that fit in the free
-// time, each with "Done". The steps live only on screen; nothing is written to memory.
-export function Breakdown({ title, breakDown, onProgress }: Props) {
+// The steps of this tab, so a reload doesn't lose them: keyed by the item's id, never its words, and
+// gone with the tab, on logging out and on deleting the account.
+const STORE = "kooki.steps:";
+function stored(key: string | undefined): Steps | null {
+  if (!key) return null;
+  try {
+    const value = JSON.parse(sessionStorage.getItem(STORE + key) ?? "null") as Steps | null;
+    return value?.status === "steps" && Array.isArray(value.steps) && value.done.length === value.steps.length ? value : null;
+  } catch {
+    return null;
+  }
+}
+function store(key: string | undefined, state: Steps): void {
+  if (!key) return;
+  try {
+    sessionStorage.setItem(STORE + key, JSON.stringify(state));
+  } catch {
+    // Private modes may refuse: the steps still work, they just don't outlive a reload.
+  }
+}
+export function forgetSteps(key: string): void {
+  try {
+    sessionStorage.removeItem(STORE + key);
+  } catch {
+    // Nothing was stored.
+  }
+}
+export function clearSteps(): void {
+  try {
+    Object.keys(sessionStorage)
+      .filter((key) => key.startsWith(STORE))
+      .forEach((key) => sessionStorage.removeItem(key));
+  } catch {
+    // Nothing was stored.
+  }
+}
+
+// "Hazlo más pequeño" (SPEC D3) under the next action: 3 physical steps that fit in the free time, one
+// at a time. "Hecho" brings the next one up; the ones done stay above, small, and a tap undoes them.
+// After the last one the card says so, and onFinished lets it ask about the whole thing. The steps live
+// only on screen (and in this tab); nothing is written to memory.
+export function Breakdown({ title, breakDown, onProgress, onFinished, storeKey }: Props) {
   const t = useTranslations("Capture.breakdown");
-  const [state, setState] = useState<State>({ status: "idle" });
+  // Mounted per item (its key), on the client once memory is read: the steps of this tab come back.
+  const [state, setState] = useState<State>(() => stored(storeKey) ?? { status: "idle" });
   const listId = useId();
-  // The button goes away once the steps are in: focus lands on them instead of getting lost.
-  const steps = useRef<HTMLDivElement>(null);
-  const shown = state.status === "steps";
+  // Each new step, and the end, take the focus once the person taps: the button just tapped is gone.
+  // Steps brought back after a reload leave the focus where it is.
+  const focusTarget = useRef<HTMLParagraphElement>(null);
+  const tapped = useRef(false);
+  const current = state.status === "steps" ? state.done.indexOf(false) : null;
+
+  // Steps brought back already finished: the card asks about the whole thing again.
+  const restoredDone = useRef(state.status === "steps" && state.done.every(Boolean));
+  useEffect(() => {
+    if (restoredDone.current) onFinished?.();
+    restoredDone.current = false;
+  }, [onFinished]);
 
   useEffect(() => {
-    if (shown) steps.current?.focus();
-  }, [shown]);
+    if (current !== null && tapped.current) focusTarget.current?.focus();
+  }, [current]);
 
   async function ask() {
     if (state.status === "busy") return;
@@ -46,42 +100,69 @@ export function Breakdown({ title, breakDown, onProgress }: Props) {
     const outcome = await breakDown(title);
     if (outcome.status === "left") return;
     if (outcome.status === "error") return setState(outcome);
-    setState({ status: "steps", steps: outcome.steps, fits: outcome.fits, freeMinutes: outcome.freeMinutes, done: outcome.steps.map(() => false) });
+    const next: Steps = { status: "steps", steps: outcome.steps, fits: outcome.fits, freeMinutes: outcome.freeMinutes, done: outcome.steps.map(() => false) };
+    store(storeKey, next);
+    tapped.current = true;
+    setState(next);
   }
 
   function toggle(index: number) {
     if (state.status !== "steps") return;
-    const done = state.done.map((value, n) => (n === index ? !value : value));
-    setState({ ...state, done });
-    onProgress?.(done);
+    const next = { ...state, done: state.done.map((value, n) => (n === index ? !value : value)) };
+    store(storeKey, next);
+    tapped.current = true;
+    setState(next);
+    onProgress?.(next.done);
+    if (next.done.every(Boolean)) onFinished?.();
   }
 
   if (state.status === "steps") {
+    const step = current !== null && current >= 0 ? state.steps[current] : null;
     return (
-      <div ref={steps} tabIndex={-1} role="group" aria-labelledby={listId} className="flex flex-col gap-3">
+      <div role="group" aria-labelledby={listId} className="flex flex-col gap-3">
         <p id={listId} className="text-base">
-          {/* The free minutes are already on the card, right above. */}
-          {state.fits && state.freeMinutes < MAX_FREE_MINUTES ? t("fits") : t("intro")}
+          {state.fits && state.freeMinutes < MAX_FREE_MINUTES ? t("fits", { minutes: state.freeMinutes }) : t("intro")}
         </p>
-        <ol aria-labelledby={listId} className="flex list-decimal flex-col gap-3 pl-6">
-          {state.steps.map((step, index) => (
-            <li key={index} className="text-lg">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                <span>{t("step", { title: step.title, minutes: step.minutes })}</span>
-                <button
-                  type="button"
-                  aria-pressed={state.done[index]}
-                  aria-label={t("doneItem", { title: step.title })}
-                  onClick={() => toggle(index)}
-                  className={`min-h-11 rounded-xl border px-4 py-2 text-base ${state.done[index] ? "bg-accent text-on-accent" : ""}`}
-                >
-                  {t("done")}
-                  {state.done[index] && <span aria-hidden="true"> ✓</span>}
-                </button>
-              </div>
-            </li>
-          ))}
-        </ol>
+        {state.done.some(Boolean) && (
+          <ul role="list" className="flex flex-col gap-1">
+            {state.steps.map((done, index) =>
+              state.done[index] ? (
+                <li key={index}>
+                  <button
+                    type="button"
+                    aria-pressed="true"
+                    aria-label={t("undoItem", { title: done.title })}
+                    onClick={() => toggle(index)}
+                    className="min-h-11 py-2 text-left text-base text-muted"
+                  >
+                    <span aria-hidden="true">✓ </span>
+                    {done.title}
+                  </button>
+                </li>
+              ) : null,
+            )}
+          </ul>
+        )}
+        {step ? (
+          <div className="flex flex-col gap-2">
+            <p ref={focusTarget} tabIndex={-1} className="text-xl font-bold">
+              <span className="block text-base font-normal">{t("progress", { n: current! + 1, total: state.steps.length })}</span>
+              {t("step", { title: step.title, minutes: step.minutes })}
+            </p>
+            <button
+              type="button"
+              aria-label={t("doneItem", { title: step.title })}
+              onClick={() => toggle(current!)}
+              className="min-h-11 self-start rounded-xl bg-accent px-5 py-2 text-lg text-on-accent"
+            >
+              {t("done")}
+            </button>
+          </div>
+        ) : (
+          <p ref={focusTarget} tabIndex={-1} className="text-lg font-bold">
+            {t("finished", { total: state.steps.length })}
+          </p>
+        )}
       </div>
     );
   }

@@ -6,6 +6,7 @@ import { answerLearned, learn, storedLearned, type LearnedKey } from "@/lib/lear
 import { EMPTY } from "@/lib/memory/apply";
 import { ARCHIVE_DOCS, findItem, restoreItem, type ArchivedItem } from "@/lib/memory/archive";
 import { applyChanges, changeItem, confirmWeekly, isItem, MEMORY_DOCS, type ItemDoc, type MemoryDoc } from "@/lib/memory/docs";
+import { settleFollowup, type FollowupAction } from "@/lib/followups";
 import { postpone, type IdeaAction } from "@/lib/memory/ideas";
 import { DOC_SCHEMAS, parseDocs, type LoadedDocs } from "@/lib/memory/schema";
 import type { ArchiveRow, DocRow, MemorySource, Outcome } from "../memory/source";
@@ -210,9 +211,20 @@ export function demoSource(locale: string): DemoSource {
     return "ok";
   }
 
+  // Same rules as POST /api/memory/followups/[id], on Alex's own time zone and start-of-day hour.
+  async function settle(id: string, action: FollowupAction): Promise<Outcome> {
+    const rules = parseDocs((await current()).docs).docs.profile_rules;
+    const tz = rules?.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return update("followups", (content) => {
+      const parsed = DOC_SCHEMAS.followups.safeParse(content);
+      return parsed.success ? settleFollowup(parsed.data, id, action, new Date(), tz, rules?.day_start_hour ?? null) : null;
+    });
+  }
+
   return {
     load: async () => (await current()).docs,
     reviewIdea,
+    settleFollowup: settle,
     archive: {
       load: async () => [...(await current()).archived].reverse(),
       restore,

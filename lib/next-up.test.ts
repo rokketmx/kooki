@@ -25,11 +25,12 @@ describe("nextUp", () => {
       },
       parking_lot: { ideas: [idea(4, "2026-12-12")] },
     };
-    expect(nextUp(docs, AT, TODAY)).toEqual({ kind: "followup", topic: "Cotizaciones", contact: null, status: "waiting_reply", created_at: "2026-12-14T16:00:00Z" });
+    expect(nextUp(docs, AT, TODAY)).toEqual({ kind: "followup", id: ID(2), topic: "Cotizaciones", contact: null, status: "waiting_reply", created_at: "2026-12-14T16:00:00Z" });
   });
 
-  it("offers the ideas due for a look next, then a follow-up still to send, then any idea", () => {
-    const later = followup(1, "Reporte", "pending_send", "2026-12-18T15:00:00Z");
+  it("offers the ideas due for a look next, then a follow-up to send today, then any idea", () => {
+    // 17:00 in Mexico City, later today.
+    const later = followup(1, "Reporte", "pending_send", "2026-12-16T23:00:00Z");
     const waiting = followup(2, "Respuesta", "waiting_reply", "2026-12-17T15:00:00Z");
     expect(nextUp({ followups: { items: [later] }, parking_lot: { ideas: [idea(3, "2026-12-16"), idea(4, "2026-12-19")] } }, AT, TODAY)).toEqual({
       kind: "ideas",
@@ -42,8 +43,11 @@ describe("nextUp", () => {
     expect(nextUp({ followups: { items: [waiting] }, parking_lot: { ideas: [idea(3, "2026-12-19")] } }, AT, TODAY)).toEqual({ kind: "ideas", count: 1 });
   });
 
-  it("keeps a follow-up waiting for an answer out until its time, and says nothing when there's nothing", () => {
+  it("keeps out one waiting for an answer until its time and one left for tomorrow, and says nothing when there's nothing", () => {
+    const profile_rules = { tz: "America/Mexico_City" } as NonNullable<LoadedDocs["profile_rules"]>;
     expect(nextUp({ followups: { items: [followup(1, "Respuesta", "waiting_reply", "2026-12-17T15:00:00Z")] } }, AT, TODAY)).toBeNull();
+    // Tomorrow at 8:00 in Mexico City.
+    expect(nextUp({ profile_rules, followups: { items: [followup(2, "Reporte", "pending_send", "2026-12-17T14:00:00Z")] } }, AT, TODAY)).toBeNull();
     expect(nextUp({}, AT, TODAY)).toBeNull();
   });
 

@@ -7,6 +7,7 @@ import { backend } from "@/lib/backend/browser";
 import { DAY_START_HOURS, FOCUS, OVERWHELM, savedAnswers, type SavedAnswers } from "@/lib/memory/profile";
 import { useSignedIn } from "../auth/useSignedIn";
 import { clearOutbox } from "../capture/outbox";
+import { clearSteps } from "../capture/Breakdown";
 import { InstallApp } from "../install/InstallApp";
 import { DailyPushSetting } from "../push/DailyPushSetting";
 import { CaloriesSetting } from "./CaloriesSetting";
@@ -205,6 +206,7 @@ function DeleteAccount() {
       if (!response.ok) return setNotice(t("errors.unavailable"));
       // Nothing of theirs stays on this phone either.
       clearOutbox();
+      clearSteps();
       // The sessions are gone on the server; this drops the local one.
       await backend()
         .auth.signOut()
