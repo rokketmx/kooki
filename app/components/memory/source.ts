@@ -1,5 +1,6 @@
 "use client";
 
+import type { FollowupAction } from "@/lib/followups";
 import { backend } from "@/lib/backend/browser";
 import type { ArchiveDoc } from "@/lib/memory/archive";
 import type { LearnedAction } from "@/lib/learning";
@@ -24,6 +25,8 @@ export type MemorySource = {
   answerLearned(id: string, action: LearnedAction): Promise<Outcome>;
   // "Revisar ideas" (USER-FLOWS D): start with a parked idea, leave it for Saturday or archive it.
   reviewIdea(id: string, action: IdeaAction): Promise<Outcome>;
+  // The "Ahora" card (USER-FLOWS I3b): a follow-up done, or back tomorrow, in one tap.
+  settleFollowup(id: string, action: FollowupAction): Promise<Outcome>;
   // Fog mode (USER-FLOWS I8): profile_rules.low_energy.
   setLowEnergy(on: boolean): Promise<Outcome>;
   exportFile(): Promise<ExportFile | Outcome>;
@@ -83,6 +86,12 @@ export const accountSource: MemorySource = {
     }),
   reviewIdea: (id, action) =>
     send(`/api/memory/ideas/${id}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action }),
+    }),
+  settleFollowup: (id, action) =>
+    send(`/api/memory/followups/${id}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ action }),

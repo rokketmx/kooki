@@ -378,7 +378,7 @@
     "breakdown": {
       "button": "Make it smaller",
       "busy": "Splitting it into steps…",
-      "fits": "These 3 steps fit in that time.",
+      "fits": "These 3 steps fit in the {minutes} free minutes you have.",
       "intro": "Three tiny steps. The first one is enough to get going.",
       "step": "{title} · {minutes} min",
       "done": "Done",
@@ -386,7 +386,10 @@
       "errors": {
         "dailyCap": "I can't split more tasks today. We'll pick it up tomorrow.",
         "unavailable": "I couldn't split it right now. You can try again."
-      }
+      },
+      "progress": "Step {n} of {total}",
+      "finished": "Done: you did all {total} steps.",
+      "undoItem": "Undo: {title}"
     },
     "deadlines": {
       "label": "What I noted with a date",
@@ -493,8 +496,18 @@
     "wait": "Check whether they've answered: {topic}",
     "waitFrom": "Check whether {contact} has answered: {topic}",
     "from": "From your follow-ups · you noted it on {day}.",
-    "update": "Done? Tell me above and I'll update it.",
-    "ideas": "{count, plural, one {You have # saved idea.} other {You have # saved ideas.}}"
+    "ideas": "{count, plural, one {You have # saved idea.} other {You have # saved ideas.}}",
+    "done": "I did it",
+    "doneItem": "I did it: {title}",
+    "tomorrow": "Tomorrow",
+    "tomorrowItem": "Leave for tomorrow: {title}",
+    "allDone": "Is all of it done?",
+    "clear": "Nothing to pick up for now.",
+    "settled": {
+      "done": "Done, it's off your list.",
+      "tomorrow": "It's for tomorrow.",
+      "failed": "I couldn't save that. Try again."
+    }
   },
   "Fog": {
     "label": "Fog mode",

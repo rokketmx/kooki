@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { Link } from "@/i18n/navigation";
+import { clearSteps } from "../capture/Breakdown";
 import { Capture } from "../capture/Capture";
 import { MemoryView } from "../memory/MemoryView";
 import { LearnedCard } from "../learned/LearnedCard";
@@ -37,6 +38,7 @@ export function DemoHome() {
     setNotice(null);
     try {
       await source.reset();
+      clearSteps();
       setRound((n) => n + 1);
       setResets((n) => n + 1);
       setCaptured(false);
@@ -83,7 +85,7 @@ export function DemoHome() {
           {notice}
         </p>
       </div>
-      {!captured && <NextCard key={`next-${resets}`} source={source} breakDown={breakDown} fog={fog} onChanged={() => setRound((n) => n + 1)} />}
+      {!captured && <NextCard key={`next-${resets}`} source={source} breakDown={breakDown} fog={fog} round={round} onChanged={() => setRound((n) => n + 1)} />}
       {!captured && !fog && <LearnedCard key={`learned-${resets}`} source={source} onChanged={() => setRound((n) => n + 1)} />}
       <FogToggle key={`fog-${round}`} source={source} onChanged={() => setRound((n) => n + 1)} onRead={setFog} />
       <TodayCard key={`today-${round}`} source={source} />
