@@ -128,6 +128,7 @@ Deploy: solo con `/deploy` (preview → revisión → producción con "sí" de J
 | Fin de hito o antes de un PR con auth, RLS, IA o S3 | subagente `seguridad` |
 | Fin de hito, o tras quitar algo | subagente `limpieza` |
 | Pantallas o textos nuevos | subagente `ux-tdah` |
+| Antes de cada deploy con cambios visibles (lo exige `/deploy`) | subagente `prueba-tdah`: usa la app en local como persona con TDAH y aprueba o rechaza |
 | Antes de entregar y cada semana durante la evaluación | subagente `ship-gate` |
 | Quitar una función | skill `/quitar-funcion` |
 | Desplegar | skill `/deploy` |
