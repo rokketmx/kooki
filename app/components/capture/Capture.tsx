@@ -12,6 +12,7 @@ import type { Agenda, Deadline, Reply } from "@/lib/turn-result";
 import { useCarried } from "../carried";
 import { CompanionSays } from "../Companion";
 import type { MemorySource } from "../memory/source";
+import { FogHello } from "../today/FogHello";
 import type { BreakDown } from "./Breakdown";
 import { useDictation } from "./dictation";
 import { NowCard } from "./NowCard";
@@ -229,10 +230,13 @@ export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAn
 
   return (
     <section aria-labelledby={`${inputId}-label`} className="flex flex-col gap-4">
-      <form onSubmit={submit} className="flex flex-col gap-3">
-        <label id={`${inputId}-label`} htmlFor={inputId} className="text-xl font-semibold">
-          {t("label")}
-        </label>
+      <form onSubmit={submit} className="group/box flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <label id={`${inputId}-label`} htmlFor={inputId} className="text-xl font-semibold">
+            {t("label")}
+          </label>
+          {fog && <FogHello />}
+        </div>
         <textarea
           ref={inputRef}
           id={inputId}
@@ -241,7 +245,7 @@ export function Capture({ focus, send, memory, samples = [], archiveAnchor, onAn
           maxLength={MAX_INPUT}
           rows={3}
           placeholder={t(`placeholder.${example}`)}
-          className="min-h-24 rounded-xl border p-3 text-lg placeholder:text-foreground/70"
+          className="min-h-24 rounded-xl border p-3 text-lg placeholder:text-foreground/70 group-has-data-fog-hello/box:h-20.5 group-has-data-fog-hello/box:min-h-20.5"
         />
         {text.length > MAX_INPUT - 200 && (
           <p className="text-base">{t("remaining", { count: MAX_INPUT - text.length })}</p>
