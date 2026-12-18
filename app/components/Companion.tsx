@@ -15,33 +15,34 @@ const BODY = "#6ec4a7";
 const EDGE = "#1e6b52";
 const FACE = "#144a38";
 
+// Drawn large for its body: at the 32 px it's shown at, smaller features blur into a dot.
 function Eyes({ mood }: { mood: Mood }) {
   if (mood === "calm") {
     return (
       <>
-        <circle cx="44" cy="48" r="3" fill={FACE} />
-        <circle cx="56" cy="48" r="3" fill={FACE} />
+        <circle cx="38" cy="46" r="5.5" fill={FACE} />
+        <circle cx="62" cy="46" r="5.5" fill={FACE} />
       </>
     );
   }
   // Received: eyes that smile. Fog: eyes closed, at rest.
-  const [left, right] = mood === "received" ? ["M41 49 Q44 44 47 49", "M53 49 Q56 44 59 49"] : ["M41 47 Q44 51 47 47", "M53 47 Q56 51 59 47"];
+  const [left, right] = mood === "received" ? ["M32 48 Q38 39 44 48", "M56 48 Q62 39 68 48"] : ["M32 44 Q38 52 44 44", "M56 44 Q62 52 68 44"];
   return (
-    <g fill="none" stroke={FACE} strokeWidth="3" strokeLinecap="round">
+    <g fill="none" stroke={FACE} strokeWidth="5" strokeLinecap="round">
       <path d={left} />
       <path d={right} />
     </g>
   );
 }
 
-export function Companion({ mood, size = 32 }: { mood: Mood; size?: number }) {
+export function Companion({ mood }: { mood: Mood }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" focusable="false" className="shrink-0">
+    <svg width="32" height="32" viewBox="0 0 100 100" aria-hidden="true" focusable="false" className="shrink-0">
       {mood === "fog" && <circle cx="50" cy="50" r="48" fill="var(--accent-soft)" />}
       {mood === "received" && <circle cx="50" cy="50" r="46" fill="none" stroke="var(--accent-line)" strokeWidth="5" />}
       <path d={mood === "received" ? HALOED_SPARK : SPARK} fill={BODY} stroke={EDGE} strokeWidth="3" strokeLinejoin="round" />
       <Eyes mood={mood} />
-      <path d="M45 54 Q50 59 55 54" fill="none" stroke={FACE} strokeWidth="3" strokeLinecap="round" />
+      <path d="M41 57 Q50 67 59 57" fill="none" stroke={FACE} strokeWidth="5" strokeLinecap="round" />
     </svg>
   );
 }

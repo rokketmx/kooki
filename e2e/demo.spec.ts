@@ -256,11 +256,19 @@ test("I8: fog mode brings the day card down to the minimum, and stays on", async
   await page.goto("/es/demo");
   const fog = page.getByRole("switch", { name: "Modo niebla" });
   await expect(fog).toHaveAttribute("aria-checked", "false");
+  const save = page.getByRole("button", { name: "Guardar", exact: true });
+  const bottom = async () => {
+    const box = await save.boundingBox();
+    return box!.y + box!.height + (await page.evaluate(() => window.scrollY));
+  };
+  const before = await bottom();
   await fog.click();
   await expect(fog).toHaveAttribute("aria-checked", "true");
   // The companion says one quiet sentence, once a day, with no question.
   const hello = page.getByText("Hoy, lo mínimo está bien.");
   await expect(hello).toBeVisible();
+  // It's seen on opening, and doesn't push "Save" down.
+  expect(Math.abs((await bottom()) - before)).toBeLessThanOrEqual(2);
   const today = page.getByRole("region", { name: "Hoy, lo mínimo:" });
   await expect(today).toBeVisible();
   expect(await today.getByRole("listitem").count()).toBeLessThanOrEqual(2);
