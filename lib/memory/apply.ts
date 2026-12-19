@@ -104,18 +104,34 @@ const groceries: Handler<Docs["groceries"]> = (doc, op, { now }) => {
   return { items: existing ? doc.items.map((i) => (i.id === item.id ? item : i)) : [...doc.items, item] };
 };
 
+// "I paid the power bill" comes back as an update of "Dark clothes". Like a follow-up (namesItem), a chore only
+// changes when the person's words name it; "ya lo hice" names none, and is taken for the one the model chose.
+// Looser than a follow-up, so a verb's forms match ("lavé los platos" is "Lavar trastes"): 3 letters are enough.
+const DID_IT = /(?<!\p{L})(?:hice|hicimos|hecho|did|done|termin[eé]|finished|list[oa])(?!\p{L})/giu;
+const starts = (value: string) => stems(value.replace(DID_IT, " ")).map((word) => word.slice(0, 3));
+const namesOther = (words: string, chore: string) => {
+  const said = starts(words);
+  const known = new Set(starts(chore));
+  return said.length > 0 && !said.some((start) => known.has(start));
+};
+
 const household: Handler<Docs["household"]> = (doc, op, { now }) => {
   if (op.op === "archive") return removeById(doc, "chores", op.id);
   const data = choreData.safeParse(op.data);
   if (!data.success) return null;
-  const { name, done_today } = data.data;
-  const existing = op.op === "update" ? doc.chores.find((c) => c.id === op.id) : doc.chores.find((c) => name && sameText(c.name, name));
-  if (op.op === "update" && !existing) return null;
+  const { done_today } = data.data;
+  const current = op.op === "update" ? doc.chores.find((c) => c.id === op.id) : undefined;
+  if (op.op === "update" && !current) return null;
+  const other = !!current && !!op.words && namesOther(op.words, current.name);
+  // A name that has nothing to do with the words is the wrong chore's again.
+  const given = data.data.name;
+  const name = other && (!given || namesOther(op.words!, given)) ? op.words!.slice(0, 60) : given;
+  const existing = current && !other ? current : doc.chores.find((c) => name && sameText(c.name, name));
   const base = existing ?? (name ? { id: uuid(), name, history: [], avg_cycle_days: null, status: "ok" as const } : null);
   if (!base) return null;
   const history = done_today ? appendDay(base.history, now.date) : base.history;
   const cycle = cycleOf(history, now.date);
-  const chore = { ...base, name: op.op === "update" ? (name ?? base.name) : base.name, history, avg_cycle_days: cycle.avg_cycle_days, status: choreStatus(cycle) };
+  const chore = { ...base, name: current && !other ? (name ?? base.name) : base.name, history, avg_cycle_days: cycle.avg_cycle_days, status: choreStatus(cycle) };
   return { chores: existing ? doc.chores.map((c) => (c.id === chore.id ? chore : c)) : [...doc.chores, chore] };
 };
 

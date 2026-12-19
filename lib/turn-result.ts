@@ -26,6 +26,10 @@ export function toArchive({ doc, ops }: Planned, docs: LoadedDocs): ArchivedItem
   });
 }
 
+// What a turn tried to file, for the logs: document and operation, only from the known lists, never content.
+export const triedToFile = (updates: readonly StateUpdate[]): string[] =>
+  planUpdates(updates).planned.flatMap(({ doc, ops }) => ops.map(({ op }) => `${doc}/${op}`));
+
 // The demo's version of saveUpdates (ARCHITECTURE §6): the same checks, applied to the documents the
 // browser sent, with nothing written anywhere. `archived` holds the copies of items that really left
 // their document, for the demo's own archive in the browser.

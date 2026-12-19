@@ -277,3 +277,10 @@
 - **Descartado:** subir el tope de las ideas. 280 mantiene los documentos chicos (≤ 15 KB por turno).
 - **Dictado con palabras en inglés** ("Gemini" salió "jimmny"): el reconocedor del navegador usa un solo idioma por sesión. Por ahora se corrige en la caja antes de enviar o en Mi memoria. Lo de darle al reconocedor una lista de palabras queda para investigar, no antes del 10 ene.
 
+## 2026-12-19 · Lo que se compra va al súper, y un quehacer nunca se pierde por no traer nombre
+- **Contexto:** "se acabó el jabón de trastes" contestó el guion en el demo de producción (`nothing_filed`). Con 64 respuestas reales de Nova 2 Lite y el código de ese día, solo 22 quedaban bien: los productos que no son comida se guardaban como quehacer, los quehaceres sin nombre se descartaban ("ya pagué la luz") y "ya compré jabón" marcaba "Ropa de color" como lavada.
+- **Decisión:** el prompt `2026-12-19.1` dice que todo lo que se compra para la casa va al súper y que todo alta lleva nombre. El código cubre lo que el modelo deja: un quehacer sin nombre toma las palabras de la persona; lo que falta o se pide queda en la lista aunque no venga marcado; lo que empieza con "ya compré" se anota como compra.
+- **Un quehacer solo cambia si la persona lo nombra,** como los seguimientos (14 dic). Con "ya lo hice" se acepta el que eligió el modelo. Basta con que coincidan 3 letras al inicio de una palabra ("lavé los platos" es "Lavar trastes"). Si nada coincide (otro idioma, un sinónimo completo) se crea otro: un duplicado se borra con un toque.
+- **Medición:** 128 llamadas, USD 0.29 con la regla de 0.0023 (aprobados 0.30). Con el prompt y el código nuevos, 52 de 52 en 20 frases de súper y quehaceres (es y en) y 12 de 12 de otros temas. Las reglas de código se ajustaron con esas mismas respuestas, así que el dato es optimista.
+- **Logs:** `turn.nothing_filed` y `demo.nothing_filed` anotan documento y operación de las listas conocidas, nunca lo que escribió la persona.
+- **Descartado:** tratar un "actualizar" con id que no existe como "agregar" en todos los documentos. La medición no lo pidió fuera de las compras.

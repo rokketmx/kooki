@@ -12,7 +12,7 @@ import { HINT_TYPES, type HintType } from "@/lib/hint-types";
 import { turnContext } from "@/lib/proactive";
 import { takeGlobalTurn, takePhoto, takeTurn } from "@/lib/quota";
 import { keepsPhoto, loadConsentedDocs, saveUpdates } from "@/lib/turn";
-import { agendaFor, cleanReply, deadlinesFor, parkedUpdates } from "@/lib/turn-result";
+import { agendaFor, cleanReply, deadlinesFor, parkedUpdates, triedToFile } from "@/lib/turn-result";
 import { followupHoursFor } from "@/lib/learning";
 
 // One capture → one model call → memory updates → one reply (CLAUDE §6). Same-origin JSON only.
@@ -136,7 +136,10 @@ export async function POST(request: Request): Promise<Response> {
     }
   }
   // The reply says it's noted, but none of it could be filed: the person's words are kept instead.
-  if (state_updates.length > 0 && result.saved.length === 0 && result.unsaved === 0) return park("nothing_filed");
+  if (state_updates.length > 0 && result.saved.length === 0 && result.unsaved === 0) {
+    log.warn("turn.nothing_filed", { tried: triedToFile(state_updates) });
+    return park("nothing_filed");
+  }
   const reply = cleanReply(assistant_reply, context.hints, photo ? null : input);
   const mealAdded = state_updates.some((u) => u.op === "add" && u.doc === "nutrition_log") && "nutrition_log" in result.written;
   await recordEvents(user.userId, [
