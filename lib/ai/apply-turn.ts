@@ -49,6 +49,10 @@ const DONE_FIELDS = ["done_today", "bought_today", "paid"];
 // Words that open by waiting say it themselves ("still waiting on Ana", "sigo esperando a la clínica").
 const WAITING = /^(?:(?:i'm|i am|we're|we are|still|estoy|estamos|sigo|seguimos)\s+)*(?:waiting (?:for|on|to hear)|esperando)\b/i;
 
+// "Ya compré jabón de trastes": the model marks some chore as done. Words that open by buying name a product,
+// unless it's the shopping itself ("ya compré el súper"), which is a chore.
+const BOUGHT = /^(?:(?:(?:i|we)(?:'ve)?\s+)?(?:(?:just|already)\s+)?bought|(?:ya\s+)?(?:compré|compre|compramos))\s+(?!(?:(?:the|some|a|el|la|los|las|un|una|unos|unas)\s+)?(?:s[uú]per(?:\s|$)|mandado|despensa|groceries))(?:(?:the|some|a|el|la|los|las|un|una|unos|unas)\s+)?(?=\S)/i;
+
 function followupStatus(saidAs: SaidAs | undefined, status: unknown): unknown {
   if (saidAs === "still_to_do") return "pending_send";
   if (saidAs === "waiting_for_someone") return "waiting_reply";
@@ -80,9 +84,15 @@ function settle({ said_as, ...update }: Update): Omit<Update, "said_as"> {
   const data =
     said_as === "still_to_do" ? Object.fromEntries(Object.entries(given).filter(([field]) => !DONE_FIELDS.includes(field))) : { ...given };
   if (data.day !== undefined) data.day = saidDay(data.day, update.words);
-  if (doc === "household" && said_as === "already_done") return { ...update, data: { ...data, done_today: true } };
+  const words = (update.words ?? "").normalize("NFC").replaceAll("’", "'");
+  if (doc === "household" && said_as === "already_done" && BOUGHT.test(words)) {
+    return { doc: "groceries", op: "add", words, data: { name: words.replace(BOUGHT, "").slice(0, 60), bought_today: true } };
+  }
+  if (doc === "household" && said_as === "already_done") data.done_today = true;
+  // What they ran out of, need or ask for goes on the list, also when the model left the field out.
+  if (doc === "groceries" && said_as === "still_to_do") data.on_list ??= true;
   // A new item the model left without a name keeps the person's words, instead of being dropped.
-  if (doc === "groceries" && op === "add" && !data.name && update.words) return { ...update, data: { ...data, name: update.words.slice(0, 60) } };
+  if ((doc === "groceries" || doc === "household") && op === "add" && !data.name && update.words) data.name = update.words.slice(0, 60);
   if (doc !== "followups") return { ...update, data };
   // Something with a day and a time belongs in the calendar, where clashes are seen.
   if (op === "add" && said_as !== "already_done" && data.start !== undefined && readableDay(data.day)) {
@@ -187,8 +197,8 @@ export const APPLY_TURN_TOOL = {
             data: {
               type: "object",
               properties: {
-                name: str(60, "groceries, household"),
-                on_list: { type: "boolean", description: "groceries: they ran out, or ask to buy it" },
+                name: str(60, 'groceries, household: always for an add. Only the product or the chore ("Jabón de trastes", "Pagar la luz")'),
+                on_list: { type: "boolean", description: "groceries: they ran out of it, need it or ask to buy it" },
                 bought_today: { type: "boolean", description: "groceries: the person says they bought it" },
                 done_today: { type: "boolean", description: 'household: the person says they did it ("ya lavé"), never an order ("lava la ropa")' },
                 nickname: str(30, "family: nickname only"),

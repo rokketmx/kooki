@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { clashKey } from "./clashes";
 import type { LoadedDocs } from "./memory/schema";
 import type { LocalNow } from "./time";
-import { agendaFor, cleanReply, parkedUpdates } from "./turn-result";
+import { agendaFor, cleanReply, parkedUpdates, triedToFile } from "./turn-result";
 
 const ID = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 // Wednesday 9 Dec 2026, 12:00.
@@ -90,6 +90,17 @@ describe("cleanReply", () => {
 
   it("leaves the text empty when the model gave none, so the card says it", () => {
     expect(text("", "pan")).toBe("");
+  });
+});
+
+describe("triedToFile", () => {
+  it("names only known documents and operations, never what the person said", () => {
+    const tried = triedToFile([
+      { doc: "household", op: "add", words: "ya pagué la luz", data: { name: "Luz" } },
+      { doc: "ya pagué la luz", op: "add", data: {} },
+      { doc: "groceries", op: "ya pagué la luz", data: {} },
+    ]);
+    expect(tried).toEqual(["household/add"]);
   });
 });
 

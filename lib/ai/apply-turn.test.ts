@@ -69,9 +69,28 @@ describe("how it was said", () => {
     expect(day("el 30 junta", "december_30")).toBe("december_30");
   });
 
+  it("files something bought as a grocery, never as a chore that's done", () => {
+    const bought = (words: string) => settled({ words, said_as: "already_done", doc: "household", op: "update", id: "x", data: { done_today: true } });
+    for (const words of ["ya compré jabón de trastes", "compré el jabón de trastes"]) {
+      expect(bought(words)).toMatchObject({ doc: "groceries", op: "add", data: { name: "jabón de trastes", bought_today: true } });
+    }
+    expect(bought("I just bought some dish soap")).toMatchObject({ doc: "groceries", op: "add", data: { name: "dish soap", bought_today: true } });
+    expect(bought("I’ve already bought dish soap")).toMatchObject({ doc: "groceries", data: { name: "dish soap" } });
+    expect(bought("ya compré pan".normalize("NFD"))).toMatchObject({ doc: "groceries", data: { name: "pan" } });
+    expect(bought("ya compré el súper")).toMatchObject({ doc: "household", op: "update" });
+    expect(bought("lavé la ropa que compré")).toMatchObject({ doc: "household", op: "update", data: { done_today: true } });
+  });
+
+  it("names a new chore after the person's words when the model gave it no name", () => {
+    expect(settled({ words: "hay que limpiar el baño", said_as: "still_to_do", doc: "household", op: "add" }).data).toEqual({ name: "hay que limpiar el baño" });
+    expect(settled({ words: "ya pagué la luz", said_as: "already_done", doc: "household", op: "add" }).data).toEqual({ name: "ya pagué la luz", done_today: true });
+    // An update keeps the name it has.
+    expect(settled({ words: "lavé la ropa", said_as: "already_done", doc: "household", op: "update", id: "x" }).data).toEqual({ done_today: true });
+  });
+
   it("names a new grocery after the person's words when the model gave it no name", () => {
-    expect(settled({ words: "we're out of coffee", said_as: "still_to_do", doc: "groceries", op: "add" }).data).toEqual({ name: "we're out of coffee" });
-    expect(settled({ words: "café", said_as: "still_to_do", doc: "groceries", op: "add", data: { name: "Café" } }).data).toEqual({ name: "Café" });
+    expect(settled({ words: "we're out of coffee", said_as: "still_to_do", doc: "groceries", op: "add" }).data).toEqual({ name: "we're out of coffee", on_list: true });
+    expect(settled({ words: "café", said_as: "still_to_do", doc: "groceries", op: "add", data: { name: "Café" } }).data).toEqual({ name: "Café", on_list: true });
   });
 
   it("keeps at most 80 characters of their words", () => {

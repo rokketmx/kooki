@@ -107,6 +107,31 @@ describe("groceries", () => {
   });
 });
 
+describe("household", () => {
+  const household: DocData["household"] = { chores: [{ id: ID(1), name: "Ropa de color", history: [], avg_cycle_days: null, status: "ok" }] };
+  const done = (words?: string, name?: string) =>
+    apply("household", household, [{ op: "update", id: ID(1), words, data: { done_today: true, ...(name && { name }) } }]).content.chores as DocData["household"]["chores"];
+
+  it("marks a chore as done when the words name it, or name none", () => {
+    for (const words of ["lavé la ropa", "ya lo hice", "done", undefined]) {
+      expect(done(words)).toEqual([{ ...household.chores[0], history: ["2026-12-09"] }]);
+    }
+  });
+
+  it("leaves a chore nobody named alone: what they said becomes its own", () => {
+    const own = [household.chores[0], expect.objectContaining({ name: "ya pagué la luz", history: ["2026-12-09"] })];
+    expect(done("ya pagué la luz")).toEqual(own);
+    // Also when the model repeats the wrong chore's name.
+    expect(done("ya pagué la luz", "Ropa de color")).toEqual(own);
+  });
+
+  it("knows a chore by its verb, whatever its form", () => {
+    const dishes: DocData["household"] = { chores: [{ ...household.chores[0], name: "Lavar trastes" }] };
+    const { content } = apply("household", dishes, [{ op: "update", id: ID(1), words: "ya lavé los platos", data: { done_today: true } }]);
+    expect(content.chores).toEqual([{ ...dishes.chores[0], history: ["2026-12-09"] }]);
+  });
+});
+
 describe("family", () => {
   it("refuses a nickname that carries a full name or an age", () => {
     const { applied } = apply("family", null, [

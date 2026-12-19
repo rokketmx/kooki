@@ -11,7 +11,7 @@ import { DOC_SCHEMAS, type LoadedDocs } from "@/lib/memory/schema";
 import { cleanJpeg, decodePhoto, MAX_PHOTO_BASE64 } from "@/lib/photos/jpeg";
 import { turnContext } from "@/lib/proactive";
 import { takeDemoTurn } from "@/lib/quota";
-import { applyUpdates, cleanReply, deadlinesFor } from "@/lib/turn-result";
+import { applyUpdates, cleanReply, deadlinesFor, triedToFile } from "@/lib/turn-result";
 import { followupHoursFor } from "@/lib/learning";
 
 // A demo turn (ARCHITECTURE §6): the same model call and checks as POST /api/turn, on the documents of
@@ -93,7 +93,10 @@ export async function POST(request: Request): Promise<Response> {
   const { intent, state_updates, assistant_reply } = model.output;
   const result = applyUpdates(state_updates, applyContext, docs);
   // Same as an account: a reply that says "noted" over nothing isn't shown.
-  if (state_updates.length > 0 && Object.keys(result.written).length === 0) return scripted("nothing_filed");
+  if (state_updates.length > 0 && Object.keys(result.written).length === 0) {
+    log.warn("demo.nothing_filed", { tried: triedToFile(state_updates) });
+    return scripted("nothing_filed");
+  }
   const reply = cleanReply(assistant_reply, context.hints, photo ? null : input);
   log.info("demo.turn", {
     intent,
