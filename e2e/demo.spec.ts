@@ -252,6 +252,39 @@ test("I3b: \"Mañana\" leaves the follow-up for tomorrow in one tap, and the car
   await expect(card.getByText("Revisa si Clínica Sol ya respondió: Cotización de redes")).toHaveCount(0);
 });
 
+test("D: an idea picked from the card closes like a follow-up: its steps, then \"Ya lo hice\" or \"Después\"", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-17T16:00:00Z"));
+  await page.goto("/es/demo");
+  const card = page.getByRole("region", { name: "Ahora" });
+  await card.getByRole("button", { name: "Dejar para mañana: Revisa si Clínica Sol ya respondió: Cotización de redes" }).click();
+  await card.getByRole("button", { name: "Ver mis ideas, una a la vez" }).click();
+  await card.getByRole("button", { name: "Empezar con esta" }).click();
+  await expect(card.getByText("Empiezas con")).toBeVisible();
+
+  // Its steps one at a time; once they're all done the card asks about the whole thing.
+  await card.getByRole("button", { name: "Hazlo más pequeño" }).click();
+  // While there are steps, the step's "Hecho" is the way forward: "Ya lo hice" waits for the end.
+  await expect(card.getByRole("button", { name: /^Ya lo hice: / })).toHaveCount(0);
+  for (const step of ["Juntar lo que necesitas en un solo lugar", "Hacer solo la primera parte, aunque quede fea", "Anotar dónde te quedaste"]) {
+    await card.getByRole("button", { name: `Hecho: ${step}` }).click();
+  }
+  await expect(card.getByText("Listo: hiciste los 3 pasos.")).toBeVisible();
+  await expect(card.getByText("¿Ya quedó todo?")).toBeVisible();
+
+  // "Ya lo hice" files it in Archived, and the card moves on to the other idea.
+  await card.getByRole("button", { name: /^Ya lo hice: / }).click();
+  await expect(card.getByText("Listo, la marqué como hecha. La encuentras en Archivado, en Mi memoria.")).toBeVisible();
+  await expect(card.getByText("Tienes 1 idea guardada.")).toBeVisible();
+  await expect(card.getByText("¿Ya quedó todo?")).toHaveCount(0);
+
+  // "Después" keeps the other one for Saturday.
+  await card.getByRole("button", { name: "Ver mis ideas, una a la vez" }).click();
+  await card.getByRole("button", { name: "Empezar con esta" }).click();
+  await card.getByRole("button", { name: /^Dejar para después: / }).click();
+  await expect(card.getByText("Guardada. Vuelve el sábado.")).toBeVisible();
+  await expect(card.getByText("Tienes 1 idea guardada.")).toBeVisible();
+});
+
 test("I8: fog mode brings the day card down to the minimum, and stays on", async ({ page }) => {
   await page.goto("/es/demo");
   const fog = page.getByRole("switch", { name: "Modo niebla" });
