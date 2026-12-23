@@ -284,3 +284,8 @@
 - **Medición:** 128 llamadas, USD 0.29 con la regla de 0.0023 (aprobados 0.30). Con el prompt y el código nuevos, 52 de 52 en 20 frases de súper y quehaceres (es y en) y 12 de 12 de otros temas. Las reglas de código se ajustaron con esas mismas respuestas, así que el dato es optimista.
 - **Logs:** `turn.nothing_filed` y `demo.nothing_filed` anotan documento y operación de las listas conocidas, nunca lo que escribió la persona.
 - **Descartado:** tratar un "actualizar" con id que no existe como "agregar" en todos los documentos. La medición no lo pidió fuera de las compras.
+
+## 2026-12-22 · El adaptador de Next.js queda fijo en 1.1.0
+- **Contexto:** el build corre `npx @aws-amplifygen3/adapter-nextjs` sin versión, así que toma la última. La 1.1.1 salió el 21 dic y junta los archivos prerenderizados en una sola ruta de 3,962 caracteres. El deploy a producción del 22 dic (`hrdhmpizt1`) falló con `OUTPUT_DIRECTORY_NOT_FOUND`: "Routing rules contain 1 rule(s) the edge would not serve: routingRules.routes[74].path". Producción siguió sirviendo `8trt9nwxan`.
+- **Decisión:** `npx @aws-amplifygen3/adapter-nextjs@1.1.0` en `amplify.jsonc`. Con el mismo build local, la 1.1.0 da 128 rutas y la más larga mide 96 caracteres.
+- **Para subir de versión:** probar la nueva primero con un deploy a preview.

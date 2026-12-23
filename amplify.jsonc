@@ -6,7 +6,9 @@
   },
   "deploy": {
     "install": "npm ci",
-    "build": "npx @aws-amplifygen3/adapter-nextjs",
+    // Pinned: 1.1.1 (21 Dec) folds the prerendered files into one 3,962-character route that the edge
+    // refuses (OUTPUT_DIRECTORY_NOT_FOUND). Move up only after a preview deploy passes with the new one.
+    "build": "npx @aws-amplifygen3/adapter-nextjs@1.1.0",
     "output_directory": ".amplify"
   },
   "backend": {
