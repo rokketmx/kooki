@@ -2,11 +2,11 @@
 
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type Ref } from "react";
-import { ideaTitle } from "@/lib/memory/ideas";
 import type { Evidence, Hint } from "@/lib/proactive";
 import { MAX_FREE_MINUTES } from "@/lib/schedule";
 import type { Agenda, Deadline, Reply, Weekly } from "@/lib/turn-result";
 import { IdeaReview } from "../ideas/IdeaReview";
+import { StartedIdea, type Idea, type IdeaSettled } from "../ideas/StartedIdea";
 import type { MemorySource } from "../memory/source";
 import { Breakdown, type BreakDown } from "./Breakdown";
 
@@ -38,6 +38,7 @@ const dayOf = (date: string) => new Date(`${date}T12:00:00Z`);
 
 export function NowCard({ reply, deadlines, agenda, freeMinutes, memory, ideas, fog = false, onMemoryChanged, onDismissHint, breakDown, onBreakdownProgress }: Props) {
   const t = useTranslations("Capture");
+  const tIdeas = useTranslations("Ideas.started");
   const format = useFormatter();
   const [why, setWhy] = useState(false);
   const whyId = useId();
@@ -46,7 +47,9 @@ export function NowCard({ reply, deadlines, agenda, freeMinutes, memory, ideas, 
   // "Revisar ideas": once it's open, the question about the ideas is answered; once an idea is chosen,
   // it is the next action.
   const [reviewing, setReviewing] = useState(false);
-  const [started, setStarted] = useState<string | null>(null);
+  const [started, setStarted] = useState<Idea | null>(null);
+  // The idea picked was closed: the card says so, and the review is there again for the rest.
+  const [settled, setSettled] = useState<IdeaSettled | null>(null);
   const startedRef = useRef<HTMLParagraphElement>(null);
   const offerReview = (ideas === true || reply.hint?.type === "idea_review") && started === null && !fog;
   const hint = reviewing ? null : reply.hint;
@@ -59,8 +62,23 @@ export function NowCard({ reply, deadlines, agenda, freeMinutes, memory, ideas, 
     <div ref={card} tabIndex={-1} className="flex flex-col gap-4 rounded-2xl border p-5">
       {/* What kooki understood stays small: the next action is what the eye should land on. */}
       <p className="text-base text-muted">{reply.text || t("noted")}</p>
-      {started !== null && <NextStep label={t("startedLabel")} title={started} titleRef={startedRef} />}
-      {started !== null && breakDown && <Breakdown key={started} title={ideaTitle(started)} breakDown={breakDown} onProgress={onBreakdownProgress} />}
+      {started !== null && <NextStep label={t("startedLabel")} title={started.text} titleRef={startedRef} />}
+      {started !== null && (
+        <StartedIdea
+          key={started.id}
+          idea={started}
+          source={memory}
+          breakDown={breakDown}
+          onProgress={onBreakdownProgress}
+          onSettled={(outcome) => {
+            setStarted(null);
+            setSettled(outcome);
+            onMemoryChanged?.();
+            card.current?.focus();
+          }}
+        />
+      )}
+      {settled !== null && started === null && <p className="text-lg">{tIdeas(`settled.${settled}`)}</p>}
       {reply.next_action && started === null && (
         <NextStep
           label={t("nextLabel")}
@@ -79,7 +97,10 @@ export function NowCard({ reply, deadlines, agenda, freeMinutes, memory, ideas, 
         <IdeaReview
           source={memory}
           onOpen={() => setReviewing(true)}
-          onStart={setStarted}
+          onStart={(idea) => {
+            setSettled(null);
+            setStarted(idea);
+          }}
           onChanged={onMemoryChanged}
         />
       )}

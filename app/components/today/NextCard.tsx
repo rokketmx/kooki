@@ -9,6 +9,7 @@ import { localNow } from "@/lib/time";
 import { Breakdown, forgetSteps, type BreakDown } from "../capture/Breakdown";
 import { NextStep } from "../capture/NowCard";
 import { IdeaReview } from "../ideas/IdeaReview";
+import { StartedIdea, type Idea, type IdeaSettled } from "../ideas/StartedIdea";
 import type { MemorySource } from "../memory/source";
 
 type Props = {
@@ -19,20 +20,22 @@ type Props = {
   round?: number;
   onChanged?: () => void;
 };
-type Notice = "done" | "tomorrow" | "failed" | null;
+type Notice = "done" | "tomorrow" | "failed" | IdeaSettled | null;
 
 // "Ahora" (USER-FLOWS I3b): when kooki opens, the one thing to pick up from memory (lib/next-up.ts).
 // A follow-up closes in one tap: "Ya lo hice" or "Mañana", and the card moves on to what's next, or
 // says nothing is left. "Hazlo más pequeño" goes one step at a time; once every step is done the card
-// asks whether the whole thing is. Or the parked ideas, one at a time. No model call to show it.
+// asks whether the whole thing is. Or the parked ideas, one at a time: the one picked closes the same
+// way (StartedIdea). No model call to show it.
 export function NextCard({ source, breakDown, fog, round = 0, onChanged }: Props) {
   const t = useTranslations("Next");
   const tc = useTranslations("Capture");
+  const ti = useTranslations("Ideas.started");
   const format = useFormatter();
   const headingId = useId();
   const [next, setNext] = useState<NextUp>(null);
   const [tz, setTz] = useState<string>();
-  const [started, setStarted] = useState<string | null>(null);
+  const [started, setStarted] = useState<Idea | null>(null);
   const [stepsDone, setStepsDone] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
@@ -61,6 +64,14 @@ export function NextCard({ source, breakDown, fog, round = 0, onChanged }: Props
   useEffect(() => {
     if (started !== null) startedRef.current?.focus();
   }, [started]);
+
+  function ideaSettled(outcome: IdeaSettled) {
+    setStarted(null);
+    setNotice(outcome);
+    setReads((n) => n + 1);
+    onChanged?.();
+    card.current?.focus();
+  }
 
   async function settle(id: string, action: "done" | "tomorrow") {
     if (busy) return;
@@ -91,15 +102,23 @@ export function NextCard({ source, breakDown, fog, round = 0, onChanged }: Props
   } else if (started !== null) {
     body = (
       <>
-        <NextStep label={tc("startedLabel")} title={started} titleRef={startedRef} />
-        {breakDown && <Breakdown key={started} title={ideaTitle(started)} breakDown={breakDown} />}
+        <NextStep label={tc("startedLabel")} title={started.text} titleRef={startedRef} />
+        <StartedIdea key={started.id} idea={started} source={source} breakDown={breakDown} onSettled={ideaSettled} />
       </>
     );
   } else if (next.kind === "ideas") {
     body = (
       <>
         <p className="text-lg">{t("ideas", { count: next.count })}</p>
-        <IdeaReview source={source} onStart={setStarted} onChanged={onChanged} />
+        <IdeaReview
+          source={source}
+          onStart={(idea) => {
+            // What the last tap said is about something else: the idea is what's at hand now.
+            setNotice(null);
+            setStarted(idea);
+          }}
+          onChanged={onChanged}
+        />
       </>
     );
   } else {
@@ -144,7 +163,7 @@ export function NextCard({ source, breakDown, fog, round = 0, onChanged }: Props
       </h2>
       {/* Always mounted, so a screen reader hears what a tap did. */}
       <p role="status" aria-live="polite" className="text-base empty:hidden">
-        {notice ? t(`settled.${notice}`) : null}
+        {notice === "archived" || notice === "later" ? ti(`settled.${notice}`) : notice ? t(`settled.${notice}`) : null}
       </p>
       {body}
     </section>

@@ -6,6 +6,7 @@ import { reviewRound, type IdeaAction } from "@/lib/memory/ideas";
 import { parseDocs, type DocData } from "@/lib/memory/schema";
 import { localNow } from "@/lib/time";
 import type { MemorySource } from "../memory/source";
+import type { Idea as Started } from "./StartedIdea";
 
 type Idea = DocData["parking_lot"]["ideas"][number];
 type State =
@@ -20,7 +21,7 @@ type Props = {
   // The person opened it: the Now Card's question about the ideas is answered.
   onOpen?: () => void;
   // "Empezar con esta": the idea becomes the next action, and the review ends.
-  onStart: (text: string) => void;
+  onStart: (idea: Started) => void;
   onChanged?: () => void;
 };
 
@@ -59,7 +60,7 @@ export function IdeaReview({ source, onOpen, onStart, onChanged }: Props) {
     // "gone": deleted from another tab meanwhile; there's nothing left to decide about it.
     if (outcome !== "ok" && outcome !== "gone") return setState({ ...state, busy: false, note: "notSaved" });
     onChanged?.();
-    if (action === "start") return onStart(idea.text);
+    if (action === "start") return onStart({ id: idea.id, text: idea.text });
     const saved = outcome === "ok";
     const later = state.later + (saved && action === "later" ? 1 : 0);
     const index = state.index + 1;

@@ -28,6 +28,8 @@ type Props = {
   onProgress?: (done: readonly boolean[]) => void;
   // Every step is done: the card can ask whether the whole thing is.
   onFinished?: () => void;
+  // The steps are on screen, asked for or brought back after a reload.
+  onShown?: () => void;
   // The memory item the steps are for (the "Ahora" card's follow-up): with it, a reload keeps them.
   storeKey?: string;
 };
@@ -70,10 +72,10 @@ export function clearSteps(): void {
 }
 
 // "Hazlo más pequeño" (SPEC D3) under the next action: 3 physical steps that fit in the free time, one
-// at a time. "Hecho" brings the next one up; the ones done stay above, small, and a tap undoes them.
+// at a time. "Hecho" brings the next one up; the ones done stay above, ticked, and a tap undoes them.
 // After the last one the card says so, and onFinished lets it ask about the whole thing. The steps live
 // only on screen (and in this tab); nothing is written to memory.
-export function Breakdown({ title, breakDown, onProgress, onFinished, storeKey }: Props) {
+export function Breakdown({ title, breakDown, onProgress, onFinished, onShown, storeKey }: Props) {
   const t = useTranslations("Capture.breakdown");
   // Mounted per item (its key), on the client once memory is read: the steps of this tab come back.
   const [state, setState] = useState<State>(() => stored(storeKey) ?? { status: "idle" });
@@ -94,6 +96,11 @@ export function Breakdown({ title, breakDown, onProgress, onFinished, storeKey }
   useEffect(() => {
     if (current !== null && tapped.current) focusTarget.current?.focus();
   }, [current]);
+
+  const shown = state.status === "steps";
+  useEffect(() => {
+    if (shown) onShown?.();
+  }, [shown, onShown]);
 
   async function ask() {
     if (state.status === "busy") return;
@@ -136,9 +143,11 @@ export function Breakdown({ title, breakDown, onProgress, onFinished, storeKey }
                     aria-pressed="true"
                     aria-label={t("undoItem", { title: done.title })}
                     onClick={() => toggle(index)}
-                    className="min-h-11 py-2 text-left text-base text-muted"
+                    className="min-h-11 py-2 text-left text-base"
                   >
-                    <span aria-hidden="true">✓ </span>
+                    <span aria-hidden="true" className="font-bold text-accent">
+                      ✓{" "}
+                    </span>
                     {done.title}
                   </button>
                 </li>
@@ -163,6 +172,9 @@ export function Breakdown({ title, breakDown, onProgress, onFinished, storeKey }
           </div>
         ) : (
           <p ref={focusTarget} tabIndex={-1} className="text-lg font-bold">
+            <span aria-hidden="true" className="text-accent">
+              ✓{" "}
+            </span>
             {t("finished", { total: state.steps.length })}
           </p>
         )}

@@ -659,6 +659,18 @@
       "archived": "It's in Archived, in My memory.",
       "notSaved": "I couldn't save that right now. You can try again."
     },
+    "started": {
+      "allDone": "Is all of it done?",
+      "done": "I did it",
+      "doneItem": "I did it: {title}",
+      "later": "Later",
+      "laterItem": "Leave for later: {title}",
+      "failed": "I couldn't save that. Try again.",
+      "settled": {
+        "archived": "Done, marked as finished. You'll find it in Archived, in My memory.",
+        "later": "Saved. It comes back on Saturday."
+      }
+    },
     "finished": "{later, plural, =0 {Done, you went through your ideas.} one {Done, you went through your ideas. The one you left for later comes back on Saturday.} other {Done, you went through your ideas. The ones you left for later come back on Saturday.}}",
     "empty": "You have no saved ideas right now.",
     "failed": "I couldn't open your ideas right now. You can try again."
