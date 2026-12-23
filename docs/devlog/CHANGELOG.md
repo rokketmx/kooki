@@ -61,6 +61,13 @@
 - H4: `admin_audit.outcome` (migración `admin_audit_outcome`): cada acción de admin queda con su resultado.
 - H4: e2e de Diego (Android), del juez con backend y modelo caídos, de I1 y de calorías; `.gitleaks.toml` excluye carpetas generadas.
 
+- Tarjeta **Ahora** al abrir: una sola cosa sacada de la memoria, sin modelo (seguimiento que toca o ideas guardadas), con de dónde sale (#52).
+- Ahora: **Ya lo hice** y **Mañana** cierran un seguimiento en un toque; "Hazlo más pequeño" va paso por paso, los pasos sobreviven a la recarga y al terminar pregunta "¿Ya quedó todo?" (#55).
+- **Compañero:** un destello con cara, sin nombre ni género, que dice "Ya lo tengo yo." cuando lo capturado quedó guardado, está en calma junto a los pasos y en el reinicio, y en niebla dice "Hoy, lo mínimo está bien." una vez al día (#56, #58).
+- Agente `prueba-tdah`: usa la app en local como persona con TDAH y aprueba o rechaza antes de cada deploy con cambios visibles (#54).
+- Una idea elegida con **Empezar con esta** se cierra como un seguimiento: **Ya lo hice** (a Archivado) o **Después** (vuelve el sábado); sobrevive a la recarga (#63, #64).
+- Logs `turn.nothing_filed` y `demo.nothing_filed` con documento y operación, nunca el texto (#60).
+
 ### Changed
 - Imagen, prioridad 3: ícono nuevo (la "k" sobre verde salvia, con trazos redondeados y el punto menta), favicon, textos que sonaban a orden, y capturas de la portada y del README con el diseño nuevo. La caché del service worker pasa a `kooki-v2`.
 - Imagen, prioridad 2: debajo de la caja sale una sola tarjeta a la vez; el modo niebla deja solo la caja, su respuesta y lo mínimo de hoy; "Hoy" compacto; "Revisar ideas" con puntos en lugar de "Idea 1 de 5"; bordes en gris suave.
@@ -89,6 +96,11 @@
 - H3d: las pistas de hora fija van primero y las demás siguen `hint_weights`; pasos de 3 min con `step_minutes` aceptado; `meal_gap` una hora después de la comida habitual; espera de seguimientos por contacto; `followups.done_at`.
 - H3d: el demo calcula `learned` en el navegador desde 14 días de eventos del seed (ya no trae un `learned` fijo); esquema de `learned` tipado por clave; `HINT_TYPES` pasa a `lib/hint-types.ts`.
 - H3d: `learned` no cuenta como uso para el reinicio sin culpa.
+
+- Las ideas guardan hasta 400 caracteres (antes 280); lo que escribe kooki llega a 350 (#51).
+- Prompt `2026-12-19.1`: todo lo que se compra para la casa va al súper y cada alta lleva nombre (#60).
+- Los pasos hechos se ven con palomita en el verde de acento y texto normal, no en gris (#63).
+- El build usa `@aws-amplifygen3/adapter-nextjs@1.1.0` fijo (#65).
 
 ### Removed
 - Variables de entorno de topes (`USER_DAILY_TURN_CAP`, `USER_DAILY_PHOTO_CAP`, `GLOBAL_DAILY_TURN_CAP`, `DEMO_SESSION_TURN_CAP`, `DEMO_DAILY_TURN_CAP`) y `intEnv` (ver REMOVED.md).
@@ -119,3 +131,6 @@
 - USER-FLOWS describía textos que la app no tiene (I4, I9, "cambiar tono", "No te entendí").
 - Tope de registros por IP: usa la dirección del visitante (entrada `len − 4` de X-Forwarded-For) y no la salida de Amplify que todos comparten.
 - Prueba RLS de `app_settings`: 15 s de margen para sus dos `docker exec`.
+- "Se acabó el jabón de trastes" contestaba el guion: los productos se guardaban como quehacer, los quehaceres sin nombre se perdían y "ya compré jabón" marcaba otro quehacer como hecho (#60).
+- Tras hacer los pasos de una idea empezada, la tarjeta se quedaba sin salida (#63), y al recargar perdía la idea (#64).
+- El deploy fallaba con el adaptador 1.1.1 (una ruta de 3,962 caracteres que el edge rechaza) (#65).
