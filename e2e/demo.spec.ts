@@ -265,10 +265,17 @@ test("D: an idea picked from the card closes like a follow-up: its steps, then \
   await card.getByRole("button", { name: "Hazlo más pequeño" }).click();
   // While there are steps, the step's "Hecho" is the way forward: "Ya lo hice" waits for the end.
   await expect(card.getByRole("button", { name: /^Ya lo hice: / })).toHaveCount(0);
-  for (const step of ["Juntar lo que necesitas en un solo lugar", "Hacer solo la primera parte, aunque quede fea", "Anotar dónde te quedaste"]) {
+  await card.getByRole("button", { name: "Hecho: Juntar lo que necesitas en un solo lugar" }).click();
+  // A reload (or the phone closing the app) brings the card back to the idea and its step.
+  await page.reload();
+  await expect(card.getByText("Empiezas con")).toBeVisible();
+  await expect(card.getByText("Paso 2 de 3")).toBeVisible();
+  for (const step of ["Hacer solo la primera parte, aunque quede fea", "Anotar dónde te quedaste"]) {
     await card.getByRole("button", { name: `Hecho: ${step}` }).click();
   }
   await expect(card.getByText("Listo: hiciste los 3 pasos.")).toBeVisible();
+  await expect(card.getByText("¿Ya quedó todo?")).toBeVisible();
+  await page.reload();
   await expect(card.getByText("¿Ya quedó todo?")).toBeVisible();
 
   // "Ya lo hice" files it in Archived, and the card moves on to the other idea.
@@ -276,6 +283,9 @@ test("D: an idea picked from the card closes like a follow-up: its steps, then \
   await expect(card.getByText("Listo, la marqué como hecha. La encuentras en Archivado, en Mi memoria.")).toBeVisible();
   await expect(card.getByText("Tienes 1 idea guardada.")).toBeVisible();
   await expect(card.getByText("¿Ya quedó todo?")).toHaveCount(0);
+  await page.reload();
+  await expect(card.getByText("Tienes 1 idea guardada.")).toBeVisible();
+  await expect(card.getByText("Empiezas con")).toHaveCount(0);
 
   // "Después" keeps the other one for Saturday.
   await card.getByRole("button", { name: "Ver mis ideas, una a la vez" }).click();

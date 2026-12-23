@@ -6,7 +6,7 @@ import { ideaTitle } from "@/lib/memory/ideas";
 import { parseDocs } from "@/lib/memory/schema";
 import { nextUp, type NextUp } from "@/lib/next-up";
 import { localNow } from "@/lib/time";
-import { Breakdown, forgetSteps, type BreakDown } from "../capture/Breakdown";
+import { Breakdown, forgetStarted, forgetSteps, startedId, type BreakDown } from "../capture/Breakdown";
 import { NextStep } from "../capture/NowCard";
 import { IdeaReview } from "../ideas/IdeaReview";
 import { StartedIdea, type Idea, type IdeaSettled } from "../ideas/StartedIdea";
@@ -41,6 +41,8 @@ export function NextCard({ source, breakDown, fog, round = 0, onChanged }: Props
   const [busy, setBusy] = useState(false);
   const [reads, setReads] = useState(0);
   const startedRef = useRef<HTMLParagraphElement>(null);
+  // An idea brought back after a reload leaves the focus where it is: only a tap moves it.
+  const restored = useRef(false);
   const card = useRef<HTMLElement>(null);
   const onStepsDone = useCallback(() => setStepsDone(true), []);
 
@@ -54,6 +56,17 @@ export function NextCard({ source, breakDown, fog, round = 0, onChanged }: Props
         if (!live) return;
         setTz(zone);
         setNext(nextUp(docs, new Date(), localNow(new Date(), zone).date, fog));
+        // The idea started before a reload, while it's still parked.
+        const id = startedId();
+        const idea = id ? docs.parking_lot?.ideas.find((parked) => parked.id === id) : undefined;
+        if (id && !idea) forgetStarted();
+        if (idea) {
+          setStarted((now) => {
+            if (now) return now;
+            restored.current = true;
+            return { id: idea.id, text: idea.text };
+          });
+        }
       })
       .catch(() => undefined);
     return () => {
@@ -62,7 +75,8 @@ export function NextCard({ source, breakDown, fog, round = 0, onChanged }: Props
   }, [source, fog, round, reads]);
 
   useEffect(() => {
-    if (started !== null) startedRef.current?.focus();
+    if (started !== null && !restored.current) startedRef.current?.focus();
+    restored.current = false;
   }, [started]);
 
   function ideaSettled(outcome: IdeaSettled) {
