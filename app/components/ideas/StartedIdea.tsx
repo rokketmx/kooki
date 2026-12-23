@@ -1,9 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ideaTitle } from "@/lib/memory/ideas";
-import { Breakdown, forgetSteps, type BreakDown } from "../capture/Breakdown";
+import { Breakdown, forgetStarted, forgetSteps, rememberStarted, type BreakDown } from "../capture/Breakdown";
 import type { MemorySource } from "../memory/source";
 
 export type Idea = { id: string; text: string };
@@ -31,6 +31,9 @@ export function StartedIdea({ idea, source, breakDown, onProgress, onSettled }: 
   const onShown = useCallback(() => setSteps((now) => (now === "none" ? "doing" : now)), []);
   const title = ideaTitle(idea.text);
 
+  // The "Ahora" card brings it back after a reload, until it's closed.
+  useEffect(() => rememberStarted(idea.id), [idea.id]);
+
   async function settle(action: "archive" | "later") {
     if (busy) return;
     setBusy(true);
@@ -40,6 +43,7 @@ export function StartedIdea({ idea, source, breakDown, onProgress, onSettled }: 
     // "gone": deleted from another tab meanwhile; there's nothing left to close.
     if (outcome !== "ok" && outcome !== "gone") return setFailed(true);
     forgetSteps(idea.id);
+    forgetStarted();
     onSettled(action === "archive" ? "archived" : "later");
   }
 

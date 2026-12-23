@@ -61,6 +61,30 @@ export function forgetSteps(key: string): void {
     // Nothing was stored.
   }
 }
+// Which parked idea the person started ("Empezar con esta"), so a reload (or Android closing the app in
+// the background) brings the card back to it: its id only, under the same prefix, gone with the steps.
+const STARTED = `${STORE}started`;
+export function rememberStarted(id: string): void {
+  try {
+    sessionStorage.setItem(STARTED, id);
+  } catch {
+    // Private modes may refuse: the idea just doesn't outlive a reload.
+  }
+}
+export function startedId(): string | null {
+  try {
+    return sessionStorage.getItem(STARTED);
+  } catch {
+    return null;
+  }
+}
+export function forgetStarted(): void {
+  try {
+    sessionStorage.removeItem(STARTED);
+  } catch {
+    // Nothing was stored.
+  }
+}
 export function clearSteps(): void {
   try {
     Object.keys(sessionStorage)
